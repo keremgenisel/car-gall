@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
 using CarGallery.Modules.Media.Contracts.Assets;
@@ -104,7 +105,8 @@ public sealed class OneCikarmaKomutuTests(ShowcaseDatabase database)
             context,
             new SahteModelSorgusu(),
             new ShowcaseLocaleOptions(Locale.Create("tr").Value, [Locale.Create("tr").Value]),
-            new CatalogAdminPagingOptions(25, 100));
+            new CatalogAdminPagingOptions(25, 100),
+            NullLogger<VehicleAdminQueries>.Instance);
 
         PagedResult<VehicleAdminListItemDto> sayfa = await sorgu.ListAsync(
             new VehicleAdminListFilter("tr", 1, 100, VehicleAdminListSort.RecentlyAdded, false),

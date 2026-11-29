@@ -6,6 +6,7 @@ using CarGallery.Modules.VehicleCatalog.Domain;
 using CarGallery.Modules.VehicleCatalog.Infrastructure;
 using CarGallery.Modules.VehicleReference.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace CarGallery.Modules.VehicleCatalog.Application.Vehicles;
 
@@ -23,11 +24,12 @@ namespace CarGallery.Modules.VehicleCatalog.Application.Vehicles;
 /// değiştiğinde hiçbir yazma olmadan değişmek zorunda ve bayrak saklamak C7'nin
 /// yasakladığı geriye dönük doğrulama olurdu.</para>
 /// </summary>
-internal sealed class VehicleAdminQueries(
+internal sealed partial class VehicleAdminQueries(
     VehicleCatalogDbContext context,
     IVehicleModelQueries models,
     ShowcaseLocaleOptions locales,
-    CatalogAdminPagingOptions paging) : IVehicleAdminQueries
+    CatalogAdminPagingOptions paging,
+    ILogger<VehicleAdminQueries> logger) : IVehicleAdminQueries
 {
     public async Task<PagedResult<VehicleAdminListItemDto>> ListAsync(
         VehicleAdminListFilter filter,
@@ -75,9 +77,31 @@ internal sealed class VehicleAdminQueries(
         bool includeArchived,
         CancellationToken cancellationToken)
     {
-        // D35 — sayaç listeyle AYNI evreni sayar; bayrak buraya da geliyor. İki sayının
-        // aynı evreni sayması bir tutarlılık meselesi, bir optimizasyon değil.
-        int totalCount = await Evren(includeArchived).CountAsync(cancellationToken);
+        // `0031` D17 — durum ve arşiv sayıları TEK gruplu komuttan gelir; `TotalCount` aynı
+        // satırlardan türetilir (ayrı bir `COUNT` yok). D35 — `TotalCount` listeyle AYNI evreni
+        // sayar: bayrağı `false` olan gruplar, `archived=true` ise hepsi. Bugünkü `Evren(...)`
+        // sayımıyla birebir aynı.
+        var gruplar = await (
+                from vehicle in context.Vehicles
+                join listing in context.Listings on vehicle.Id equals listing.VehicleId into ilanlar
+                from listing in ilanlar.DefaultIfEmpty()
+                group vehicle by new
+                {
+                    vehicle.IsArchived,
+                    Status = listing == null ? (ListingStatus?)null : listing.Status,
+                }
+                into grup
+                select new { grup.Key.IsArchived, grup.Key.Status, Count = grup.Count() })
+            .ToListAsync(cancellationToken);
+
+        int totalCount = gruplar.Where(grup => includeArchived || !grup.IsArchived).Sum(grup => grup.Count);
+        (VehicleStatusCountsDto statusCounts, int archivedCount, int tutarsiz) = Kovala(
+            gruplar.Select(grup => (grup.IsArchived, grup.Status, grup.Count)));
+
+        if (tutarsiz > 0)
+        {
+            LogInconsistentRows(logger, tutarsiz);
+        }
 
         // Gerçekten İKİ KOLON: önceki hâli tüm `Listing` varlığını çekiyordu (durum,
         // ağırlık, yayın zamanı dâhil) ve üstündeki yorum "dar projeksiyon" diyordu.
@@ -101,8 +125,58 @@ internal sealed class VehicleAdminQueries(
             : (await Evren(includeArchived).AsNoTracking().ToListAsync(cancellationToken))
                 .Count(vehicle => EksikBilgiVar(vehicle, zorunlu));
 
-        return new VehicleAdminSummaryDto(totalCount, eksik, eksikBilgi);
+        return new VehicleAdminSummaryDto(totalCount, eksik, eksikBilgi, statusCounts, archivedCount);
     }
+
+    /// <summary>
+    /// `0031` D17 (CLARIFY B2) — kova anahtarı aracın BAYRAĞINDAN gelir:
+    /// <c>IsArchived ? archived : listing.Status</c>. Bir araç tam olarak bir kovaya düşer.
+    ///
+    /// <para><b>Komutla üretilemeyen tutarsız satır <c>draft</c> sayılır</b> (Proje Yöneticisi
+    /// kararı, 2026-11-29): bayrağı <c>false</c> iken ilanı <c>Archived</c> olan ya da ilanı hiç
+    /// olmayan araç. Vitrinde değil, arşivde değil; böylece dört kovanın toplamı her veride
+    /// <c>TotalCount</c>'a eşit kalır (AC-47). Sayıları ayrıca döner ki sessiz kalmasın.</para>
+    /// </summary>
+    internal static (VehicleStatusCountsDto Counts, int Archived, int Inconsistent) Kovala(
+        IEnumerable<(bool IsArchived, ListingStatus? Status, int Count)> gruplar)
+    {
+        int draft = 0, published = 0, reserved = 0, sold = 0, archived = 0, tutarsiz = 0;
+
+        foreach ((bool arsivde, ListingStatus? durum, int sayi) in gruplar)
+        {
+            if (arsivde)
+            {
+                archived += sayi;
+                continue;
+            }
+
+            switch (durum)
+            {
+                case ListingStatus.Published:
+                    published += sayi;
+                    break;
+                case ListingStatus.Reserved:
+                    reserved += sayi;
+                    break;
+                case ListingStatus.Sold:
+                    sold += sayi;
+                    break;
+                case ListingStatus.Draft:
+                    draft += sayi;
+                    break;
+                default:
+                    // `Archived` ilan ya da ilan yok: tutarsız satır.
+                    draft += sayi;
+                    tutarsiz += sayi;
+                    break;
+            }
+        }
+
+        return (new VehicleStatusCountsDto(draft, published, reserved, sold), archived, tutarsiz);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Araç özeti: arşiv bayrağıyla ilan durumu tutarsız {Count} araç taslak sayıldı")]
+    private static partial void LogInconsistentRows(ILogger logger, int count);
 
     public async Task<VehicleAdminDetailDto?> FindAsync(
         Guid vehicleId,

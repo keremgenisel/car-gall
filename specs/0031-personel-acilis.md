@@ -283,7 +283,9 @@ Kod `main` @ `5866ebe` üzerinde okundu.
     `archived=true` → bütün grupların toplamı. Bu, bugünkü `Evren(...)` sayımıyla birebir aynı.
   - **Komutla üretilemeyen iki tutarsız satır** (bayrak `false` iken ilanı `Archived` olan ya da
     ilanı hiç olmayan araç) `draft` kovasına düşer: vitrinde değil, arşivde değil. Böylece AC-47'nin
-    toplamı her veride tutar. *(Proje Yöneticisi onayı istendi.)*
+    toplamı her veride tutar. *(Proje Yöneticisi kararı, 2026-11-29.)* Sessiz kalmaz: özet bu satırları
+    görünce günlüğe yalnız sayıyı taşıyan bir `Warning` yazar (kimlik yok). Host testi iki vakayı
+    doğrudan veritabanına kurar ve `draft`'a düştüklerini ölçer.
   - `StatusCounts` sözleşmede ayrı kayıt: `VehicleStatusCountsDto(Draft, Published, Reserved, Sold)`;
     `VehicleAdminSummaryDto`'ya `StatusCounts` ve `ArchivedCount` sona eklenir. Belge yorumu D35
     istisnasını yazar.
@@ -329,6 +331,10 @@ Kod `main` @ `5866ebe` üzerinde okundu.
   `location.search`'ün `split`/`match`/`URLSearchParams` ile ayrıştırılması. "Var" eşi: sabotaj
   klasörü (proje dışı) üç biçimle kırmızı; pozitif kontrol olarak kapı, kaynakta `location.search`'ün
   **taşındığı** `returnTarget` satırını görür ama okuma saymaz (AC-29).
+- **P12 — Oturum düştü bağlantı kapısı (Proje Yöneticisi şartı, 2026-11-29).** P5'in 55 elle bağlanan
+  yerinin unutulma riski bir kapıyla kapanır: panel ekranlarında admin uçlarını çağıran her
+  `catch`/hata dalı `leaveIfSessionLost`'tan geçmeli. Kapının yeri, biçimi, sabotaj kümesi ve "var"
+  eşi uygulama sırasında yazılır; yazılamazsa nedeni Proje Yöneticisine gider.
 - **P9 — e2e (D20, AC-15, AC-16, AC-25, AC-32, AC-33, AC-39, AC-63–AC-66, AC-71, AC-73, AC-74).**
   - Yardımcılar ve 10 satır test tablosundaki gibi; `toHaveURL(/\/admin\/staff$/)` her dalda.
   - Yeni `e2e/pano.spec.ts` (masaüstü + mobil). AC-71: özet 3 sn gecikir; kutuların `ready` anı
@@ -557,6 +563,9 @@ getirirdi:
     (`Evren(...)`) bayrak olduğu için kova ondan ayrışmaz. Bayrağı arşivli ama ilanı `Draft` olan
     araç `archived` kovasına düşer, `draft`'a düşmez (AC-76).
   - Tutarlılık: `draft + published + reserved + sold` = `archived=false` yanıtının `TotalCount`'u.
+  - *AP-08 notu (Proje Yöneticisi kararı, 2026-11-29):* komutla üretilemeyen tutarsız satır `draft`
+    sayılır. Bayrağı `false` iken ilanı `Archived` olan ya da ilanı hiç olmayan araç bu kovaya
+    düşer, toplam her veride tutar; özet bunu günlüğe yalnız sayıyla `Warning` olarak yazar.
     Bu toplam ile `ArchivedCount`'un toplamı `archived=true` yanıtının `TotalCount`'udur.
   - Tutarlılığın aynı yanıtta kırılmaması için `TotalCount` aynı gruplu sorgudan türetilir.
   - **Tek gruplu sorgu (şart (a)):**
