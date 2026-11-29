@@ -7,7 +7,19 @@
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `Leads`: iki yeni yönetim okuma ucu (liste, detay), erişim günlüğü satırı · `Notifications`: bülten özeti ucu · `VehicleCatalog.Contracts`: ilan → araç kimliği okuması · `Identity.Contracts`: yeni `LeadsPolicy` · Frontend: panel rotası `shared/lib/route.ts`, `shared/lib/adminAccess.ts`, yeni Talepler ekranları (`features/leads/admin`), Pano kayıt defterine dördüncü kayıt · `docs/architecture.md` § 1 ve § 7 · `docs/deploy.md` |
 | **Bağımlı spec'ler** | `0005` (**D1**, R13, X4, **X5**) · `0006` (C18/AC-23 rota taraması, C19) · `0009` (D1 dar projeksiyon, AC-25) · `0017` (AC-111, AC-113) · `0018` (abonelik durumları, X6, AC-99 yaprak) · `0019` (L8, **AC-55** bağımlılık haritası) · `0029` (AC-53 "değer günlüğe girmez", iki hata biçimi) · `0030` (D9 `no-store`, kapı dersleri) · `0031` (**D2**, **D4**, D8, D16, D18, AC-11, **AC-61**, AC-72) |
-| **Karar bekliyor** | **SS1–SS6** sahipten (aşağıda, öneriyle) · **D1–D22** Proje Yöneticisi onayından. |
+| **Karar bekliyor** | **D1–D22** Proje Yöneticisi onayından. SS1–SS6 sahip kararı (2026-11-30). |
+
+> **Sahibin cevapları (2026-11-30):** altısı da önerilen seçenek. D'ler zaten bunlara göre yazılmıştı;
+> kriter değişmedi.
+> - **SS1 (a):** Yönetici ve bütün satış danışmanları, bütün şubeler; İçerik Editörü hiçbir talebi
+>   görmez (D2, D3).
+> - **SS2 (a):** listede ad var, telefon, e-posta ve mesaj yalnız detayda; Pano kutusunda ad yok
+>   (D4, D16).
+> - **SS3 (a):** durum akışı bu kartta yok (X1).
+> - **SS4 (a):** anonimleştirme sonraki kartta; saklama süresi avukata sorulacaklar listesine girer
+>   (X2, X3, D19).
+> - **SS5 (b):** erişim kaydı sistem günlüğüne (D12).
+> - **SS6 (a):** bülten için etkin abone ve teyit bekleyen (D8).
 
 > **Kaynak:** `0031` SS1'de sahibin seçtiği dördüncü kutu, "son gelen talepler ve bülten abone sayısı"
 > (sahip kararı, 2026-11-29). Proje Yöneticisi kutuyu `0031`'den ayırdı. Gerekçe: talepler bugün
@@ -518,6 +530,9 @@ döner: tam dört kayıt, sırası belli. `0031` spec metnine dokunulmaz; o kart
 ## Sahibe sorular
 
 > Sade dille, öneriyle. Cevaplanana kadar öneri geçerli sayılır.
+>
+> **SS1–SS6: cevaplandı (2026-11-30)**, hepsi önerilen seçenek (başlıktaki not). Sorular kayıt
+> için yerinde duruyor.
 
 **SS1 — Talepleri kimler görsün?**
 
