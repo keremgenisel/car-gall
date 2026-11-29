@@ -15,7 +15,8 @@ import {
 } from '../../../shared/api/contentAdmin'
 import { adminPath, contentEditPath } from '../../../shared/lib/route'
 import { Badge, Button, Dialog, EmptyState, ErrorState, Skeleton } from '../../../shared/ui'
-import { fieldErrorKey, fieldErrorsOf, isConflict } from './contentErrors'
+import { fieldErrorKey, fieldErrorsOf, isConflict, failedKey } from './contentErrors'
+import { cleanInputValue, cleanLoaded } from '../../../shared/lib/cleanText'
 
 type Load<T> =
   | { readonly kind: 'loading' }
@@ -287,15 +288,24 @@ function FaqEntryRow({
 }) {
   const { locale, t } = useLocale()
   const [texts, setTexts] = useState<readonly FaqTextInput[]>(() =>
-    entry.locales.map(({ locale: l, question, answer }) => ({ locale: l, question, answer })),
+    // `0029` D11 · D12 — kayıtlı değer forma yüklenirken temizlenir.
+    entry.locales.map(({ locale: l, question, answer }) => ({
+      locale: l,
+      question: cleanLoaded(question, 'singleLine'),
+      answer: cleanLoaded(answer, 'multiLine'),
+    })),
   )
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({})
   const [conflict, setConflict] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
+  // `0029` AC-43 — alan hatası olmayan red genel satıra düşer (önceden sessizce kayboluyordu).
+  const [failure, setFailure] = useState<string | null>(null)
+
   async function run(action: () => Promise<unknown>) {
     setErrors({})
     setConflict(false)
+    setFailure(null)
 
     try {
       await action()
@@ -305,7 +315,9 @@ function FaqEntryRow({
         setConflict(true)
         onChanged()
       } else {
-        setErrors(fieldErrorsOf(cause))
+        const fields = fieldErrorsOf(cause)
+        setErrors(fields)
+        setFailure(Object.keys(fields).length === 0 ? failedKey(cause) : null)
       }
     }
   }
@@ -378,14 +390,16 @@ function FaqEntryRow({
               onChange={(event) =>
                 setTexts((items) =>
                   items.map((item) =>
-                    item.locale === text.locale ? { ...item, question: event.target.value } : item,
+                    item.locale === text.locale
+                      ? { ...item, question: cleanInputValue(event.target) }
+                      : item,
                   ),
                 )
               }
             />
             {errors[`${text.locale}.question`] === undefined ? null : (
               <span className="admin-form__field-error">
-                {t(fieldErrorKey(errors[`${text.locale}.question`]!))}
+                {t(fieldErrorKey(errors[`${text.locale}.question`]!, locale))}
               </span>
             )}
             <label className="admin-form__label" htmlFor={`${id}-a`}>
@@ -401,14 +415,16 @@ function FaqEntryRow({
               onChange={(event) =>
                 setTexts((items) =>
                   items.map((item) =>
-                    item.locale === text.locale ? { ...item, answer: event.target.value } : item,
+                    item.locale === text.locale
+                      ? { ...item, answer: cleanInputValue(event.target) }
+                      : item,
                   ),
                 )
               }
             />
             {errors[`${text.locale}.answer`] === undefined ? null : (
               <span className="admin-form__field-error">
-                {t(fieldErrorKey(errors[`${text.locale}.answer`]!))}
+                {t(fieldErrorKey(errors[`${text.locale}.answer`]!, locale))}
               </span>
             )}
             <Button
@@ -425,6 +441,11 @@ function FaqEntryRow({
         )
       })}
 
+      {failure === null ? null : (
+        <div className="admin-form__error" role="alert" data-testid="content-faq-failed">
+          <p className="admin-form__error-body">{t(failure)}</p>
+        </div>
+      )}
       <div className="admin-form__actions">
         <Button
           variant="secondary"

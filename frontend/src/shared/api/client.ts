@@ -53,6 +53,9 @@ export class ApiError extends Error {
 
 const DEFAULT_ERROR_CODE = 'api.unavailable'
 
+/** `0029` D8 — sunucunun bağlama hatası kodu (gövde okunamadı). */
+export const INVALID_BODY = 'request.invalid_body'
+
 /**
  * Yazma isteği. `Idempotency-Key` ZORUNLUDUR (docs/conventions.md § 3): ağ hatası isteğin
  * sunucuya ulaşmasından *sonra* olduysa, "tekrar dene" aynı anahtarı yeniden gönderir ve
@@ -153,6 +156,13 @@ async function toApiError(response: Response): Promise<ApiError> {
       if (!bilinen.has(key) && typeof value === 'string') {
         parameters[key] = value
       }
+    }
+
+    // `0029` D10 — okunamayan gövdenin `field`'i geliştirici ve günlük içindir: hiçbir form onu
+    // alan hatasına çevirmesin diye burada düşer; hata her formun genel satırına gider (AC-43).
+    if (problem.errorCode === INVALID_BODY) {
+      delete parameters['field']
+      return new ApiError(INVALID_BODY, problem.traceId ?? null, response.status, null, parameters)
     }
 
     return new ApiError(

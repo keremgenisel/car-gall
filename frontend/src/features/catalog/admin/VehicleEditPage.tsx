@@ -57,6 +57,8 @@ type Submission =
       readonly kind: 'failed'
       readonly messageKey: string
       readonly field: string | null
+      /** `0029` D10 — dil başına metin hatasının dili (`listingTitle` · `listingDescription`). */
+      readonly locale: string | null
       /** `0016a` AC-29 — sunucunun bildirdiği eksik parça KODLARI (C10 sırasıyla). */
       readonly parts: readonly string[]
     }
@@ -149,6 +151,7 @@ export function VehicleEditPage({
         kind: 'failed',
         messageKey: vehicleMessageKey(errorCode, locale),
         field: cause instanceof ApiError ? cause.field : null,
+        locale: cause instanceof ApiError ? (cause.parameters['locale'] ?? null) : null,
         parts:
           cause instanceof ApiError && cause.parameters['parts'] !== undefined
             ? cause.parameters['parts'].split(',').filter((part) => part !== '')
@@ -209,8 +212,13 @@ export function VehicleEditPage({
   }
 
   const submitting = submission.kind === 'submitting'
-  const errorKeyFor = (field: string) =>
-    submission.kind === 'failed' && submission.field === field ? submission.messageKey : undefined
+  /** `0029` D10 · AC-41 — dili verilen alan yalnız KENDİ dilinin hatasını gösterir. */
+  const errorKeyFor = (field: string, locale?: string) =>
+    submission.kind === 'failed' &&
+    submission.field === field &&
+    (locale === undefined || submission.locale === null || submission.locale === locale)
+      ? submission.messageKey
+      : undefined
 
   /**
    * Formun İŞARETLEYEBİLECEĞİ alanlar. Sunucu başka bir alana işaret ederse — ör. salt
@@ -491,7 +499,7 @@ export function VehicleEditPage({
                   id={`vehicle-title-${item}`}
                   label={t('vehicle.edit.field.title', { locale: t(`app.locale.${item}`) })}
                   value={values.listingTitle[item] ?? ''}
-                  errorKey={errorKeyFor('listingTitle')}
+                  errorKey={errorKeyFor('listingTitle', item)}
                   onChange={(text) =>
                     setValues({
                       ...values,
@@ -503,7 +511,7 @@ export function VehicleEditPage({
                   id={`vehicle-description-${item}`}
                   label={t('vehicle.edit.field.description', { locale: t(`app.locale.${item}`) })}
                   value={values.listingDescription[item] ?? ''}
-                  errorKey={errorKeyFor('listingDescription')}
+                  errorKey={errorKeyFor('listingDescription', item)}
                   onChange={(text) =>
                     setValues({
                       ...values,

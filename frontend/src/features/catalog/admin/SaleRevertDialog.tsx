@@ -13,6 +13,7 @@ import {
   revertFailure,
 } from './saleReversalState'
 import { codeKey } from './vehicleFormState'
+import { cleanInputValue } from '../../../shared/lib/cleanText'
 
 type Preview =
   | { readonly kind: 'loading' }
@@ -201,7 +202,7 @@ function SaleRevertForm({
           aria-describedby="sale-revert-reason-hint sale-revert-reason-count"
           aria-invalid={length > MAX_REASON_LENGTH ? true : undefined}
           data-testid="sale-revert-reason"
-          onChange={(event) => setReason(event.target.value)}
+          onChange={(event) => setReason(cleanInputValue(event.target))}
         />
         <p
           className="admin-form__hint sale-revert__count"

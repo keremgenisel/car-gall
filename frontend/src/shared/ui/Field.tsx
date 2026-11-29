@@ -1,4 +1,5 @@
 import { useLocale } from '../../app/localeContext'
+import { cleanInputValue } from '../lib/cleanText'
 
 interface Props {
   readonly id: string
@@ -10,6 +11,11 @@ interface Props {
   readonly errorKey?: string
   readonly value: string
   readonly onChange: (value: string) => void
+  /**
+   * `0029` D11 — yasak karakter temizliği (panel). Varsayılan: parola dışındaki her tür (X1: parola
+   * aynen kalır). Vitrin formu kapatır; sunucu reddeder (D5).
+   */
+  readonly cleaning?: boolean
 }
 
 /**
@@ -31,6 +37,7 @@ export function Field({
   errorKey,
   value,
   onChange,
+  cleaning = type !== 'password',
 }: Props) {
   const { t } = useLocale()
   const hintId = hint === undefined ? undefined : `${id}-hint`
@@ -57,7 +64,9 @@ export function Field({
         dir={type === 'text' ? 'auto' : 'ltr'}
         aria-describedby={describedBy.length > 0 ? describedBy : undefined}
         aria-invalid={errorKey === undefined ? undefined : true}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) =>
+          onChange(cleaning ? cleanInputValue(event.target) : event.target.value)
+        }
       />
       {errorKey === undefined ? null : (
         <p className="admin-form__field-error" id={errorId} role="alert">

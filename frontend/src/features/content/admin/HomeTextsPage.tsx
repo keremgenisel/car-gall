@@ -11,8 +11,10 @@ import { createTranslator } from '../../../shared/i18n/i18n'
 import { directionOf, isAppLocale } from '../../../shared/lib/locale'
 import { adminPath } from '../../../shared/lib/route'
 import { Button, ErrorState, Skeleton } from '../../../shared/ui'
-import { fieldErrorKey, fieldErrorsOf, isConflict } from './contentErrors'
+import { fieldErrorKey, fieldErrorsOf, isConflict, failedKey } from './contentErrors'
 import { codePointLength } from './homeTextCount'
+import { cleanInputValue } from '../../../shared/lib/cleanText'
+import { cleanLoaded } from '../../../shared/lib/cleanText'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -23,7 +25,7 @@ type Banner =
   | { readonly kind: 'none' }
   | { readonly kind: 'saved' }
   | { readonly kind: 'conflict' }
-  | { readonly kind: 'failed' }
+  | { readonly kind: 'failed'; readonly messageKey: string }
 
 /** R1'in sırasıyla altı alan. */
 const HOME_TEXT_FIELDS: readonly HomeTextFieldKey[] = [
@@ -88,7 +90,21 @@ export function HomeTextsPage() {
     fetchHomeTexts(locale, controller.signal)
       .then((value) => {
         setLoad({ kind: 'ready', texts: value })
-        setTexts(value.locales)
+        // `0029` D11 · D12 — kayıtlı değer forma yüklenirken temizlenir; açıklamalar çok satırlı.
+        setTexts(
+          value.locales.map((item) => ({
+            locale: item.locale,
+            values: Object.fromEntries(
+              HOME_TEXT_FIELDS.map((field) => [
+                field,
+                cleanLoaded(
+                  item.values[field] ?? '',
+                  DESCRIPTIONS.has(field) ? 'multiLine' : 'singleLine',
+                ),
+              ]),
+            ) as Record<HomeTextFieldKey, string>,
+          })),
+        )
       })
       .catch((cause: unknown) => {
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
@@ -156,7 +172,11 @@ export function HomeTextsPage() {
       } else {
         const fields = fieldErrorsOf(cause)
         setErrors(fields)
-        setBanner(Object.keys(fields).length === 0 ? { kind: 'failed' } : { kind: 'none' })
+        setBanner(
+          Object.keys(fields).length === 0
+            ? { kind: 'failed', messageKey: failedKey(cause) }
+            : { kind: 'none' },
+        )
       }
     } finally {
       setBusy(false)
@@ -195,7 +215,7 @@ export function HomeTextsPage() {
       ) : null}
       {banner.kind === 'failed' ? (
         <div className="admin-form__error" role="alert" data-testid="home-texts-failed">
-          <p className="admin-form__error-body">{t('content.edit.failed')}</p>
+          <p className="admin-form__error-body">{t(banner.messageKey)}</p>
         </div>
       ) : null}
       {banner.kind === 'saved' ? (
@@ -277,7 +297,7 @@ function HomeTextInput({
   readonly error: string | undefined
   readonly onChange: (value: string) => void
 }) {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
   const count = codePointLength(value)
   const over = count > limit
   const describedBy = [`${id}-hint`, `${id}-counter`, error === undefined ? null : `${id}-error`]
@@ -300,9 +320,15 @@ function HomeTextInput({
   let control: ReactNode
 
   if (description) {
-    control = <textarea {...common} rows={5} onChange={(event) => onChange(event.target.value)} />
+    control = (
+      <textarea
+        {...common}
+        rows={5}
+        onChange={(event) => onChange(cleanInputValue(event.target))}
+      />
+    )
   } else {
-    control = <input {...common} onChange={(event) => onChange(event.target.value)} />
+    control = <input {...common} onChange={(event) => onChange(cleanInputValue(event.target))} />
   }
 
   return (
@@ -324,7 +350,7 @@ function HomeTextInput({
       </span>
       {error === undefined ? null : (
         <span className="admin-form__field-error" id={`${id}-error`} data-testid={`${id}-error`}>
-          {t(fieldErrorKey(error))}
+          {t(fieldErrorKey(error, locale))}
         </span>
       )}
     </div>

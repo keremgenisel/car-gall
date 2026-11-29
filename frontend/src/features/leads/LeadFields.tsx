@@ -212,9 +212,17 @@ function Field({ id, label, hint, error, control }: FieldProps) {
       )}
       {error === null ? null : (
         <p className="lead-form__field-error" id={errorId} role="alert">
-          {t(`lead.error.${error.replace(/^lead\./, '')}`)}
+          {t(leadFieldErrorKey(error))}
         </p>
       )}
     </div>
   )
+}
+
+/**
+ * `0029` D10 — alan hata kodunun anahtarı: `lead.missing_name` → `lead.error.missing_name`,
+ * `text.invalid_characters` → `lead.error.text_invalid_characters`.
+ */
+function leadFieldErrorKey(code: string): string {
+  return `lead.error.${code.replace(/^lead\./, '').replace(/\./g, '_')}`
 }

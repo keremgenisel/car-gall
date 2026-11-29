@@ -91,6 +91,8 @@
   "lead.error.title": "Your request could not be sent",
   "lead.error.retry": "Try again",
   "lead.error.generic": "Your request could not be sent right now. What you entered is still here; please try again.",
+  "lead.error.text_invalid_characters": "This field contains a hidden character that isn't allowed. Please retype the text.",
+  "lead.error.request_invalid_body": "The submitted information couldn't be read. Refresh the page and try again.",
   "lead.error.listing_unavailable": "This car is no longer in the showcase, so your request could not be received. What you entered is still here; you can browse the other cars.",
   "lead.error.listing_unavailable.action": "Back to showcase",
   "lead.error.listing_reserved": "Requests are closed because this car is reserved. You can browse the other cars in the showcase.",

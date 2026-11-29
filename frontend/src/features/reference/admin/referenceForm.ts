@@ -1,6 +1,7 @@
-import { ApiError } from '../../../shared/api/client'
+import { ApiError, INVALID_BODY } from '../../../shared/api/client'
 import { catalogKeys } from '../../../shared/i18n/i18n'
 import type { AppLocale } from '../../../shared/lib/locale'
+import { cleanLoaded } from '../../../shared/lib/cleanText'
 
 /**
  * `0021` — marka ve model ekranlarının SAF mantığı: sunucu reddini alana bağlama, hata kodunu
@@ -27,6 +28,11 @@ export function rejectionOf(cause: unknown, locale: AppLocale): Rejection {
 
   if (cause.errorCode === 'concurrency.lost') {
     return { kind: 'conflict' }
+  }
+
+  // `0029` D10 · AC-43 — okunamayan gövde formun genel satırına (alan işaretlenmez).
+  if (cause.errorCode === INVALID_BODY) {
+    return { kind: 'failed', messageKey: 'reference.error.request_invalid_body' }
   }
 
   if (cause.field !== null) {
@@ -58,5 +64,8 @@ export function displayNamesOf(
   stored: Readonly<Record<string, string>>,
   locales: readonly string[],
 ): Readonly<Record<string, string>> {
-  return Object.fromEntries(locales.map((code) => [code, stored[code] ?? '']))
+  // `0029` D11 · D12 — kayıtlı değer forma yüklenirken temizlenir.
+  return Object.fromEntries(
+    locales.map((code) => [code, cleanLoaded(stored[code] ?? '', 'singleLine')]),
+  )
 }

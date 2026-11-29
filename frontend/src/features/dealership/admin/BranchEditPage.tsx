@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../../../app/localeContext'
 import { ApiError } from '../../../shared/api/client'
 import {
@@ -27,6 +27,7 @@ import {
   statusKey,
   timeZoneOptions,
 } from './dealershipForm'
+import { cleanInputValue, cleanLoaded } from '../../../shared/lib/cleanText'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -54,15 +55,19 @@ interface Values {
   readonly specialHours: readonly SpecialEntry[]
 }
 
+/** `0029` D11 · D12 — kayıtlı değer forma yüklenirken temizlenir (kaydedilince sunucu kabul eder). */
 function valuesOf(branch: AdminBranch | null, locales: readonly string[]): Values {
+  const line = (value: string | null | undefined) => cleanLoaded(value ?? '', 'singleLine')
   return {
-    names: Object.fromEntries(locales.map((code) => [code, branch?.names[code] ?? ''])),
-    addresses: Object.fromEntries(locales.map((code) => [code, branch?.addresses[code] ?? ''])),
-    phone: branch?.phone ?? '',
-    whatsApp: branch?.whatsApp ?? '',
-    email: branch?.email ?? '',
+    names: Object.fromEntries(locales.map((code) => [code, line(branch?.names[code])])),
+    addresses: Object.fromEntries(
+      locales.map((code) => [code, cleanLoaded(branch?.addresses[code] ?? '', 'multiLine')]),
+    ),
+    phone: line(branch?.phone),
+    whatsApp: line(branch?.whatsApp),
+    email: line(branch?.email),
     timeZone: branch?.timeZone ?? '',
-    slug: branch?.slug ?? '',
+    slug: line(branch?.slug),
     latitude: branch?.latitude === null || branch === null ? '' : String(branch.latitude),
     longitude: branch?.longitude === null || branch === null ? '' : String(branch.longitude),
     // `0025` AC-2 — programsız şube yedi gün "Kapalı".
@@ -99,6 +104,14 @@ export function BranchEditPage({ branchId }: { readonly branchId?: string }) {
   )
   const [values, setValues] = useState<Values>(() => valuesOf(null, locales))
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({})
+  const formRef = useRef<HTMLFormElement>(null)
+
+  // `0029` AC-40 — reddedilen kayıtta odak ekranda İLK işaretli alana gider (belge sırası).
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    }
+  }, [errors])
   const [banner, setBanner] = useState<Banner>({ kind: 'none' })
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -295,7 +308,10 @@ export function BranchEditPage({ branchId }: { readonly branchId?: string }) {
               rows={2}
               value={values[field][code] ?? ''}
               onChange={(event) =>
-                setValues({ ...values, [field]: { ...values[field], [code]: event.target.value } })
+                setValues({
+                  ...values,
+                  [field]: { ...values[field], [code]: cleanInputValue(event.target) },
+                })
               }
             />
           ) : (
@@ -306,7 +322,10 @@ export function BranchEditPage({ branchId }: { readonly branchId?: string }) {
               lang={code}
               value={values[field][code] ?? ''}
               onChange={(event) =>
-                setValues({ ...values, [field]: { ...values[field], [code]: event.target.value } })
+                setValues({
+                  ...values,
+                  [field]: { ...values[field], [code]: cleanInputValue(event.target) },
+                })
               }
             />
           )
@@ -334,7 +353,7 @@ export function BranchEditPage({ branchId }: { readonly branchId?: string }) {
             }
             inputMode={key === 'latitude' || key === 'longitude' ? 'decimal' : undefined}
             value={values[key]}
-            onChange={(event) => setValues({ ...values, [key]: event.target.value })}
+            onChange={(event) => setValues({ ...values, [key]: cleanInputValue(event.target) })}
           />
         )}
       </DealershipField>
@@ -371,6 +390,7 @@ export function BranchEditPage({ branchId }: { readonly branchId?: string }) {
       />
 
       <form
+        ref={formRef}
         className="admin-form"
         noValidate
         onSubmit={(event) => {

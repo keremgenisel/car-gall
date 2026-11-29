@@ -2,6 +2,7 @@ import { PAINT_CHANGE_PARTS } from '../../../shared/lib/paintChange'
 import type { UpdateVehicleRequest, VehicleAdminDetail } from '../../../shared/api/types'
 import { catalogKeys } from '../../../shared/i18n/i18n'
 import type { AppLocale } from '../../../shared/lib/locale'
+import { cleanLoaded, type TextKind } from '../../../shared/lib/cleanText'
 
 /**
  * Araç kaydı formunun SAF mantığı. Yan etkisizdir ve kendi birim testi vardır
@@ -201,9 +202,10 @@ export function toEditValues(
     mileageKilometers: String(detail.mileageKilometers),
     priceAmount: detail.price.amount === null ? '' : String(detail.price.amount),
     priceOnRequest: detail.price.onRequest,
-    vin: detail.vin,
+    // `0029` D11 · D12 — kayıtlı metin forma yüklenirken temizlenir.
+    vin: cleanLoaded(detail.vin, 'singleLine'),
     listingTitle: fillLocales(detail.listingTitle, enabledLocales),
-    listingDescription: fillLocales(detail.listingDescription, enabledLocales),
+    listingDescription: fillLocales(detail.listingDescription, enabledLocales, 'multiLine'),
     optionalValues,
     optionalLocalizedValues,
     partMaps,
@@ -214,11 +216,12 @@ export function toEditValues(
 function fillLocales(
   values: Record<string, string>,
   enabledLocales: readonly string[],
+  kind: TextKind = 'singleLine',
 ): Record<string, string> {
   const filled: Record<string, string> = {}
 
   for (const locale of enabledLocales) {
-    filled[locale] = values[locale] ?? ''
+    filled[locale] = cleanLoaded(values[locale] ?? '', kind)
   }
 
   return filled

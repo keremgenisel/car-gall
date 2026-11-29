@@ -1,4 +1,5 @@
 import { useLocale } from '../../../app/localeContext'
+import { cleanInputValue } from '../../../shared/lib/cleanText'
 
 interface Props {
   readonly id: string
@@ -46,7 +47,7 @@ export function ReferenceField({ id, label, hint, messageKey, value, dir, lang, 
         value={value}
         aria-invalid={messageKey === undefined ? undefined : true}
         aria-describedby={describedBy.length > 0 ? describedBy : undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(cleanInputValue(event.target))}
       />
       {hint === undefined ? null : (
         <span className="admin-form__hint" id={`${id}-hint`}>
