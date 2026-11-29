@@ -790,6 +790,10 @@ vitrinde "rezerve" etiketiyle görünüyor.
 - **AC-29.** [Ö] AC-28'in negatif kanıtı PR'da. Kapı, panel dışı bir sabotaj klasörüne konan
   `new URLSearchParams(location.search).get('next')` satırında kırmızı verir ve satır kaldırılınca
   yeşile döner. Pozitif kontrolle koşulur (`kapi-sabotaj-kumesiyle-dogrulanir`).
+  *AP-08 notu (Proje Yöneticisi, 2026-11-29, QA 2 turu):* kapı artık bütün `src`'yi tarıyor; "panel dışı
+  sabotaj klasörü" yerine sabotaj satırı gerçek bir panel dosyasına (`AdminApp.tsx`) konur ve kırmızı
+  görülür. QA 2'nin kaçak biçimleri `panelKapilari.test.ts`'te QA'nın dosya yollarıyla katalog
+  satırıdır.
 
 ### Yetkisiz dönüş adresi (D7, D9)
 

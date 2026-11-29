@@ -163,7 +163,11 @@ describe('0017 — erişim', () => {
       .getAllByRole('link')
       .map((a) => a.textContent)
     // `0031` D13 — Pano her rolün ilk bağlantısı (tablo dışı, Proje Yöneticisi onaylı, AP-08).
-    expect(baglantilar.filter((ad) => ad !== 'İçerik')).toEqual(['Pano', 'İki adımlı doğrulama', 'Araçlar'])
+    expect(baglantilar.filter((ad) => ad !== 'İçerik')).toEqual([
+      'Pano',
+      'İki adımlı doğrulama',
+      'Araçlar',
+    ])
   })
 })
 

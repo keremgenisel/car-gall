@@ -469,7 +469,7 @@ describe('0008/AC-8: Yönetici bir personelin rolünü değiştirdiğinde liste 
   })
 })
 
-describe('0031/AC-36: pasifleştirmenin 401\'i bulunulan adrese (/admin/staff) döner', () => {
+describe("0031/AC-36: pasifleştirmenin 401'i bulunulan adrese (/admin/staff) döner", () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })

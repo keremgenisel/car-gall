@@ -55,7 +55,15 @@ function icerik(...durumlar: readonly (readonly ('draft' | 'published')[])[]) {
     id: `kayit-${i}`,
     systemKey: null,
     version: 1,
-    locales: satirlar.map((status, j) => ({ locale: ['tr', 'ar', 'en'][j], title: 't', body: 'b', slug: 's', status, question: 'q', answer: 'a' })),
+    locales: satirlar.map((status, j) => ({
+      locale: ['tr', 'ar', 'en'][j],
+      title: 't',
+      body: 'b',
+      slug: 's',
+      status,
+      question: 'q',
+      answer: 'a',
+    })),
     missingLocales: [],
   }))
 }
@@ -77,7 +85,10 @@ function varsayilan(role: string): Yonlendirme {
     '/api/admin/me': { status: 200, body: oturum(role) },
     '/api/admin/vehicles/summary': { status: 200, body: OZET },
     '/api/admin/vehicles': { status: 200, body: sayfa([arac('v1'), arac('v2', 'draft')]) },
-    '/api/admin/content/pages': { status: 200, body: icerik(['draft', 'published'], ['published']) },
+    '/api/admin/content/pages': {
+      status: 200,
+      body: icerik(['draft', 'published'], ['published']),
+    },
     '/api/admin/content/faq': { status: 200, body: icerik(['published']) },
   }
 }
@@ -134,7 +145,11 @@ function icerikIstegi(): boolean {
   return cagrilar.some((yol) => yol.startsWith('/api/admin/content/'))
 }
 
-const KUTULAR = ['dashboard-vehicle-counts', 'dashboard-recent-vehicles', 'dashboard-draft-content'] as const
+const KUTULAR = [
+  'dashboard-vehicle-counts',
+  'dashboard-recent-vehicles',
+  'dashboard-draft-content',
+] as const
 
 afterEach(() => {
   cleanup()
@@ -150,7 +165,9 @@ describe('0031 D2/D13 — Pano ve görünürlük', () => {
     fetchKur(varsayilan('manager'))
     ekran('/admin')
     const gezinme = await screen.findByRole('navigation')
-    expect(within(gezinme).getByRole('link', { name: 'Personel' }).getAttribute('href')).toBe('/admin/staff')
+    expect(within(gezinme).getByRole('link', { name: 'Personel' }).getAttribute('href')).toBe(
+      '/admin/staff',
+    )
   })
 
   it("0031/AC-6: Yönetici kökte üç kutulu Pano'yu görür; adres /admin kalır", async () => {
@@ -167,20 +184,22 @@ describe('0031 D2/D13 — Pano ve görünürlük', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it("0031/AC-7: Satış Danışmanı kökte iki araç kutusunu görür; içerik kutusu, içerik isteği ve admin-no-access yok", async () => {
+  it('0031/AC-7: Satış Danışmanı kökte iki araç kutusunu görür; içerik kutusu, içerik isteği ve admin-no-access yok', async () => {
     adres('/admin')
     fetchKur(varsayilan('sales_advisor'))
     ekran('/admin')
 
     expect(await screen.findByTestId('dashboard-vehicle-counts')).toBeTruthy()
     expect(await screen.findByTestId('dashboard-recent-vehicles')).toBeTruthy()
-    await waitFor(() => expect(screen.getByTestId('dashboard-recent-vehicles').dataset['state']).toBe('ready'))
+    await waitFor(() =>
+      expect(screen.getByTestId('dashboard-recent-vehicles').dataset['state']).toBe('ready'),
+    )
     expect(screen.queryByTestId('dashboard-draft-content')).toBeNull()
     expect(screen.queryByTestId('admin-no-access')).toBeNull()
     expect(icerikIstegi()).toBe(false)
   })
 
-  it("0031/AC-8: İçerik Editörü kökte üç kutuyu görür", async () => {
+  it('0031/AC-8: İçerik Editörü kökte üç kutuyu görür', async () => {
     adres('/admin')
     fetchKur(varsayilan('content_editor'))
     ekran('/admin')
@@ -243,7 +262,10 @@ describe('0031 D2/D13 — Pano ve görünürlük', () => {
       expect(baglantilar[0]?.getAttribute('href'), rol).toBe('/admin')
       expect(baglantilar[0]?.textContent, rol).toBe('Pano')
       const isaretli = baglantilar.filter((a) => a.getAttribute('aria-current') === 'page')
-      expect(isaretli.map((a) => a.textContent), rol).toEqual(['Pano'])
+      expect(
+        isaretli.map((a) => a.textContent),
+        rol,
+      ).toEqual(['Pano'])
       cleanup()
       vi.restoreAllMocks()
     }
@@ -255,7 +277,9 @@ describe('0031 D2/D13 — Pano ve görünürlük', () => {
     fetchKur(varsayilan('manager'))
     ekran('/admin')
     expect(await screen.findByTestId('dashboard')).toBeTruthy()
-    await waitFor(() => expect(screen.getByTestId('dashboard-vehicle-counts').dataset['state']).toBe('ready'))
+    await waitFor(() =>
+      expect(screen.getByTestId('dashboard-vehicle-counts').dataset['state']).toBe('ready'),
+    )
     expect(assign).not.toHaveBeenCalled()
     expect(replace).not.toHaveBeenCalled()
   })
@@ -339,7 +363,10 @@ describe('0031 D8 — oturum düştü', () => {
   for (const yol of ['/admin/vehicles', '/admin/brands']) {
     it(`0031/AC-35: ${yol} 401 identity.no_session ile de aynı yolu izler`, async () => {
       const assign = adres(yol)
-      fetchDusur('manager', { status: 401, body: { status: 401, errorCode: 'identity.no_session' } })
+      fetchDusur('manager', {
+        status: 401,
+        body: { status: 401, errorCode: 'identity.no_session' },
+      })
       ekran(yol)
       await waitFor(() => expect(assign).toHaveBeenCalledWith(yol))
     })
@@ -347,7 +374,13 @@ describe('0031 D8 — oturum düştü', () => {
 
   it('0031/AC-35: Pano kutusu 401 identity.no_session ile de aynı yolu izler', async () => {
     const assign = adres('/admin')
-    fetchKur({ ...varsayilan('manager'), '/api/admin/vehicles/summary': { status: 401, body: { status: 401, errorCode: 'identity.no_session' } } })
+    fetchKur({
+      ...varsayilan('manager'),
+      '/api/admin/vehicles/summary': {
+        status: 401,
+        body: { status: 401, errorCode: 'identity.no_session' },
+      },
+    })
     ekran('/admin')
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin'))
   })
@@ -378,7 +411,9 @@ describe('0031 D8 — oturum düştü', () => {
     const kokAssign = adres('/admin')
     fetchKur({ ...varsayilan('manager'), '/api/admin/vehicles/summary': govde })
     ekran('/admin')
-    await waitFor(() => expect(screen.getByTestId('dashboard-recent-vehicles').dataset['state']).toBe('ready'))
+    await waitFor(() =>
+      expect(screen.getByTestId('dashboard-recent-vehicles').dataset['state']).toBe('ready'),
+    )
     await waitFor(() => expect(screen.queryByTestId('dashboard-vehicle-counts')).toBeNull())
     expect(kokAssign).not.toHaveBeenCalled()
   })
@@ -406,14 +441,18 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     expect(satir('archived')).toBe('Arşiv4')
     expect(satir('missing')).toBe('Eksik bilgi2')
     expect(cagrilar).toContain('/api/admin/vehicles/summary?archived=false')
-    expect(cagrilar.filter((yol) => yol.startsWith('/api/admin/vehicles/summary'))).toEqual(['/api/admin/vehicles/summary?archived=false'])
+    expect(cagrilar.filter((yol) => yol.startsWith('/api/admin/vehicles/summary'))).toEqual([
+      '/api/admin/vehicles/summary?archived=false',
+    ])
   })
 
-  it('0031/AC-52: aynı özet taklidinde Pano\'nun eksik bilgi sayısı araç listesi ekranının varsayılan görünümüyle aynı', async () => {
+  it("0031/AC-52: aynı özet taklidinde Pano'nun eksik bilgi sayısı araç listesi ekranının varsayılan görünümüyle aynı", async () => {
     adres('/admin')
     fetchKur(varsayilan('manager'))
     ekran('/admin')
-    const pano = within(await hazir('dashboard-vehicle-counts')).getByTestId('dashboard-count-missing').querySelector('dd')?.textContent
+    const pano = within(await hazir('dashboard-vehicle-counts'))
+      .getByTestId('dashboard-count-missing')
+      .querySelector('dd')?.textContent
     const panoIstegi = cagrilar.find((yol) => yol.startsWith('/api/admin/vehicles/summary'))
     cleanup()
     vi.restoreAllMocks()
@@ -429,13 +468,21 @@ describe('0031 D16–D19 — Pano kutuları', () => {
   it('0031/AC-53: son araçlar page=1, sort=last-updated, pageSize=5, archived=false; altı kayıttan beş satır; model dir=auto, yıl, durum, tarih, bağlantı', async () => {
     adres('/admin')
     const alti = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => arac(id))
-    fetchKur({ ...varsayilan('manager'), '/api/admin/vehicles': { status: 200, body: sayfa(alti) } })
+    fetchKur({
+      ...varsayilan('manager'),
+      '/api/admin/vehicles': { status: 200, body: sayfa(alti) },
+    })
     ekran('/admin')
     const kutu = await hazir('dashboard-recent-vehicles')
 
     const istek = cagrilar.find((yol) => yol.startsWith('/api/admin/vehicles?'))
     const sorgu = new URLSearchParams(istek?.split('?')[1])
-    expect([sorgu.get('page'), sorgu.get('sort'), sorgu.get('pageSize'), sorgu.get('archived')]).toEqual(['1', 'last-updated', '5', 'false'])
+    expect([
+      sorgu.get('page'),
+      sorgu.get('sort'),
+      sorgu.get('pageSize'),
+      sorgu.get('archived'),
+    ]).toEqual(['1', 'last-updated', '5', 'false'])
 
     const satirlar = within(kutu).getAllByRole('listitem')
     expect(satirlar).toHaveLength(5)
@@ -463,12 +510,17 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     adres('/admin')
     fetchKur({
       ...varsayilan('manager'),
-      '/api/admin/content/pages': { status: 200, body: icerik(['draft'], ['published', 'published'], ['published', 'draft']) },
+      '/api/admin/content/pages': {
+        status: 200,
+        body: icerik(['draft'], ['published', 'published'], ['published', 'draft']),
+      },
       '/api/admin/content/faq': { status: 200, body: icerik(['draft'], ['published']) },
     })
     ekran('/admin')
     const kutu = await hazir('dashboard-draft-content')
-    expect(within(kutu).getByTestId('dashboard-count-draft-pages').textContent).toBe('Taslak sayfa2')
+    expect(within(kutu).getByTestId('dashboard-count-draft-pages').textContent).toBe(
+      'Taslak sayfa2',
+    )
     expect(within(kutu).getByTestId('dashboard-count-draft-faq').textContent).toBe('Taslak SSS1')
   })
 
@@ -488,7 +540,8 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     let ozetSayaci = 0
     fetchKur({
       ...varsayilan('manager'),
-      '/api/admin/vehicles/summary': () => (++ozetSayaci === 1 ? { status: 500 } : { status: 200, body: OZET }),
+      '/api/admin/vehicles/summary': () =>
+        ++ozetSayaci === 1 ? { status: 500 } : { status: 200, body: OZET },
     })
     ekran('/admin')
 
@@ -497,7 +550,11 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     await hazir('dashboard-draft-content')
     const once = [...cagrilar]
 
-    fireEvent.click(within(screen.getByTestId('dashboard-vehicle-counts')).getByRole('button', { name: 'Tekrar dene' }))
+    fireEvent.click(
+      within(screen.getByTestId('dashboard-vehicle-counts')).getByRole('button', {
+        name: 'Tekrar dene',
+      }),
+    )
     await hazir('dashboard-vehicle-counts')
     expect(cagrilar.slice(once.length)).toEqual(['/api/admin/vehicles/summary?archived=false'])
   })
@@ -519,7 +576,14 @@ describe('0031 D16–D19 — Pano kutuları', () => {
       ...varsayilan('manager'),
       '/api/admin/vehicles/summary': {
         status: 200,
-        body: { ...OZET, totalCount: 0, missingRequiredInfoCount: 0, translationIncompleteCount: 0, statusCounts: { draft: 0, published: 0, reserved: 0, sold: 0 }, archivedCount: 0 },
+        body: {
+          ...OZET,
+          totalCount: 0,
+          missingRequiredInfoCount: 0,
+          translationIncompleteCount: 0,
+          statusCounts: { draft: 0, published: 0, reserved: 0, sold: 0 },
+          archivedCount: 0,
+        },
       },
       '/api/admin/vehicles': { status: 200, body: sayfa([]) },
     })
@@ -527,22 +591,34 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     const bos = await screen.findByTestId('dashboard-vehicle-counts-empty')
     expect(bos.textContent).toContain('Henüz araç yok')
     expect(within(bos).getByRole('link').getAttribute('href')).toBe(adminPath('vehicle-new'))
-    expect((await screen.findByTestId('dashboard-recent-vehicles-empty')).textContent).toBe('Henüz araç yok')
+    expect((await screen.findByTestId('dashboard-recent-vehicles-empty')).textContent).toBe(
+      'Henüz araç yok',
+    )
   })
 
   it('0031/AC-59: iki taslak sayısı 0 iken "Taslakta bekleyen içerik yok"; biri sıfırdan farklıyken öbürü 0', async () => {
     adres('/admin')
-    fetchKur({ ...varsayilan('manager'), '/api/admin/content/pages': { status: 200, body: icerik(['published']) } })
+    fetchKur({
+      ...varsayilan('manager'),
+      '/api/admin/content/pages': { status: 200, body: icerik(['published']) },
+    })
     ekran('/admin')
-    expect((await screen.findByTestId('dashboard-draft-content-empty')).textContent).toBe('Taslakta bekleyen içerik yok')
+    expect((await screen.findByTestId('dashboard-draft-content-empty')).textContent).toBe(
+      'Taslakta bekleyen içerik yok',
+    )
     cleanup()
     vi.restoreAllMocks()
 
     adres('/admin')
-    fetchKur({ ...varsayilan('manager'), '/api/admin/content/pages': { status: 200, body: icerik(['draft']) } })
+    fetchKur({
+      ...varsayilan('manager'),
+      '/api/admin/content/pages': { status: 200, body: icerik(['draft']) },
+    })
     ekran('/admin')
     const kutu = await hazir('dashboard-draft-content')
-    expect(within(kutu).getByTestId('dashboard-count-draft-pages').textContent).toBe('Taslak sayfa1')
+    expect(within(kutu).getByTestId('dashboard-count-draft-pages').textContent).toBe(
+      'Taslak sayfa1',
+    )
     expect(within(kutu).getByTestId('dashboard-count-draft-faq').textContent).toBe('Taslak SSS0')
   })
 
@@ -550,21 +626,29 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     function TestKutusu() {
       return <section data-testid="dashboard-test-kutusu" />
     }
-    const dort: readonly DashboardTileEntry[] = [...DASHBOARD_TILES, { key: 'test-kutusu', view: 'vehicles', Component: TestKutusu }]
+    const dort: readonly DashboardTileEntry[] = [
+      ...DASHBOARD_TILES,
+      { key: 'test-kutusu', view: 'vehicles', Component: TestKutusu },
+    ]
     fetchKur(varsayilan('manager'))
     render(
       <LocaleProvider locale="tr">
         <DashboardPage role="manager" tiles={dort} />
       </LocaleProvider>,
     )
-    const sira = [...document.querySelectorAll('.dashboard__grid > *')].map((el) => el.getAttribute('data-testid'))
+    const sira = [...document.querySelectorAll('.dashboard__grid > *')].map((el) =>
+      el.getAttribute('data-testid'),
+    )
     expect(sira).toEqual([...KUTULAR, 'dashboard-test-kutusu'])
     cleanup()
 
     fetchKur(varsayilan('sales_advisor'))
     render(
       <LocaleProvider locale="tr">
-        <DashboardPage role="sales_advisor" tiles={[{ key: 'yalniz-yonetici', view: 'staff', Component: TestKutusu }]} />
+        <DashboardPage
+          role="sales_advisor"
+          tiles={[{ key: 'yalniz-yonetici', view: 'staff', Component: TestKutusu }]}
+        />
       </LocaleProvider>,
     )
     expect(screen.getByTestId('dashboard-empty')).toBeTruthy()
@@ -573,20 +657,45 @@ describe('0031 D16–D19 — Pano kutuları', () => {
   })
 
   it('0031/AC-61: uygulamanın kayıt defteri tam üç kayıt; talep ya da bülten kaydı yok', () => {
-    expect(DASHBOARD_TILES.map((kayit) => kayit.key)).toEqual(['vehicle-counts', 'recent-vehicles', 'draft-content'])
-    expect(DASHBOARD_TILES.some((kayit) => /lead|talep|newsletter|bulten/i.test(kayit.key))).toBe(false)
+    expect(DASHBOARD_TILES.map((kayit) => kayit.key)).toEqual([
+      'vehicle-counts',
+      'recent-vehicles',
+      'draft-content',
+    ])
+    expect(DASHBOARD_TILES.some((kayit) => /lead|talep|newsletter|bulten/i.test(kayit.key))).toBe(
+      false,
+    )
   })
 
   it('0031/AC-62: kutu hatalarında durum kodu, hata kodu, traceId, uç yolu ve istisna metni görünmez', async () => {
     adres('/admin')
-    const hata = { status: 500, body: { status: 500, errorCode: 'internal.exploded', traceId: 'trace-77', detail: 'NullReferenceException' } }
-    fetchKur({ ...varsayilan('manager'), '/api/admin/vehicles/summary': hata, '/api/admin/vehicles': hata, '/api/admin/content/pages': hata })
+    const hata = {
+      status: 500,
+      body: {
+        status: 500,
+        errorCode: 'internal.exploded',
+        traceId: 'trace-77',
+        detail: 'NullReferenceException',
+      },
+    }
+    fetchKur({
+      ...varsayilan('manager'),
+      '/api/admin/vehicles/summary': hata,
+      '/api/admin/vehicles': hata,
+      '/api/admin/content/pages': hata,
+    })
     ekran('/admin')
     for (const kutu of KUTULAR) {
       expect(await screen.findByTestId(`${kutu}-error`)).toBeTruthy()
     }
     const metin = document.body.textContent ?? ''
-    for (const isaret of ['500', 'internal.exploded', 'trace-77', '/api/admin', 'NullReferenceException']) {
+    for (const isaret of [
+      '500',
+      'internal.exploded',
+      'trace-77',
+      '/api/admin',
+      'NullReferenceException',
+    ]) {
       expect(metin, isaret).not.toContain(isaret)
     }
   })
@@ -596,15 +705,25 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     fetchKur(varsayilan('manager'))
     ekran('/admin')
     const sayilar = await hazir('dashboard-vehicle-counts')
-    expect(within(sayilar).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/vehicles'])
+    expect(
+      within(sayilar)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/admin/vehicles'])
     expect(sayilar.querySelector('dl a')).toBeNull()
 
     const son = await hazir('dashboard-recent-vehicles')
-    const hedefler = within(son).getAllByRole('link').map((a) => a.getAttribute('href'))
+    const hedefler = within(son)
+      .getAllByRole('link')
+      .map((a) => a.getAttribute('href'))
     expect(hedefler).toEqual([vehicleEditPath('v1'), vehicleEditPath('v2'), '/admin/vehicles'])
 
     const icerikKutusu = await hazir('dashboard-draft-content')
-    expect(within(icerikKutusu).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/content'])
+    expect(
+      within(icerikKutusu)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/admin/content'])
     expect(icerikKutusu.querySelector('dl a')).toBeNull()
   })
 
@@ -620,8 +739,18 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     ekran('/admin')
     await screen.findByTestId('dashboard')
     await waitFor(() =>
-      expect(cagrilar.map((yol) => yol.split('?')[0]).filter((yol) => yol !== '/api/admin/me').sort()).toEqual(
-        ['/api/admin/content/faq', '/api/admin/content/pages', '/api/admin/vehicles', '/api/admin/vehicles/summary'].sort(),
+      expect(
+        cagrilar
+          .map((yol) => yol.split('?')[0])
+          .filter((yol) => yol !== '/api/admin/me')
+          .sort(),
+      ).toEqual(
+        [
+          '/api/admin/content/faq',
+          '/api/admin/content/pages',
+          '/api/admin/vehicles',
+          '/api/admin/vehicles/summary',
+        ].sort(),
       ),
     )
   })
@@ -631,7 +760,9 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     fetchKur(varsayilan('manager'))
     ekran('/admin')
     const son = await hazir('dashboard-recent-vehicles')
-    const satirlar = within(son).getAllByRole('listitem').map((li) => within(li).getByRole('link').getAttribute('href') ?? '')
+    const satirlar = within(son)
+      .getAllByRole('listitem')
+      .map((li) => within(li).getByRole('link').getAttribute('href') ?? '')
     expect(satirlar.length).toBeGreaterThan(0)
     for (const href of satirlar) {
       expect(href).toMatch(/^\/admin\/vehicles\/[^/]+$/)
@@ -641,12 +772,20 @@ describe('0031 D16–D19 — Pano kutuları', () => {
 
   it('0031/AC-74: taklit arşivli bir kayıt dönse bile durumu archived olan satır basılmaz; istek archived=false', async () => {
     adres('/admin')
-    fetchKur({ ...varsayilan('manager'), '/api/admin/vehicles': { status: 200, body: sayfa([arac('canli'), arac('arsivli', 'archived')]) } })
+    fetchKur({
+      ...varsayilan('manager'),
+      '/api/admin/vehicles': {
+        status: 200,
+        body: sayfa([arac('canli'), arac('arsivli', 'archived')]),
+      },
+    })
     ekran('/admin')
     const son = await hazir('dashboard-recent-vehicles')
     expect(within(son).queryByTestId('dashboard-recent-arsivli')).toBeNull()
     expect(within(son).getByTestId('dashboard-recent-canli')).toBeTruthy()
-    expect(cagrilar.find((yol) => yol.startsWith('/api/admin/vehicles?'))).toContain('archived=false')
+    expect(cagrilar.find((yol) => yol.startsWith('/api/admin/vehicles?'))).toContain(
+      'archived=false',
+    )
   })
 
   it('0031/C6, D19: Arapça Pano Latin rakam ve Arapça etiketlerle; ham anahtar yok', async () => {
@@ -654,7 +793,9 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     fetchKur(varsayilan('manager'))
     ekran('/admin', 'ar')
     const kutu = await hazir('dashboard-vehicle-counts')
-    expect(within(kutu).getByTestId('dashboard-count-published').querySelector('dd')?.textContent).toBe('3')
+    expect(
+      within(kutu).getByTestId('dashboard-count-published').querySelector('dd')?.textContent,
+    ).toBe('3')
     expect(document.body.textContent).not.toMatch(/admin\.dashboard\.|vehicle\.status\./)
   })
 })

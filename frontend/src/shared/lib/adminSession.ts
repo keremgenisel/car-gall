@@ -1,5 +1,5 @@
 import { ApiError } from '../api/client'
-import { ADMIN_SEGMENT } from './route'
+import { ADMIN_SEGMENT, parseRoute } from './route'
 
 /**
  * `0031` D5–D8 — panelin dönüş adresi ve "oturum düştü" kararı. TEK yer.
@@ -39,7 +39,10 @@ export function returnTarget(source: ReturnSource = window.location): string {
     return PANEL_ROOT
   }
 
-  if (url.pathname === `${PANEL_ROOT}/password`) {
+  // Rotanın kendi kararıyla: `/admin/password/`, `/admin//password` ve `/admin/password/x` de
+  // parola ekranıdır (QA 2 BULGU-3); dize karşılaştırması onları kaçırıyordu.
+  const route = parseRoute(url.pathname)
+  if (route.kind === 'admin' && route.view === 'password') {
     return PANEL_ROOT
   }
 
@@ -65,7 +68,7 @@ export function isSessionLost(cause: unknown): boolean {
  * bunu sorar. Oturum düştüyse bulunulan adrese TAM gezinme yapar (giriş formu orada basılır,
  * giriş sonrası aynı ekrana dönülür) ve `true` döner; çağıran başka bir şey basmaz.
  *
- * <p>Bağlantı kapısı: `adminSessionGate.test.ts` panel kaynağındaki her hata dalını tarar.</p>
+ * <p>Bağlantı kapısı: `src/app/admin/panelKapilari.test.ts` panel kaynağındaki her hata dalını tarar.</p>
  */
 export function leaveIfSessionLost(cause: unknown): boolean {
   if (!isSessionLost(cause)) {

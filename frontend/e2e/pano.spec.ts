@@ -18,7 +18,11 @@ const SUBE = '00000000-0000-7000-8000-00000000b001'
 const MODEL = '0192c000-0000-7000-8000-00000000000a'
 const ILK = 'ilk-parola-1234'
 const YENI = 'pano-personel-parolasi-1'
-const KUTULAR = ['dashboard-vehicle-counts', 'dashboard-recent-vehicles', 'dashboard-draft-content'] as const
+const KUTULAR = [
+  'dashboard-vehicle-counts',
+  'dashboard-recent-vehicles',
+  'dashboard-draft-content',
+] as const
 
 /** Kanıt yalnız masaüstü projesinde yazılır; iki proje aynı dosyayı ezmesin. */
 async function kanitMasaustu(page: Page, testInfo: TestInfo, hedef: string, dosya: string) {
@@ -41,7 +45,14 @@ async function personelAcAsync(
 ): Promise<{ page: Page; kimlik: string }> {
   const kimlik = benzersiz(testInfo, `pano-${role}`)
   const eklendi = await yonetici.request.post('/api/admin/staff', {
-    data: { displayName: dil === 'ar' ? 'موظف المعرض' : 'Pano Personeli', loginId: kimlik, initialPassword: ILK, role, preferredLocale: dil, branchId: null },
+    data: {
+      displayName: dil === 'ar' ? 'موظف المعرض' : 'Pano Personeli',
+      loginId: kimlik,
+      initialPassword: ILK,
+      role,
+      preferredLocale: dil,
+      branchId: null,
+    },
   })
   expect(eklendi.status()).toBe(201)
   return { page: await (await browser.newContext()).newPage(), kimlik }
@@ -76,7 +87,10 @@ async function kokteGirAsync(page: Page, kimlik: string) {
 }
 
 async function aracAcAsync(page: Page, testInfo: TestInfo): Promise<string> {
-  const sase = `PANO${testInfo.project.name.slice(0, 3).toUpperCase()}${Date.now().toString(36).toUpperCase()}`.padEnd(17, '0').slice(0, 17)
+  const sase =
+    `PANO${testInfo.project.name.slice(0, 3).toUpperCase()}${Date.now().toString(36).toUpperCase()}`
+      .padEnd(17, '0')
+      .slice(0, 17)
   const yanit = await page.request.post('/api/admin/vehicles', {
     data: {
       branchId: SUBE,
@@ -104,7 +118,10 @@ async function hazir(page: Page, testId: string) {
 
 // ---------------------------------------------------------------- açılış
 
-test('0031/AC-15: gerçek girişle yeni Satış Danışmanı /admin\'de Pano\'yu görür; araç kutuları var, içerik kutusu ve admin-no-access yok', async ({ page, browser }, testInfo) => {
+test("0031/AC-15: gerçek girişle yeni Satış Danışmanı /admin'de Pano'yu görür; araç kutuları var, içerik kutusu ve admin-no-access yok", async ({
+  page,
+  browser,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   const { page: danisman, kimlik } = await personelAcAsync(browser, page, testInfo, 'sales_advisor')
 
@@ -118,7 +135,10 @@ test('0031/AC-15: gerçek girişle yeni Satış Danışmanı /admin\'de Pano\'yu
   await danisman.context().close()
 })
 
-test('0031/AC-16: gerçek girişle yeni İçerik Editörü /admin\'de üç kutulu Pano\'yu görür', async ({ page, browser }, testInfo) => {
+test("0031/AC-16: gerçek girişle yeni İçerik Editörü /admin'de üç kutulu Pano'yu görür", async ({
+  page,
+  browser,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   const { page: editor, kimlik } = await personelAcAsync(browser, page, testInfo, 'content_editor')
 
@@ -132,7 +152,10 @@ test('0031/AC-16: gerçek girişle yeni İçerik Editörü /admin\'de üç kutul
 
 // ---------------------------------------------------------------- dönüş adresi
 
-test('0031/AC-25: oturumsuz /admin/vehicles/{id} açılır; giriş formu orada basılır, gerçek girişten sonra aynı aracın düzenleme ekranı', async ({ page, browser }, testInfo) => {
+test('0031/AC-25: oturumsuz /admin/vehicles/{id} açılır; giriş formu orada basılır, gerçek girişten sonra aynı aracın düzenleme ekranı', async ({
+  page,
+  browser,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   const arac = await aracAcAsync(page, testInfo)
   const { page: danisman, kimlik } = await personelAcAsync(browser, page, testInfo, 'sales_advisor')
@@ -150,7 +173,10 @@ test('0031/AC-25: oturumsuz /admin/vehicles/{id} açılır; giriş formu orada b
   await danisman.context().close()
 })
 
-test('0031/AC-32, AC-33: Satış Danışmanı gerçek girişten sonra /admin/staff\'ta "erişim yok" görür; yenilenince de, giriş ekranına dönülmez', async ({ page, browser }, testInfo) => {
+test('0031/AC-32, AC-33: Satış Danışmanı gerçek girişten sonra /admin/staff\'ta "erişim yok" görür; yenilenince de, giriş ekranına dönülmez', async ({
+  page,
+  browser,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   const { page: danisman, kimlik } = await personelAcAsync(browser, page, testInfo, 'sales_advisor')
   await kokteGirAsync(danisman, kimlik)
@@ -169,7 +195,9 @@ test('0031/AC-32, AC-33: Satış Danışmanı gerçek girişten sonra /admin/sta
   await danisman.context().close()
 })
 
-test('0031/AC-39: düzenleme ekranında oturum çerezi silinip kaydedilince giriş formu AYNI adreste görünür', async ({ page }, testInfo) => {
+test('0031/AC-39: düzenleme ekranında oturum çerezi silinip kaydedilince giriş formu AYNI adreste görünür', async ({
+  page,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   const arac = await aracAcAsync(page, testInfo)
   await page.goto(`/admin/vehicles/${arac}`)
@@ -186,7 +214,9 @@ test('0031/AC-39: düzenleme ekranında oturum çerezi silinip kaydedilince giri
 
 // ---------------------------------------------------------------- Pano kutuları
 
-test('0031/AC-65, AC-73 [E]: Yönetici /admin\'de üç kutuyu görür; satırların href\'i panel düzenleme adresi, tıklanınca vehicle-edit', async ({ page }, testInfo) => {
+test("0031/AC-65, AC-73 [E]: Yönetici /admin'de üç kutuyu görür; satırların href'i panel düzenleme adresi, tıklanınca vehicle-edit", async ({
+  page,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   await aracAcAsync(page, testInfo)
   await page.goto('/admin')
@@ -208,7 +238,9 @@ test('0031/AC-65, AC-73 [E]: Yönetici /admin\'de üç kutuyu görür; satırlar
   await expect(page).toHaveURL(new RegExp(`${hedef}$`))
 })
 
-test('0031/AC-74: yeni araç oluşturulup arşivlenir; Pano açılınca kimliği son araçlar kutusunun hiçbir bağlantısında yok', async ({ page }, testInfo) => {
+test('0031/AC-74: yeni araç oluşturulup arşivlenir; Pano açılınca kimliği son araçlar kutusunun hiçbir bağlantısında yok', async ({
+  page,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   const arac = await aracAcAsync(page, testInfo)
   // Arşivlemeden önce aracın listenin başında olduğu ölçülür: kutu onu gerçekten gösteriyordu.
@@ -219,11 +251,16 @@ test('0031/AC-74: yeni araç oluşturulup arşivlenir; Pano açılınca kimliği
   expect((await page.request.post(`/api/admin/vehicles/${arac}/archive`)).status()).toBe(204)
   await page.reload()
   await hazir(page, 'dashboard-recent-vehicles')
-  const hrefler = await page.getByTestId('dashboard-recent-vehicles').locator('a').evaluateAll((a) => a.map((x) => x.getAttribute('href') ?? ''))
+  const hrefler = await page
+    .getByTestId('dashboard-recent-vehicles')
+    .locator('a')
+    .evaluateAll((a) => a.map((x) => x.getAttribute('href') ?? ''))
   expect(hrefler.some((href) => href.includes(arac))).toBe(false)
 })
 
-test('0031/AC-71: özet 3 sn gecikince son araçlar ve içerik kutuları ÖNCE hazır; özet 500 dönünce de ikisi hazır', async ({ page }, testInfo) => {
+test('0031/AC-71: özet 3 sn gecikince son araçlar ve içerik kutuları ÖNCE hazır; özet 500 dönünce de ikisi hazır', async ({
+  page,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
 
   let ozetGeldi: number | null = null
@@ -238,7 +275,10 @@ test('0031/AC-71: özet 3 sn gecikince son araçlar ve içerik kutuları ÖNCE h
   await hazir(page, 'dashboard-recent-vehicles')
   await hazir(page, 'dashboard-draft-content')
   const oburleriHazir = Date.now()
-  await expect(page.getByTestId('dashboard-vehicle-counts')).toHaveAttribute('data-state', 'loading')
+  await expect(page.getByTestId('dashboard-vehicle-counts')).toHaveAttribute(
+    'data-state',
+    'loading',
+  )
   await kanitMasaustu(page, testInfo, '[data-testid="dashboard"]', '0031-yukleniyor.png')
 
   await hazir(page, 'dashboard-vehicle-counts')
@@ -246,7 +286,9 @@ test('0031/AC-71: özet 3 sn gecikince son araçlar ve içerik kutuları ÖNCE h
   expect(oburleriHazir).toBeLessThan(ozetGeldi!)
 
   await page.unroute('**/api/admin/vehicles/summary*')
-  await page.route('**/api/admin/vehicles/summary*', (route) => route.fulfill({ status: 500, body: '' }))
+  await page.route('**/api/admin/vehicles/summary*', (route) =>
+    route.fulfill({ status: 500, body: '' }),
+  )
   await page.reload()
   await hazir(page, 'dashboard-recent-vehicles')
   await hazir(page, 'dashboard-draft-content')
@@ -254,12 +296,26 @@ test('0031/AC-71: özet 3 sn gecikince son araçlar ve içerik kutuları ÖNCE h
   await kanitMasaustu(page, testInfo, '[data-testid="dashboard"]', '0031-hata.png')
 })
 
-test('0031 DoD T2: boş durumlar (taklit veri) — "Henüz araç yok" ve "Taslakta bekleyen içerik yok"', async ({ page }, testInfo) => {
+test('0031 DoD T2: boş durumlar (taklit veri) — "Henüz araç yok" ve "Taslakta bekleyen içerik yok"', async ({
+  page,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   await page.route('**/api/admin/vehicles/summary*', (route) =>
-    route.fulfill({ json: { totalCount: 0, translationIncompleteCount: 0, missingRequiredInfoCount: 0, statusCounts: { draft: 0, published: 0, reserved: 0, sold: 0 }, archivedCount: 0 } }),
+    route.fulfill({
+      json: {
+        totalCount: 0,
+        translationIncompleteCount: 0,
+        missingRequiredInfoCount: 0,
+        statusCounts: { draft: 0, published: 0, reserved: 0, sold: 0 },
+        archivedCount: 0,
+      },
+    }),
   )
-  await page.route((url) => url.pathname === '/api/admin/vehicles', (route) => route.fulfill({ json: { items: [], page: 1, pageSize: 5, totalCount: 0, totalPages: 1 } }))
+  await page.route(
+    (url) => url.pathname === '/api/admin/vehicles',
+    (route) =>
+      route.fulfill({ json: { items: [], page: 1, pageSize: 5, totalCount: 0, totalPages: 1 } }),
+  )
   await page.route('**/api/admin/content/pages', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/admin/content/faq', (route) => route.fulfill({ json: [] }))
 
@@ -298,26 +354,60 @@ function taklitArac(id: string, modelName: string) {
 }
 
 async function taklitVeriAsync(page: Page) {
-  await page.route('**/api/admin/vehicles/summary*', (route) => route.fulfill({ json: TAKLIT_OZET }))
-  await page.route((url) => url.pathname === '/api/admin/vehicles', (route) =>
+  await page.route('**/api/admin/vehicles/summary*', (route) =>
+    route.fulfill({ json: TAKLIT_OZET }),
+  )
+  await page.route(
+    (url) => url.pathname === '/api/admin/vehicles',
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            taklitArac('0192c000-0000-7000-8000-0000000000a1', 'Toyota Corolla 1.6 Vision'),
+            taklitArac('0192c000-0000-7000-8000-0000000000a2', 'تويوتا كامري'),
+          ],
+          page: 1,
+          pageSize: 5,
+          totalCount: 2,
+          totalPages: 1,
+        },
+      }),
+  )
+  const satir = (status: string) => ({
+    locale: 'tr',
+    title: 't',
+    body: 'b',
+    slug: 's',
+    question: 'q',
+    answer: 'a',
+    status,
+  })
+  await page.route('**/api/admin/content/pages', (route) =>
     route.fulfill({
-      json: {
-        items: [taklitArac('0192c000-0000-7000-8000-0000000000a1', 'Toyota Corolla 1.6 Vision'), taklitArac('0192c000-0000-7000-8000-0000000000a2', 'تويوتا كامري')],
-        page: 1,
-        pageSize: 5,
-        totalCount: 2,
-        totalPages: 1,
-      },
+      json: [
+        { id: 'p1', systemKey: null, version: 1, locales: [satir('draft')], missingLocales: [] },
+      ],
     }),
   )
-  const satir = (status: string) => ({ locale: 'tr', title: 't', body: 'b', slug: 's', question: 'q', answer: 'a', status })
-  await page.route('**/api/admin/content/pages', (route) => route.fulfill({ json: [{ id: 'p1', systemKey: null, version: 1, locales: [satir('draft')], missingLocales: [] }] }))
-  await page.route('**/api/admin/content/faq', (route) => route.fulfill({ json: [{ id: 'f1', version: 1, locales: [satir('published')], missingLocales: [] }] }))
+  await page.route('**/api/admin/content/faq', (route) =>
+    route.fulfill({
+      json: [{ id: 'f1', version: 1, locales: [satir('published')], missingLocales: [] }],
+    }),
+  )
 }
 
-test('0031/AC-63: Arapça tercih eden personelin Pano\'su dir=rtl; Latin rakam, Arapça etiket, ham anahtar yok (taklit veri)', async ({ page, browser }, testInfo) => {
+test("0031/AC-63: Arapça tercih eden personelin Pano'su dir=rtl; Latin rakam, Arapça etiket, ham anahtar yok (taklit veri)", async ({
+  page,
+  browser,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
-  const { page: editor, kimlik } = await personelAcAsync(browser, page, testInfo, 'content_editor', 'ar')
+  const { page: editor, kimlik } = await personelAcAsync(
+    browser,
+    page,
+    testInfo,
+    'content_editor',
+    'ar',
+  )
   await kokteGirAsync(editor, kimlik)
 
   await taklitVeriAsync(editor)
@@ -344,7 +434,9 @@ test('0031/AC-63: Arapça tercih eden personelin Pano\'su dir=rtl; Latin rakam, 
   await editor.context().close()
 })
 
-test('0031/AC-64: 320 px genişlikte kutular tek sütun ve yatay kaydırma yok', async ({ page }, testInfo) => {
+test('0031/AC-64: 320 px genişlikte kutular tek sütun ve yatay kaydırma yok', async ({
+  page,
+}, testInfo) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   await taklitVeriAsync(page)
   await page.setViewportSize({ width: 320, height: 900 })
@@ -353,7 +445,9 @@ test('0031/AC-64: 320 px genişlikte kutular tek sütun ve yatay kaydırma yok',
     await hazir(page, kutu)
   }
 
-  const kutular = await Promise.all(KUTULAR.map(async (kutu) => (await page.getByTestId(kutu).boundingBox())!))
+  const kutular = await Promise.all(
+    KUTULAR.map(async (kutu) => (await page.getByTestId(kutu).boundingBox())!),
+  )
   for (const kutu of kutular) {
     expect(Math.abs(kutu.x - kutular[0]!.x)).toBeLessThan(1)
   }

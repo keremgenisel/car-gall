@@ -72,7 +72,9 @@ function ekran(pathname: string) {
 }
 
 function oturumYok() {
-  vi.mocked(identity.fetchCurrentSession).mockRejectedValue(new ApiError('identity.no_session', null, 401))
+  vi.mocked(identity.fetchCurrentSession).mockRejectedValue(
+    new ApiError('identity.no_session', null, 401),
+  )
 }
 
 async function parolaGir() {
@@ -103,11 +105,16 @@ describe('0031 D5/D11 — giriş bulunulan adrese döner', () => {
     const assign = adres('/admin/vehicles/abc', '?x=1')
     oturumYok()
     vi.mocked(identity.login).mockResolvedValue({ status: 'two_factor_required' })
-    vi.mocked(identity.verifyTwoFactor).mockResolvedValue({ status: 'completed', session: oturum() })
+    vi.mocked(identity.verifyTwoFactor).mockResolvedValue({
+      status: 'completed',
+      session: oturum(),
+    })
 
     ekran('/admin/vehicles/abc')
     await parolaGir()
-    fireEvent.change(await screen.findByLabelText('Doğrulama kodu'), { target: { value: '123456' } })
+    fireEvent.change(await screen.findByLabelText('Doğrulama kodu'), {
+      target: { value: '123456' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Doğrula' }))
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin/vehicles/abc?x=1'))
@@ -117,12 +124,17 @@ describe('0031 D5/D11 — giriş bulunulan adrese döner', () => {
     const assign = adres('/admin/vehicles/abc', '?x=1')
     oturumYok()
     vi.mocked(identity.login).mockResolvedValue({ status: 'two_factor_required' })
-    vi.mocked(identity.verifyTwoFactor).mockResolvedValue({ status: 'completed', session: oturum() })
+    vi.mocked(identity.verifyTwoFactor).mockResolvedValue({
+      status: 'completed',
+      session: oturum(),
+    })
 
     ekran('/admin/vehicles/abc')
     await parolaGir()
     fireEvent.click(await screen.findByTestId('two-factor-toggle-input'))
-    fireEvent.change(screen.getByLabelText('Kurtarma kodu'), { target: { value: 'ABCD-EFGH-JKLM-NPQR' } })
+    fireEvent.change(screen.getByLabelText('Kurtarma kodu'), {
+      target: { value: 'ABCD-EFGH-JKLM-NPQR' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Doğrula' }))
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin/vehicles/abc?x=1'))
@@ -131,36 +143,56 @@ describe('0031 D5/D11 — giriş bulunulan adrese döner', () => {
 
   it('0031/AC-20: kapılı oturumda kurulumu biten personelin "Devam et"i bulunulan adrese gider; kurulum zaten yapılmışsa da', async () => {
     const assign = adres('/admin/content/home')
-    vi.mocked(identity.fetchCurrentSession).mockRejectedValue(new ApiError('identity.two_factor_setup_required', null, 403))
-    vi.mocked(identity.fetchTwoFactorStatus).mockResolvedValue({ enrolled: false, required: true, remainingRecoveryCodes: 0 })
+    vi.mocked(identity.fetchCurrentSession).mockRejectedValue(
+      new ApiError('identity.two_factor_setup_required', null, 403),
+    )
+    vi.mocked(identity.fetchTwoFactorStatus).mockResolvedValue({
+      enrolled: false,
+      required: true,
+      remainingRecoveryCodes: 0,
+    })
     vi.mocked(identity.startTwoFactorEnrollment).mockResolvedValue({
       secretUri: 'otpauth://totp/Galeri:ayse?secret=JBSWY3DPEHPK3PXP&issuer=Galeri',
       secret: 'JBSWY3DPEHPK3PXP',
     })
-    vi.mocked(identity.confirmTwoFactorEnrollment).mockResolvedValue({ codes: ['ABCD-EFGH-JKLM-NPQR'] })
+    vi.mocked(identity.confirmTwoFactorEnrollment).mockResolvedValue({
+      codes: ['ABCD-EFGH-JKLM-NPQR'],
+    })
 
     ekran('/admin/content/home')
     fireEvent.click(await screen.findByTestId('two-factor-start'))
-    fireEvent.change(await screen.findByLabelText('Uygulamadaki kod'), { target: { value: '123456' } })
+    fireEvent.change(await screen.findByLabelText('Uygulamadaki kod'), {
+      target: { value: '123456' },
+    })
     fireEvent.click(screen.getByTestId('two-factor-confirm'))
     fireEvent.click(await screen.findByTestId('two-factor-enrolled-continue'))
     expect(assign).toHaveBeenCalledWith('/admin/content/home')
 
     cleanup()
     const ikinci = adres('/admin/content/home')
-    vi.mocked(identity.fetchTwoFactorStatus).mockResolvedValue({ enrolled: true, required: true, remainingRecoveryCodes: 10 })
+    vi.mocked(identity.fetchTwoFactorStatus).mockResolvedValue({
+      enrolled: true,
+      required: true,
+      remainingRecoveryCodes: 10,
+    })
     ekran('/admin/content/home')
     await waitFor(() => expect(ikinci).toHaveBeenCalledWith('/admin/content/home'))
   })
 
   it('0031/AC-21: zorunlu parola değişikliği bitince "Giriş ekranına dön" bulunulan adrese; elle yazılmış /admin yok', async () => {
     adres('/admin/vehicles/abc')
-    vi.mocked(identity.fetchCurrentSession).mockRejectedValue(new ApiError('identity.password_change_required', null, 403))
+    vi.mocked(identity.fetchCurrentSession).mockRejectedValue(
+      new ApiError('identity.password_change_required', null, 403),
+    )
     vi.mocked(identity.changeOwnPassword).mockResolvedValue(undefined as never)
 
     ekran('/admin/vehicles/abc')
-    fireEvent.change(await screen.findByLabelText('Mevcut parolanız'), { target: { value: 'eski-parola-1234' } })
-    fireEvent.change(screen.getByLabelText('Yeni parolanız'), { target: { value: 'yeni-cok-guclu-parola' } })
+    fireEvent.change(await screen.findByLabelText('Mevcut parolanız'), {
+      target: { value: 'eski-parola-1234' },
+    })
+    fireEvent.change(screen.getByLabelText('Yeni parolanız'), {
+      target: { value: 'yeni-cok-guclu-parola' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Parolamı değiştir' }))
 
     const baglanti = (await screen.findByTestId('password-changed')).querySelector('a')
@@ -169,14 +201,22 @@ describe('0031 D5/D11 — giriş bulunulan adrese döner', () => {
 
   it('0031/AC-22: bulunulan adres /admin/password iken "Giriş ekranına dön" ve giriş dönüşü /admin', async () => {
     adres('/admin/password')
-    vi.mocked(identity.fetchCurrentSession).mockRejectedValue(new ApiError('identity.password_change_required', null, 403))
+    vi.mocked(identity.fetchCurrentSession).mockRejectedValue(
+      new ApiError('identity.password_change_required', null, 403),
+    )
     vi.mocked(identity.changeOwnPassword).mockResolvedValue(undefined as never)
 
     ekran('/admin/password')
-    fireEvent.change(await screen.findByLabelText('Mevcut parolanız'), { target: { value: 'eski-parola-1234' } })
-    fireEvent.change(screen.getByLabelText('Yeni parolanız'), { target: { value: 'yeni-cok-guclu-parola' } })
+    fireEvent.change(await screen.findByLabelText('Mevcut parolanız'), {
+      target: { value: 'eski-parola-1234' },
+    })
+    fireEvent.change(screen.getByLabelText('Yeni parolanız'), {
+      target: { value: 'yeni-cok-guclu-parola' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Parolamı değiştir' }))
-    expect((await screen.findByTestId('password-changed')).querySelector('a')?.getAttribute('href')).toBe('/admin')
+    expect(
+      (await screen.findByTestId('password-changed')).querySelector('a')?.getAttribute('href'),
+    ).toBe('/admin')
 
     cleanup()
     const assign = adres('/admin/password')
@@ -187,7 +227,7 @@ describe('0031 D5/D11 — giriş bulunulan adrese döner', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin'))
   })
 
-  it('0031/AC-24: çıkış her adreste /admin\'e tam gezinme yapar (dönüş yardımcısı değil)', async () => {
+  it("0031/AC-24: çıkış her adreste /admin'e tam gezinme yapar (dönüş yardımcısı değil)", async () => {
     for (const yol of ['/admin/vehicles/abc', '/admin/staff', '/admin/content/home']) {
       const assign = adres(yol, '?x=1')
       vi.mocked(identity.fetchCurrentSession).mockResolvedValue(oturum())
@@ -204,7 +244,8 @@ describe('0031 D5/D11 — giriş bulunulan adrese döner', () => {
 
 describe('0031 D6 — açık yönlendirme yok', () => {
   it('0031/AC-27: oturumsuz /admin?returnUrl=…&next=…&redirect=… adresinde giriş sonrası hedef aynı kökenli /admin?returnUrl=…', async () => {
-    const sorgu = '?returnUrl=https://evil.example&next=//evil.example&redirect=https://evil.example'
+    const sorgu =
+      '?returnUrl=https://evil.example&next=//evil.example&redirect=https://evil.example'
     const assign = adres('/admin', sorgu)
     oturumYok()
     vi.mocked(identity.login).mockResolvedValue({ status: 'completed', session: oturum() })
@@ -226,7 +267,10 @@ describe('0031 D7 — yetkisiz dönüş adresi "erişim yok" basar', () => {
     const dealership = await import('../../shared/api/dealershipAdmin')
     const assign = adres('/admin/branches')
     oturumYok()
-    vi.mocked(identity.login).mockResolvedValue({ status: 'completed', session: oturum('sales_advisor') })
+    vi.mocked(identity.login).mockResolvedValue({
+      status: 'completed',
+      session: oturum('sales_advisor'),
+    })
     ekran('/admin/branches')
     await parolaGir()
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin/branches'))
@@ -253,7 +297,10 @@ describe('0031 D7 — yetkisiz dönüş adresi "erişim yok" basar', () => {
   it('0031/AC-31: oturumsuz /admin/staff adresinde giriş yapan İçerik Editörü admin-no-access görür; staff-table yok, personel isteği gitmez', async () => {
     const assign = adres('/admin/staff')
     oturumYok()
-    vi.mocked(identity.login).mockResolvedValue({ status: 'completed', session: oturum('content_editor') })
+    vi.mocked(identity.login).mockResolvedValue({
+      status: 'completed',
+      session: oturum('content_editor'),
+    })
     ekran('/admin/staff')
     await parolaGir()
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin/staff'))
@@ -280,19 +327,42 @@ describe('0031 D8 — 401 her zaman oturum düşmesi değil', () => {
   it('0031/AC-37: kurulumda yanlış onay kodu (401 identity.two_factor_invalid) gezinme yapmaz; ekran kendi hatasını gösterir', async () => {
     const assign = adres('/admin/two-factor')
     vi.mocked(identity.fetchCurrentSession).mockResolvedValue(oturum())
-    vi.mocked(identity.fetchTwoFactorStatus).mockResolvedValue({ enrolled: false, required: false, remainingRecoveryCodes: 0 })
+    vi.mocked(identity.fetchTwoFactorStatus).mockResolvedValue({
+      enrolled: false,
+      required: false,
+      remainingRecoveryCodes: 0,
+    })
     vi.mocked(identity.startTwoFactorEnrollment).mockResolvedValue({
       secretUri: 'otpauth://totp/Galeri:ayse?secret=JBSWY3DPEHPK3PXP&issuer=Galeri',
       secret: 'JBSWY3DPEHPK3PXP',
     })
-    vi.mocked(identity.confirmTwoFactorEnrollment).mockRejectedValue(new ApiError('identity.two_factor_invalid', null, 401))
+    vi.mocked(identity.confirmTwoFactorEnrollment).mockRejectedValue(
+      new ApiError('identity.two_factor_invalid', null, 401),
+    )
 
     ekran('/admin/two-factor')
     fireEvent.click(await screen.findByTestId('two-factor-start'))
-    fireEvent.change(await screen.findByLabelText('Uygulamadaki kod'), { target: { value: '123456' } })
+    fireEvent.change(await screen.findByLabelText('Uygulamadaki kod'), {
+      target: { value: '123456' },
+    })
     fireEvent.click(screen.getByTestId('two-factor-confirm'))
 
     expect(await screen.findByTestId('two-factor-error')).toBeTruthy()
     expect(assign).not.toHaveBeenCalled()
   })
+})
+
+describe("0031 D5 (QA 2 BULGU-3) — parola ekranının her biçiminden giriş Pano'ya döner", () => {
+  for (const yol of ['/admin/password/', '/admin//password', '/admin/password/x']) {
+    it(`oturumsuz ${yol} adresinde giriş /admin'e tam gezinme yapar`, async () => {
+      const assign = adres(yol)
+      oturumYok()
+      vi.mocked(identity.login).mockResolvedValue({ status: 'completed', session: oturum() })
+
+      ekran(yol)
+      await parolaGir()
+
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin'))
+    })
+  }
 })

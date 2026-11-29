@@ -477,7 +477,7 @@ describe('0029/AC-41: dil başına ilan metni hatası yalnız o dilin alanında'
   }
 })
 
-describe('0031/AC-36: eylem isteğinin 401\'i oturum düştü yolunu izler', () => {
+describe("0031/AC-36: eylem isteğinin 401'i oturum düştü yolunu izler", () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })

@@ -109,7 +109,11 @@ export function AdminApp({
   const signedIn = gate.kind === 'signedIn'
 
   useEffect(() => {
-    if (signedIn && view === 'dashboard' && window.location.pathname.replace(/\/+$/, '') !== adminPath()) {
+    if (
+      signedIn &&
+      view === 'dashboard' &&
+      window.location.pathname.replace(/\/+$/, '') !== adminPath()
+    ) {
       window.history.replaceState(window.history.state, '', adminPath())
     }
   }, [signedIn, view])
@@ -297,7 +301,9 @@ export function AdminApp({
             ) : null}
             {view === 'password' ? <ForcePasswordChangePage /> : null}
             {view === 'content' ? <ContentAdminPage /> : null}
-            {view === 'content-edit' && pageId !== undefined ? <ContentEditPage pageId={pageId} /> : null}
+            {view === 'content-edit' && pageId !== undefined ? (
+              <ContentEditPage pageId={pageId} />
+            ) : null}
             {/* `0022` R9 — ana sayfa metinleri İçerik bölümünde, aynı rol kısıtıyla (D8, D9). */}
             {view === 'content-home' ? <HomeTextsPage /> : null}
             {view === 'two-factor' ? <TwoFactorPage /> : null}

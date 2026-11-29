@@ -5,7 +5,12 @@ import { formatDateTime } from '../../../shared/i18n/format'
 import { adminPath, vehicleEditPath } from '../../../shared/lib/route'
 import { codeKey } from '../../catalog/admin/vehicleFormState'
 import { DashboardTile } from './DashboardTile'
-import { loadDraftContent, loadRecentVehicles, loadVehicleCounts, RECENT_VEHICLE_LIMIT } from './loaders'
+import {
+  loadDraftContent,
+  loadRecentVehicles,
+  loadVehicleCounts,
+  RECENT_VEHICLE_LIMIT,
+} from './loaders'
 import { useTileData } from './useTileData'
 
 function formatCount(value: number, locale: AppLocale): string {
@@ -46,7 +51,11 @@ export function VehicleCountsTile() {
                   ['archived', summary.archivedCount],
                 ] as const
               ).map(([status, count]) => (
-                <div className="dashboard__count" key={status} data-testid={`dashboard-count-${status}`}>
+                <div
+                  className="dashboard__count"
+                  key={status}
+                  data-testid={`dashboard-count-${status}`}
+                >
                   <dt>{t(codeKey('vehicle.status', status))}</dt>
                   <dd>{formatCount(count, locale)}</dd>
                 </div>

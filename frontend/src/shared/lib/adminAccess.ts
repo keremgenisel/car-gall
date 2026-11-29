@@ -34,4 +34,8 @@ const MANAGER_VIEWS: ReadonlySet<AdminView> = new Set<AdminView>([
 ])
 
 /** `0017` D24/D25, `0022` D9 — İçerik bölümü: Yönetici ve İçerik Editörü. */
-const CONTENT_VIEWS: ReadonlySet<AdminView> = new Set<AdminView>(['content', 'content-edit', 'content-home'])
+const CONTENT_VIEWS: ReadonlySet<AdminView> = new Set<AdminView>([
+  'content',
+  'content-edit',
+  'content-home',
+])

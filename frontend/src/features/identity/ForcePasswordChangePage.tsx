@@ -6,8 +6,7 @@ import { Button, Card, EmptyState } from '../../shared/ui'
 // `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
 import { PanelField } from '../../shared/ui/PanelField'
 import { messageKeyFor } from './loginFormState'
-import { leaveIfSessionLost } from '../../shared/lib/adminSession'
-import { returnTarget } from '../../shared/lib/adminSession'
+import { leaveIfSessionLost, returnTarget } from '../../shared/lib/adminSession'
 
 /** Sunucunun yapılandırılan asgari uzunluğu; uç yalnız ipucu metninde kullanır. */
 const MINIMUM_PASSWORD_LENGTH = 12

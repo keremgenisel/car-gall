@@ -29,7 +29,12 @@ export function DashboardTile<T>({
   }
 
   return (
-    <section className="dashboard__tile" data-testid={testId} data-state={state.kind} aria-busy={state.kind === 'loading'}>
+    <section
+      className="dashboard__tile"
+      data-testid={testId}
+      data-state={state.kind}
+      aria-busy={state.kind === 'loading'}
+    >
       <h2 className="dashboard__tile-title">{title}</h2>
       {state.kind === 'loading' ? (
         <div data-testid={`${testId}-loading`}>

@@ -51,7 +51,14 @@ describe('0031 D1/D3 — panel adresleri', () => {
 
 describe('0031 D5/D6 — dönüş adresi', () => {
   it('0031/AC-26: kökeni, ilk parçası ya da biçimi tutmayan girdi /admin döner; panel içi yol kendisini döner', () => {
-    for (const girdi of ['//evil.example/admin', '/\\evil.example', 'https://evil.example/admin', 'javascript:alert(1)', '/tr/cars', '']) {
+    for (const girdi of [
+      '//evil.example/admin',
+      '/\\evil.example',
+      'https://evil.example/admin',
+      'javascript:alert(1)',
+      '/tr/cars',
+      '',
+    ]) {
       expect(hedef(girdi), girdi).toBe('/admin')
     }
     expect(hedef('/admin/brands/x', '?y=1')).toBe('/admin/brands/x?y=1')
@@ -63,12 +70,24 @@ describe('0031 D5/D6 — dönüş adresi', () => {
   })
 
   it('0031/AC-23: # parçası dönüşte atılır', () => {
-    expect(returnTarget({ pathname: '/admin/vehicles', search: '', origin: KOKEN, hash: '#ust' } as never)).toBe('/admin/vehicles')
+    expect(
+      returnTarget({
+        pathname: '/admin/vehicles',
+        search: '',
+        origin: KOKEN,
+        hash: '#ust',
+      } as never),
+    ).toBe('/admin/vehicles')
   })
 
-  it('0031/AC-22 (yardımcı): /admin/password Pano\'ya döner', () => {
+  it("0031/AC-22 (yardımcı): /admin/password Pano'ya döner", () => {
     expect(hedef('/admin/password')).toBe('/admin')
     expect(hedef('/admin/password', '?x=1')).toBe('/admin')
+    // QA 2 BULGU-3 — rotanın parola ekranına çözdüğü her biçim.
+    for (const yol of ['/admin/password/', '/admin//password', '/admin/password/x']) {
+      expect(parseRoute(yol), yol).toMatchObject({ kind: 'admin', view: 'password' })
+      expect(hedef(yol), yol).toBe('/admin')
+    }
   })
 
   it('0031/D6: sorgu dizesi taşınır ama yorumlanmaz', () => {
@@ -82,10 +101,26 @@ describe('0031 D8 — "oturum düştü"nün tanımı', () => {
   const tablo: readonly [string, ApiError | Error, boolean][] = [
     ['gövdesiz 401 (politika reddi)', new ApiError('api.unavailable', null, 401), true],
     ['401 identity.no_session', new ApiError('identity.no_session', null, 401), true],
-    ['401 identity.two_factor_invalid (AC-37)', new ApiError('identity.two_factor_invalid', null, 401), false],
-    ['401 identity.two_factor_pending_expired', new ApiError('identity.two_factor_pending_expired', null, 401), false],
-    ['401 identity.invalid_credentials', new ApiError('identity.invalid_credentials', null, 401), false],
-    ['403 identity.no_session — CrossOriginGuard (AC-75)', new ApiError('identity.no_session', null, 403), false],
+    [
+      '401 identity.two_factor_invalid (AC-37)',
+      new ApiError('identity.two_factor_invalid', null, 401),
+      false,
+    ],
+    [
+      '401 identity.two_factor_pending_expired',
+      new ApiError('identity.two_factor_pending_expired', null, 401),
+      false,
+    ],
+    [
+      '401 identity.invalid_credentials',
+      new ApiError('identity.invalid_credentials', null, 401),
+      false,
+    ],
+    [
+      '403 identity.no_session — CrossOriginGuard (AC-75)',
+      new ApiError('identity.no_session', null, 403),
+      false,
+    ],
     ['403 gövdesiz (AC-38)', new ApiError('api.unavailable', null, 403), false],
     ['500 (AC-38)', new ApiError('api.unavailable', null, 500), false],
     ['ağ hatası', new ApiError('api.unavailable', null, null), false],

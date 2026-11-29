@@ -28,7 +28,10 @@ export function useTileData<T>(load: TileLoader<T>): readonly [TileState<T>, () 
   const { locale } = useLocale()
   const [attempt, setAttempt] = useState(0)
   const key = `${locale}:${attempt}`
-  const [result, setResult] = useState<{ readonly key: string; readonly value: TileState<T> } | null>(null)
+  const [result, setResult] = useState<{
+    readonly key: string
+    readonly value: TileState<T>
+  } | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -46,14 +49,18 @@ export function useTileData<T>(load: TileLoader<T>): readonly [TileState<T>, () 
 
         setResult({
           key,
-          value: cause instanceof ApiError && cause.status === 403 ? { kind: 'hidden' } : { kind: 'error' },
+          value:
+            cause instanceof ApiError && cause.status === 403
+              ? { kind: 'hidden' }
+              : { kind: 'error' },
         })
       })
 
     return () => controller.abort()
   }, [key, load, locale])
 
-  const state: TileState<T> = result !== null && result.key === key ? result.value : { kind: 'loading' }
+  const state: TileState<T> =
+    result !== null && result.key === key ? result.value : { kind: 'loading' }
 
   return [state, () => setAttempt((value) => value + 1)] as const
 }
