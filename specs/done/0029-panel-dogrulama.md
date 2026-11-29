@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA CLARIFY turu işlendi (QA 1, `6662ade`: 9 bulgu, 0/6/3) |
+| **Durum** | Tamamlandı (2026-11-29) — kararlar ve kriterler #147 → `0cd4b13`, uygulama #148 → `a7ac02a` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `BuildingBlocks` (ortak metin kuralı) · `Host` (bağlama hatalarının tek çevirisi) · `Dealership`, `Content`, `Identity`, `VehicleReference`, `VehicleCatalog`, `Media`, `Leads` (kendi tek kapılarında metin kuralı) · Frontend (panel formlarında hata eşlemesi ve yapıştırılan metnin temizlenmesi) · `docs/conventions.md` § 5 |
@@ -365,6 +365,9 @@ R/C/AC'ye dokunmayan uygulama kararları. Bir kararı değiştiren her şey Proj
 | *(CLARIFY B4)* `tests/Host.Tests/SosyalHesapZinciriTests.cs:126-132` (`0024/AC-7`, `AC-13`) | `"  https://…/otogaleri \t"` kırpılır ve kabul edilir | **değişmez.** Kenardaki sekme denetimden önce kırpılır (D2, CLARIFY B5) |
 | *(CLARIFY B4)* `tests/Content.Tests/Domain/KuralTests.cs:66` (`0017/AC-10`) | `ContentRules.Normalize("\t\n ")` = boş | normalleştirme ortak işleve taşınır. Aynı girdinin boş sonucu **yeni yerde** ölçülür. `:68`'in `" a "` → `" a "` sonucu da korunur (D3) |
 | `0028`'in harita sorgusu testleri (`BranchMapAddress`, `0028/AC-97`) | kayıtlı adresteki denetim karakteri sorguda boşluğa çevrilir | **değişmez.** Yeni kayıtta bu karakter olmaz, ama kayıtlı veri için yol kalır (D12) |
+| *(uygulama, QA 2 BULGU-2, PM kararı (a), AP-08)* `tests/Host.Tests/BaglamaHatasiTests.cs` `HaftalikTipi`, `DegerSizmaz`; `BaglamaYoluTests` (AC-31, AC-32, AC-61, AC-62) | `field` = `openingHours.monday…` / yok | `field` ilk sözlük segmentinde kesilir: `openingHours` |
+| *(uygulama, QA 2 BULGU-2)* `PanelDogrulamaTests.Adres_YarimVekil` (AC-6) | `field` = `addresses.tr` | `addresses` |
+| *(uygulama, QA 2 BULGU-1)* `BaglamaHatasiTests.IstekGunlugu_UygulamaFiltresi` (AC-54) | tam kategori adıyla açma: "kod kazanır" | "bilinçli açılır"; önekler açamaz (post-configure) |
 
 > **e2e ikizi:** Yukarıdaki Host satırlarının e2e karşılığı arandı. Tip uyuşmazlığını ölçen e2e yok.
 > NUL'u ölçen tek e2e `ozel-gunler.spec.ts:208` ve değişmiyor. Yeni Host kriterlerinin e2e ikizleri
@@ -936,29 +939,29 @@ olsun?** (D11)
       AC-53–AC-59). **SS1** cevaplandı (sahip kararı, 2026-11-29: (a)).
 - [x] QA CLARIFY turu işlendi (QA 1, `6662ade`, 9 bulgu → D1, D2, D3, D4, D5, D6, D8, D10; AC-60–AC-69;
       P0). *(Proje Yöneticisi kararı, 2026-11-29.)*
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
-- [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0029-ac<n>.png`),
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi. — 69/69; kriter → kanıt tablosu #148 gövdesinde. AP-08 notları: AC-6, AC-31, AC-32, AC-54, AC-61, AC-62, AC-65, AC-67, AC-46 e2e.
+- [x] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0029-ac<n>.png`),
       boş ve hata durumları dâhil. Şube ve araç formunda alan hatasının ve genel hata satırının Arapça
-      görüntüsü de var.
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). Bağlama kriterleri iki ortamda (D9).
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok (AC-34 dahil).
-- [ ] <!-- DoD:T5 --> Yeni migration varsa yalnızca kendi şemasına dokunuyor. — bu kartta migration **yok** (C4, AC-50).
-- [ ] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
-- [ ] <!-- DoD:T7 --> Yeni domain terimi varsa `docs/domain.md` sözlüğüne eklendi. — yeni terim **yok**.
-- [ ] <!-- DoD:T8 --> Mimari karar verildiyse `docs/architecture.md` § Karar Defteri güncellendi (D14),
-      `docs/conventions.md` § 5 ve `docs/testing.md` (D14).
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+      görüntüsü de var. — `docs/evidence/0029-*.png` (6 dosya).
+- [x] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). Bağlama kriterleri iki ortamda (D9). — Host 925 (Production ve Development); AC-57 önce/sonra tablosu: main'de NUL her yerde 500, head'de hepsi 422.
+- [x] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok (AC-34 dahil). — Architecture 74/74 (kapanış commit'inde yeniden koşuldu).
+- [x] <!-- DoD:T5 --> Yeni migration varsa yalnızca kendi şemasına dokunuyor. — bu kartta migration **yok** (C4, AC-50). — migration yok.
+- [x] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil. — üç küme; anahtar kapısı yeşil. Vitrine yalnız iki talep anahtarı (+232 B).
+- [x] <!-- DoD:T7 --> Yeni domain terimi varsa `docs/domain.md` sözlüğüne eklendi. — yeni terim **yok**. — terim yok.
+- [x] <!-- DoD:T8 --> Mimari karar verildiyse `docs/architecture.md` § Karar Defteri güncellendi (D14),
+      `docs/conventions.md` § 5 ve `docs/testing.md` (D14). — Karar Defteri, `conventions.md` § 5, `testing.md`, `deploy.md` (istek günlüğü notu).
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). — `5922e5a`, CI `46248782371` + C3 `46248782400`: beş iş yeşil.
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
-      bunun yerine geçmez.
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. Bilerek
+      bunun yerine geçmez. — QA 2, head `053c776`: 4 gerçek bulgu (0/1/3) + 3 gürültü; dördü düzeltildi (`5922e5a`'ya kadar).
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. Bilerek
       değişen eski testler (§ Context tablosu) PR'da listelendi ve **çok etiketli** kaldı. Sahibin yerel
       veritabanında D6'nın metin kolonlarında yasak karakter taşıyan satırlar **salt-okur** bir sorguyla
       sayıldı ve tablo başına sayı PR'a yazıldı (D12). Sorgu veri yazmaz. *(PM şartı (c):)*
-      AC-57'nin önce/sonra tablosu PR gövdesinde.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
-      ve spec `specs/done/` klasörüne taşındı. Taşımadan sonra `tests/Architecture.Tests`'in TAMAMI koşturuldu.
+      AC-57'nin önce/sonra tablosu PR gövdesinde. — karşılanmayan kriter yok; tablo dışı kırılma yok. 5080 DB'sinde salt-okur sayım (P11): 41 kolonda yasak karakterli satır 0, olumlu denetimle. AC-57 tablosu gövdede.
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-11-29, `a7ac02a`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
+      ve spec `specs/done/` klasörüne taşındı. Taşımadan sonra `tests/Architecture.Tests`'in TAMAMI koşturuldu. — bu kapanış.
 
 ---
 
@@ -966,13 +969,28 @@ olsun?** (D11)
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e a7ac02a^:specs/0029-panel-dogrulama.md` → var; #147 → `0cd4b13`. |
+| **Kriter sayısı: önce → bugün** | 69 → 69 | Spec PR'ında 52 → 59 (PM şartları a–d) → 69 (CLARIFY); uygulamada sayı değişmedi, dokuz kriterin metni AP-08 ile revize edildi. |
+| **Spec revizyon sayısı** | 3 | CLARIFY turu (QA 1, 9 bulgu, 0/6/3 → AC-60–69) + uygulama turunda çerçeve ölçümüyle AP-08 (AC-6, AC-54, AC-65, AC-67) + QA 2 turunda AP-08 (AC-31, AC-32, AC-54, AC-61, AC-62, AC-6). Plan turu (P0–P11) sayılmadı. |
+| **Düzeltme turu sayısı** | 1 | QA 2 turu (BULGU-1…4). |
+| **Dış bulgu (gerçek/gürültü)** | 4 / 3 | QA 2: 0 engelleyici / 1 önemli (istek günlüğü bastırması sağlayıcıya özgü config ile aşılıyordu; deploy.md iddiası yanlıştı) / 3 küçük (sözlük anahtarı `field`'a ve günlüğe; Content kural hatasında slug tekillik sorgusu; yasak karakterli anahtar yanıtta geri dönüyor — önceden var). |
+| **Uygulama içi bulgu** | 8 | P0: çerçeve ölçümü (415/413 fırlatılmıyor, 413 yalnız Kestrel'de) · barrel temizlik kodunu vitrin girişine taşıyordu (+734 B) · Hosting.Diagnostics URL'yi sorgu dizesiyle yazıyor · yarım vekil telde STJ'de düşüyor · Kestrel `%00`'ı uygulamadan önce reddediyor · SSS düzenleyicisi reddi sessizce yutuyordu (main'de de) · şube formu hata sonrası odak taşımıyordu · AC-58 başarı yolu LOH çöpüyle 4,9× (tek geçişli Normalize). |
+| **Regresyon sayısı** | 0 | Tablo dışı kırılma yok; QA 2 turunda bilerek değişen testler PM kararıyla tabloya eklendi. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-11-29 (`a7ac02a`). |
 
 **Bu spec'ten çıkarılan ders:**
+
+1. **Kod günlük filtresi sağlayıcıya özgü config kuralına yenilir** (BULGU-1). .NET kural seçiminde
+   sağlayıcısı eşleşen kural, sağlayıcısız `AddFilter`'dan önce gelir; `Logging:Console:LogLevel:Microsoft.AspNetCore`
+   gibi bir ÖNEK bile bastırılmış kaydı açar. "Açılamaz (ölçüldü)" iddiası yalnız genel `Logging:LogLevel`
+   yoluyla ölçülmüştü. Bastırma her sağlayıcı için tam kategori kuralıyla (post-configure) yapılır ve
+   test sağlayıcıya özgü önekleri de dener.
+2. **"İstek değeri günlüğe girmez" denetimi anahtarı da kapsar** (BULGU-2). Sözlük anahtarı istemcinin
+   metnidir; kalıp (tire/boşluk) yalnız bazı değerleri durdurur. Yol, gövde tipinde olmayan ilk segmentte kesilir.
+3. **Çerçevenin davranışını tasarımdan önce ölç** (P0). 415/413'ün fırlatılmadığı, 413'ün TestServer'da hiç
+   olmadığı, `%00`'ın Kestrel'de düştüğü ve yarım vekilin STJ'de düştüğü ölçülünce dört kriter AP-08 ile
+   gerçekle hizalandı; tahminle yazılsa testler yanlış şeyi ölçecekti.
+4. **Barrel dışa aktarımı paneli vitrine taşır.** Bir bileşen panel-yalnız kod içe aktarıyorsa barrel'dan
+   dışa aktarılmaz; ilk paket ölçümü head'de yapılmasa +734 B fark edilmezdi.
+5. **Süre testinde oran, çöp üretimine duyarlıdır.** 2M/1M oranı LOH çöpüyle 4,9× oldu; medyandan önce
+   `GC.Collect` ve tek geçişli kod.
