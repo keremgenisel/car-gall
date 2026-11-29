@@ -348,7 +348,7 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
         if (!locales.IsEnabled(locale))
         {
             FieldErrors errors = new();
-            errors.Add(locale, ContentErrors.LocaleNotEnabled);
+            errors.Add(TextRule.KeyOr(locale, "locale"), ContentErrors.LocaleNotEnabled);
             return errors.ToError();
         }
 
@@ -370,7 +370,7 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
         {
             if (!locales.IsEnabled(input.Locale))
             {
-                errors.Add(input.Locale, ContentErrors.LocaleNotEnabled);
+                errors.Add(TextRule.KeyOr(input.Locale, "locales"), ContentErrors.LocaleNotEnabled);
                 continue;
             }
 
@@ -470,7 +470,7 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
         {
             if (!locales.IsEnabled(input.Locale))
             {
-                errors.Add(input.Locale, ContentErrors.LocaleNotEnabled);
+                errors.Add(TextRule.KeyOr(input.Locale, "locales"), ContentErrors.LocaleNotEnabled);
                 continue;
             }
 

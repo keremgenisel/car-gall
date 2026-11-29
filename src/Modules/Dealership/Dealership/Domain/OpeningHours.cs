@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using System.Globalization;
 using System.Text.Json;
 
@@ -70,7 +71,7 @@ internal sealed class OpeningHours
 
         foreach (string code in input.Keys.Where(code => !Days.Contains(code, StringComparer.Ordinal)))
         {
-            errors.Add($"openingHours.{code}", UnknownDay);
+            errors.Add(TextRule.FieldKey("openingHours", code), UnknownDay);
             hata = true;
         }
 

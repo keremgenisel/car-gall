@@ -141,4 +141,18 @@ public sealed class MetinKuraliTests
             return sureler[2];
         }
     }
+
+    [Fact(DisplayName = "0029 (QA 2 BULGU-4): istemci anahtarı alan anahtarına yalnız temizse girer — yasak karakter, kenar boşluğu ya da boş anahtarda genel alan")]
+    public void Temiz_anahtar()
+    {
+        Assert.Equal("names.tr", TextRule.FieldKey("names", "tr"));
+        Assert.Equal("names.xx", TextRule.FieldKey("names", "xx"));
+        Assert.Equal("names", TextRule.FieldKey("names", "t\u0000r"));
+        Assert.Equal("names", TextRule.FieldKey("names", "tr\t"));
+        Assert.Equal("names", TextRule.FieldKey("names", "\uD800"));
+        Assert.Equal("names", TextRule.FieldKey("names", string.Empty));
+        Assert.Equal("names", TextRule.FieldKey("names", null));
+        Assert.Equal("optionalValues", TextRule.KeyOr("damage\u0000", "optionalValues"));
+        Assert.Equal("damage_record_amount", TextRule.KeyOr("damage_record_amount", "optionalValues"));
+    }
 }

@@ -48,7 +48,7 @@ internal sealed class SetAltTextCommand(MediaDbContext context, MediaOptions opt
             if (locale.IsFailure || !options.EnabledLocales.Contains(locale.Value.Code))
             {
                 return Result.Failure(Error.With(
-                    MediaErrors.LocaleNotEnabled, "locale", kod ?? string.Empty));
+                    MediaErrors.LocaleNotEnabled, "locale", TextRule.KeyOr(kod, string.Empty)));
             }
 
             // `0029` D5 — alt metin tek satırlı: kural önce ve alanın tek hatası; dil `locale` ile (AC-25).

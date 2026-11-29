@@ -201,6 +201,30 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
         Assert.Equal("Kadıköy Şubesi", (await SubeOkuAsync(id))["names"]!["tr"]!.GetValue<string>());
     }
 
+    [Fact(DisplayName = "0029 (QA 2 BULGU-4): geçersiz anahtardaki yasak karakter yanıtın alan anahtarında geri dönmez — names {\"t\\u0000r\"} → name; optionalValues fieldKey \"damage\\u0000\" → optionalValues; kod korunur")]
+    public async Task AnahtarYansimaz()
+    {
+        JsonObject sube = SubeGovdesi(Benzersiz("Anahtar"), "Bağdat Cad. 1");
+        sube["names"] = new JsonObject { ["tr"] = "Şube", ["t\u0000r"] = "x" };
+        JsonElement ad = await Hata422Async(await Yonetici.PostAsJsonAsync(Subeler, sube));
+        Assert.Equal("name", ad.GetProperty("fields").GetString());
+        Assert.Equal("dealership.locale_not_enabled", ad.GetProperty("name").GetString());
+
+        string vin = $"D29K{Guid.NewGuid().ToString("N")[..12].ToUpperInvariant()}";
+        HttpResponseMessage acilis = await Yonetici.PostAsync(new Uri($"{AdminSurface.RoutePrefix}/vehicles", UriKind.Relative), Json(AracGovdesi(ortam.SubeId, g => g["vin"] = vin)));
+        JsonElement acilan = JsonDocument.Parse(await acilis.Content.ReadAsStringAsync()).RootElement;
+        Guid arac = (acilan.TryGetProperty("vehicleId", out JsonElement kimlik) ? kimlik : acilan.GetProperty("id")).GetGuid();
+        JsonElement alan = await Hata422Async(await Yonetici.PutAsync(
+            new Uri($"{AdminSurface.RoutePrefix}/vehicles/{arac}", UriKind.Relative),
+            Json(AracGovdesi(ortam.SubeId, g =>
+            {
+                g["vin"] = vin;
+                g["optionalValues"] = new JsonArray(new JsonObject { ["fieldKey"] = "damage\u0000", ["value"] = "1" });
+            }))));
+        Assert.Equal("optionalValues", alan.GetProperty("field").GetString());
+        Assert.Equal("vehicle.field_not_declared", alan.GetProperty("errorCode").GetString());
+    }
+
     // ----- Dealership: galeri (AC-13) -----
 
     [Fact(DisplayName = "0029/AC-13: tr görünen adında U+0007 → 422 displayName.tr = text.invalid_characters; galeri değişmez")]

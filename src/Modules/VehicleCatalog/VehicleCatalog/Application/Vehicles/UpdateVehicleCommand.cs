@@ -296,13 +296,13 @@ internal sealed class UpdateVehicleCommand(
             if (!VehicleFieldDefinitions.TryGet(input.FieldKey, out VehicleFieldDefinition definition))
             {
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
-                    Error.With(VehicleErrors.FieldNotDeclared, "field", input.FieldKey));
+                    Error.With(VehicleErrors.FieldNotDeclared, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
             }
 
             if (!settings.TryGetValue(input.FieldKey, out FieldFormState state) || state is FieldFormState.Closed)
             {
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
-                    Error.With(VehicleErrors.FieldClosed, "field", input.FieldKey));
+                    Error.With(VehicleErrors.FieldClosed, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
             }
 
             if (definition.Kind is FieldValueKind.PartMap)
@@ -326,7 +326,7 @@ internal sealed class UpdateVehicleCommand(
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
                     value.Error.Code == TextRule.InvalidCharacters
                         ? value.Error
-                        : Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
+                        : Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
             }
 
             resolved.Add((input.FieldKey, value.Value));
@@ -344,7 +344,7 @@ internal sealed class UpdateVehicleCommand(
     {
         if (input.PartMap is null || input.Value is not null || input.Values is not null)
         {
-            return Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
+            return Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
         }
 
         if (input.PartMap.Count == 0)
@@ -364,10 +364,10 @@ internal sealed class UpdateVehicleCommand(
                 PaintChangeMap.Incomplete,
                 new Dictionary<string, string>
                 {
-                    ["field"] = input.FieldKey,
+                    ["field"] = TextRule.KeyOr(input.FieldKey, "optionalValues"),
                     ["parts"] = map.Error.Parameters!["parts"],
                 }))
-            : Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
+            : Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
     }
 
     private Result<OptionalFieldValue> Resolve(VehicleFieldDefinition definition, OptionalFieldInput input)
@@ -401,7 +401,7 @@ internal sealed class UpdateVehicleCommand(
         Result<OptionalFieldValue> parsed = OptionalFieldValue.Parse(definition.Kind, input.Value, rules.Currency);
 
         return parsed.IsSuccess && TextRule.Check(input.Value, TextKind.SingleLine).Error is string invalid
-            ? Result.Failure<OptionalFieldValue>(Error.With(invalid, "field", input.FieldKey))
+            ? Result.Failure<OptionalFieldValue>(Error.With(invalid, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")))
             : parsed;
     }
 }

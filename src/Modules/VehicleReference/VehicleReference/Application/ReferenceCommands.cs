@@ -44,7 +44,7 @@ internal static class ReferenceErrors
 
         foreach ((string code, string? value) in raw ?? new Dictionary<string, string?>())
         {
-            string field = $"displayNames.{code}";
+            string field = TextRule.FieldKey("displayNames", code);
 
             if (!locales.IsEnabled(code))
             {

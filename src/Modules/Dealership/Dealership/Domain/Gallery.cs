@@ -191,7 +191,7 @@ internal sealed class Gallery : Entity<Guid>
 
         foreach ((string code, string? value) in input)
         {
-            string field = $"socialLinks.{code}";
+            string field = TextRule.FieldKey("socialLinks", code);
             SocialPlatform? platform = SocialPlatform.Find(code);
 
             if (platform is null)

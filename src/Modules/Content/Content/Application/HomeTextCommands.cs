@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
 using CarGallery.Modules.Content.Domain;
@@ -78,7 +79,7 @@ internal sealed class HomeTextCommands(ContentDbContext context, ContentLocaleOp
         {
             if (!locales.IsEnabled(input.Locale))
             {
-                errors.Add(input.Locale, ContentErrors.LocaleNotEnabled);
+                errors.Add(TextRule.KeyOr(input.Locale, "locales"), ContentErrors.LocaleNotEnabled);
                 continue;
             }
 
