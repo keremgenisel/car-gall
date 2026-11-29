@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak — sahip cevapları ve kapsam kararı işlendi (revizyon 1) |
+| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA 1 CLARIFY bekleniyor |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | Frontend: panel kabuğu `app/admin`, yeni Pano ekranı ve kutu kayıt defteri, panel rotası `shared/lib/route.ts`, `features/identity` içindeki giriş, ikinci adım ve parola ekranları, panel ekranlarının oturum hatası yolu · `VehicleCatalog`: yönetim özeti ucuna durum sayıları ve `no-store` · `docs/frontend.md` § 2 |
 | **Bağımlı spec'ler** | `0006` (R7, R16, C19/AC-27, AC-24, AC-55) · `0008` (**AC-2**, **AC-3**, **AC-4**, AC-22) · `0010b` (D25 "son güncellenen" ekseni, AC-23 özet) · `0012b` (D19/**D35** arşiv evreni) · `0013` (D6, D13/D14, D20, D44, R7) · `0017` (D24/D25 İçerik rolleri, R5 dil başına yayın durumu) · `0020` (**D23**) · `0021` (AC-52) · `0022` (AC-28) · `0029` (D8, D9) · `0030` (**D16** eksik bilgi sayımı, D9 `no-store`, D5, AC-49) · `0024` (AC-55 ilk paket) |
-| **Karar bekliyor** | D1–D20 için Proje Yöneticisi onayı (revizyonu görünce) · **SS6** (rezerve araçlar) için sahibin cevabı (cevap gelene kadar öneri geçerli) |
+| **Karar bekliyor** | yok — D1–D20 Proje Yöneticisi kararı (2026-11-29, dört ek şartla: (a)–(d)); SS1–SS6 sahip kararı (2026-11-29). |
 
 > **Sahip kararı (2026-11-29):** "başla". Bu karttan sonra yalnız test bakımı kalıyor.
 >
@@ -28,6 +28,23 @@
 >   okuma yetkisi, KVKK ve liste ekranı kendi spec'ini ister.
 > - 0031'de Pano'da talep kutusunun yeri ayrılmaz. 0032 kendi kutusunu ekler; Pano kutu eklemeye
 >   açık tasarlanır (**D4**).
+>
+> **Sahip kararı, SS6 (2026-11-29):** (a) "Rezerve" ayrı, beşinci sayı. D'ler zaten buna göre yazılmıştı.
+>
+> **Proje Yöneticisi kararı (2026-11-29):** D1–D20 onaylandı.
+> - D16'nın "var olan uçlar" gerekçesi kabul edildi.
+> - D17'deki `0012b` D35 istisnası Karar Defteri'ne yazılır (D14).
+> - Dört ek şart işlendi ve her biri bir kritere döndü:
+>   - **(a)** durum ve arşiv sayıları tek gruplu sorgudan gelir; EF komut sayısı isteğin TraceId'siyle
+>     ölçülür, yanıt `no-store`: D17 → **AC-68**, **AC-69**;
+>   - **(b)** Pano'nun istekleri paralel gider; bir kutunun yavaşlığı öbürlerini geciktirmez:
+>     D18 → **AC-70**, **AC-71**;
+>   - **(c)** AC-11'in negatif kanıtı (içerik kutusu yüklemi gevşetilince danışman için kırmızı, istek
+>     gider): **AC-72**;
+>   - **(d)** son araçlar bağlantısı panel düzenleme adresine gider, arşivlenmiş araç listede yoktur:
+>     **AC-73**, **AC-74**.
+>
+> Var olan numaralar değişmedi.
 >
 > **Revizyon 1'de değişenler:** D1–D4, D9, D12, D13 ve D15 yeniden yazıldı; D16–D20 eklendi.
 > AC-1, AC-3 ve AC-6–AC-16 Pano'ya göre yeniden yazıldı (numaraları aynı); AC-34, AC-42 ve AC-43
@@ -360,7 +377,11 @@ değişikliği önce gelir (`0013` D6 sırası); oradan "Giriş ekranına dön" 
   `/admin/staff` olur.
 - "Erişim yok" ekranında, bağlantısı gezinmede olmayan bir ekran için hiçbir öğe işaretli değildir.
 
-**D14 — Belgeler.** `docs/frontend.md` § 2'ye "Panel adresleri ve oturum" alt bölümü eklenir.
+**D14 — Belgeler.** `docs/architecture.md` § 7 Karar Defteri'ne bir satır eklenir (Proje Yöneticisi
+şartı). Satır şunu yazar: araç yönetim özetinin durum sayıları ve arşiv sayısı `archived` bayrağından
+bağımsızdır; bu, `0012b` D35'e bilinçli bir istisnadır ve gerekçesi D17'dedir.
+
+`docs/frontend.md` § 2'ye "Panel adresleri ve oturum" alt bölümü eklenir.
 Beş kural yazar:
 - kök = Pano;
 - dönüş = bulunulan adres, parametre yok;
@@ -416,6 +437,21 @@ getirirdi:
   - Tutarlılık: `draft + published + reserved + sold` = `archived=false` yanıtının `TotalCount`'u.
     Bu toplam ile `ArchivedCount`'un toplamı `archived=true` yanıtının `TotalCount`'udur.
   - Tutarlılığın aynı yanıtta kırılmaması için `TotalCount` aynı gruplu sorgudan türetilir.
+  - **Tek gruplu sorgu (şart (a)):**
+    - Dört durum sayısı, arşiv sayısı ve `TotalCount` **tek bir** EF komutundan gelir: ilan durumuna
+      göre `GROUP BY`.
+    - Durum başına ayrı `COUNT` yoktur; `TotalCount` için ayrı bir `COUNT` de yoktur.
+    - Arşiv kovası `Archived` durumunun satırıdır.
+    - Bugünkü `CountAsync` (`VehicleAdminQueries.cs:80`) bu sorguya katılır.
+  - **Komut sınırı:** zorunlu bir opsiyonel alan varken bir özet isteği en çok **4** EF komutu
+    çalıştırır:
+    1. gruplu sayım;
+    2. çeviri taraması;
+    3. alan ayarı okuması;
+    4. eksik bilgi taraması.
+    Zorunlu alan yokken en çok 3. Bu, kodun okunmasıyla çıkarıldı (bugün aynı istek: `CountAsync` +
+    tarama + ayar + araçlar = 4). Uygulama planı main'de aynı isteği ölçer ve sayıyı PR'a yazar.
+    Ölçüm farklıysa sınır Proje Yöneticisi kararıyla düzeltilir.
 - **"Eksik bilgi" sayısı `0030` D16 ile aynıdır.** Pano özeti **`archived=false`** ile okur: araç
   listesi ekranının varsayılan görünümüyle aynı çağrı, aynı `EksikBilgiVar` kuralı, aynı evren.
   Pano ikinci bir eksik bilgi kuralı yazmaz.
@@ -429,6 +465,12 @@ getirirdi:
 
 **D18 — Kutu durumları.**
 - **Yükleniyor:** her kutu kendi iskeletini basar; Pano başlığı ve gezinme beklemeden görünür.
+- **Paralellik (şart (b)):**
+  - Kutuların istekleri **aynı anda** başlar. Hiçbir kutu isteğini başka bir kutunun yanıtına,
+    `/me` dışında bir isteğe ya da bir `await` zincirine bağlamaz.
+  - İçerik kutusunun iki isteği (`pages`, `faq`) kendi içinde de paraleldir (`Promise.all`).
+  - Her kutu kendi yanıtı gelince basılır. Pano bütün kutuları bekleyen bir `Promise.all` ile
+    basılmaz; bir kutunun yavaşlığı ya da hatası öbürlerini geciktirmez.
 - **Hata:**
   - `500` ya da ağ hatasında kutu kendi hata metnini ve "Tekrar dene"yi gösterir. "Tekrar dene"
     yalnız o kutunun isteğini yineler; öbür kutular etkilenmez.
@@ -723,6 +765,39 @@ vitrinde "rezerve" etiketiyle görünüyor.
 - **AC-67.** [V] Kutuların bağlantıları D18'deki hedeflere gider. Kutu sayıları bağlantı
   değildir (X6).
 
+### Ek şartlar (Proje Yöneticisi, 2026-11-29)
+
+- **AC-68.** [H] (a) `GET /api/admin/vehicles/summary?archived=false` isteğinin EF komutları **o
+  isteğin TraceId'siyle** süzülür (`AlanAyariZinciriTests.cs:133` deseni; zaman penceresi değil).
+  - Zorunlu alan varken komut sayısı ≤ **4**.
+  - Durum ya da arşiv sayımı yapan komutlardan tam olarak biri `GROUP BY` içerir.
+  - `listing` tablosunu sayan ikinci bir `COUNT` komutu yoktur.
+  - Ölçüm `archived=true` için de tekrarlanır.
+- **AC-69.** [H] (a) AC-68'in ölçümünde komut sayısı sıfırdan büyüktür ve gruplu sayım komutu
+  süzgeçte görünür. Bu bir pozitif kontrol: süzgeç boş bir kümeyi saymaz
+  (`kapi-sabotaj-kumesiyle-dogrulanir`). Yanıt `Cache-Control: no-store` taşır (AC-49 ile aynı
+  istekte).
+- **AC-70.** [V] (b) Dört kutu isteğinin taklitleri **hiç çözülmeyen** sözlerle kurulur
+  (`summary`, `vehicles`, `pages`, `faq`). Pano basıldıktan sonra dört çağrı da yapılmıştır; hiçbiri
+  bir başkasının çözülmesini beklemez.
+- **AC-71.** [E] (b) `page.route` ile `GET /api/admin/vehicles/summary` 3 sn geciktirilir.
+  - Son araçlar ve içerik kutuları, özet yanıtı gelmeden **önce** hazır hâlde görünür; araç sayıları
+    kutusu o sırada yükleniyordur.
+  - Ölçüm, kutunun görünme anını özet yanıtının geliş anıyla karşılaştırır.
+  - Aynı test özet ucunu `500` ile de çevirir: öbür iki kutu yine hazır basılır.
+- **AC-72.** [Ö] (c) AC-11'in negatif kanıtı PR'da. İçerik kutusunun kaydındaki ekran `content`'ten
+  herkese açık bir ekrana (`vehicles`) çevrilir. Satış Danışmanı için AC-11 ve AC-7 kırmızı verir,
+  çünkü içerik kutusu basılır ve `/api/admin/content/pages` isteği gider. Geri alınınca ikisi de
+  yeşile döner. Önce `git diff` ile sabotajın uygulandığı doğrulanır.
+- **AC-73.** [V] (d) Son araçlar kutusundaki her bağlantının `href`'i `vehicleEditPath(id)`'dir:
+  `^/admin/vehicles/[^/]+$` kalıbına uyar. Hiçbiri vitrin adresi (`/{locale}/cars/…`) ya da slug
+  taşımaz. [E] ikizi: Pano'daki her satırın `href`'i aynı kalıba uyar ve tıklanınca
+  `vehicle-edit` ekranı açılır.
+- **AC-74.** [E] (d) Yeni bir araç oluşturulur ve arşivlenir; arşivleme `updated_at`'i güncelleyip
+  güncellemediğinden bağımsız ölçülür. Pano açılınca o aracın kimliği son araçlar kutusunun hiçbir
+  bağlantısında yoktur. [V] ikizi: kutu listeyi `archived=false` ile ister (AC-53) ve taklit
+  arşivli bir kayıt dönse bile durumu `archived` olan satırı basmaz.
+
 ---
 
 ## Definition of Done
@@ -736,7 +811,8 @@ vitrinde "rezerve" etiketiyle görünüyor.
 - [ ] <!-- DoD:T5 --> Yeni migration **yok**.
 - [ ] <!-- DoD:T6 --> Pano'nun çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
 - [ ] <!-- DoD:T7 --> Yeni domain terimi **yok** ("Pano" bir panel ekranı adıdır).
-- [ ] <!-- DoD:T8 --> Mimari karar **yok** (Karar Defteri değişmez); `docs/frontend.md` § 2 güncellendi (D14).
+- [ ] <!-- DoD:T8 --> `docs/architecture.md` § 7 Karar Defteri'ne D17'nin `0012b` D35 istisnası yazıldı;
+      `docs/frontend.md` § 2 güncellendi (D14).
 - [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
 - [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
@@ -753,7 +829,11 @@ vitrinde "rezerve" etiketiyle görünüyor.
       - AC-11: içerik kutusunun ekranı `vehicles` yapılınca kırmızı;
       - AC-37: oturum düştü tanımına `two_factor_invalid` eklenince kırmızı;
       - AC-34: listeden bir görünümün ya da kutunun yardımcıya bağlantısı kaldırılınca kırmızı;
-      - AC-52: Pano özeti `archived=true` ile isteyince kırmızı.
+      - AC-52: Pano özeti `archived=true` ile isteyince kırmızı;
+      - AC-68: durum başına ayrı `COUNT` (ya da ayrı `TotalCount` sayımı) geri gelince kırmızı;
+      - AC-70/AC-71: kutular sıralı `await`'e ya da ortak `Promise.all` basımına bağlanınca kırmızı;
+      - AC-72: içerik kutusunun yüklemi gevşetilince kırmızı;
+      - AC-73: son araçlar bağlantısı vitrin adresine çevrilince kırmızı.
 
 ---
 
