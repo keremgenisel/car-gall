@@ -556,6 +556,27 @@ public sealed class AlanAyariZinciriTests(BaglamaOrtami ortam) : IClassFixture<B
         }
     }
 
+    // ---------------------------------------------------------------- AC-62'nin sunucu yarısı
+
+    /// <summary>
+    /// AC-62'nin e2e'si panel belgesinin dil etiketini `ar`/`rtl`'ye çevirir (AP-08, Proje Yöneticisi
+    /// kararı). Etiketi gerçekte Host basar; burada Arapça tercihli GERÇEK bir Yöneticiyle ölçülür.
+    /// `0006/AC-54` yalnız Türkçe (`ltr`) hâli ölçüyordu.
+    /// </summary>
+    [Fact(DisplayName = "0030/AC-62 (sunucu yarısı): Arapça tercihli Yönetici /admin/field-settings belgesini <html lang=\"ar\" dir=\"rtl\"> ile alır; Türkçe tercihli Yönetici lang=\"tr\" dir=\"ltr\"")]
+    public async Task Basar_PanelBelgesi_PersonelinDiliyle()
+    {
+        HttpClient arapca = await ortam.YoneticiAsync($"ar-yonetici-{Kisa()}@ornek.com", "ar");
+
+        HttpResponseMessage yanit = await arapca.GetAsync(new Uri("/admin/field-settings", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, yanit.StatusCode);
+        string belge = await yanit.Content.ReadAsStringAsync();
+        Assert.Matches("<html[^>]*lang=\"ar\"[^>]*dir=\"rtl\"", belge);
+
+        string turkce = await (await Yonetici.GetAsync(new Uri("/admin/field-settings", UriKind.Relative))).Content.ReadAsStringAsync();
+        Assert.Matches("<html[^>]*lang=\"tr\"[^>]*dir=\"ltr\"", turkce);
+    }
+
     // ---------------------------------------------------------------- CLARIFY B1: %00 Kestrel'de
 
     [Fact(DisplayName = "0030/AC-78: Kestrel'li Host'ta Yönetici oturumuyla PUT …/field-settings/a%00b 400; günlükte işleyici kaydı ve 500 yok; ayar satırları değişmez")]

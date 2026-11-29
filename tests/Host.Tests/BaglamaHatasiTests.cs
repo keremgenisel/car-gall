@@ -428,6 +428,38 @@ public sealed class BaglamaOrtami : IAsyncLifetime
         return istemci;
     }
 
+    /// <summary>
+    /// `0030` AC-62 (sunucu yarısı) — tercih ettiği dil verilen GERÇEK bir Yönetici: açılış, parola değişimi,
+    /// ikinci adım kurulumu ve iki fazlı giriş. Saat her girişte ileri gider (`0027` dersi).
+    /// </summary>
+    internal async Task<HttpClient> YoneticiAsync(string loginId, string dil)
+    {
+        const string Ilk = "ilk-parola-1234";
+        HttpResponseMessage acildi = await Yonetici("Production").PostAsJsonAsync($"{AdminSurface.RoutePrefix}/staff", new
+        {
+            displayName = "Galeri Yöneticisi",
+            loginId,
+            initialPassword = Ilk,
+            role = "manager",
+            preferredLocale = dil,
+            branchId = (Guid?)null,
+        });
+        Assert.True(acildi.StatusCode == HttpStatusCode.Created, await acildi.Content.ReadAsStringAsync());
+
+        HttpClient istemci = Ziyaretci("Production");
+        saat.Simdi = Ileri();
+        Assert.Equal(HttpStatusCode.OK, (await istemci.PostAsJsonAsync("/api/identity/sessions", new { loginId, password = Ilk })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await istemci.PostAsJsonAsync($"{AdminSurface.RoutePrefix}/me/password", new { currentPassword = Ilk, newPassword = CalisanParola })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await istemci.PostAsJsonAsync("/api/identity/sessions", new { loginId, password = CalisanParola })).StatusCode);
+        string kisiselSir = await IkinciAdim.KurAsync(istemci, saat.UtcNow);
+
+        DateTimeOffset giris = Ileri();
+        saat.Simdi = giris;
+        HttpClient oturum = Ziyaretci("Production");
+        await IkinciAdim.GirAsync(oturum, loginId, CalisanParola, kisiselSir, giris);
+        return oturum;
+    }
+
     /// <summary>Çerezleri tutan ve geri gönderen en küçük işleyici (`CreateDefaultClient` çerez tutmaz).</summary>
     private sealed class CerezKabi : DelegatingHandler
     {

@@ -948,6 +948,11 @@ Bilgi hiçbir durumda silinmez.
   `direction` değeri `rtl`'dir ve radyo düğmesi etiketinin satır başı tarafındadır (Range ile ölçülür,
   `blok-kutu-hizayi-olcmez`). Görsel kanıt vardır.
 
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* yön ve yerleşim gerçek; dil belge etiketinden. e2e
+  panel belgesinin `<html lang dir>`'ini `ar`/`rtl`'ye çevirir, gerçek Arapça hesap kurmaz. Etiketin
+  sunucuda Arapça tercihli Yöneticiye `lang="ar" dir="rtl"` basıldığını Host testi ölçer
+  (`AlanAyariZinciriTests.Basar_PanelBelgesi_PersonelinDiliyle`).
+
 ### İlk paket ve belgeler
 
 - **AC-63. [Ö]** Vitrin ilk paketi (`0024` AC-55 tanımı) head'de main'e göre JS ve CSS gzip olarak
@@ -1003,6 +1008,10 @@ Bilgi hiçbir durumda silinmez.
   yayında) panel listesinde `hasMissingRequiredInfo:true` taşır. Özetin `missingRequiredInfoCount` değeri
   değişiklikten önce okunan değerin **+ 2** fazlasıdır ve sayfa boyutu 1 iken de aynıdır. Ölçüm farkladır
   (CLARIFY B4).
+
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* senaryo kendi veritabanında koşar
+  (`EksikBilgiZinciriTests`); B4'ün "ya fark ya yalıtılmış kurulum" seçeneğinin ikincisidir. Ortak
+  veritabanında başka testlerin haritasız araçları da sayılır, fark ölçüsü gerekmez.
 - **AC-72. [H]** AC-71'den sonra alan uçtan Opsiyonel yapıldığında iki araç `hasMissingRequiredInfo:false`
   taşır ve `missingRequiredInfoCount` AC-71'den önce okunan değere döner. Araçların hiçbiri kaydedilmez.
 - **AC-73. [H]** AC-71'in hâlinde yayındaki ilanın detay JSON'u, liste JSON'u ve detay belgesinin sunucu
