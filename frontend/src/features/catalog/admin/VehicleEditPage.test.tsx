@@ -476,3 +476,27 @@ describe('0029/AC-41: dil başına ilan metni hatası yalnız o dilin alanında'
     })
   }
 })
+
+describe('0031/AC-36: eylem isteğinin 401\'i oturum düştü yolunu izler', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('kaydetme gövdesiz 401 alınca bulunulan adrese tam gezinme; hata şeridi basılmaz', async () => {
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({
+      pathname: `/admin/vehicles/${KAYIT.vehicleId}`,
+      search: '',
+      origin: 'http://localhost',
+      assign,
+    } as unknown as Location)
+    vi.mocked(updateVehicle).mockRejectedValue(new ApiError('api.unavailable', null, 401))
+
+    ekran()
+    await screen.findByTestId('vehicle-edit-form')
+    fireEvent.click(screen.getByRole('button', { name: 'Değişiklikleri kaydet' }))
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(`/admin/vehicles/${KAYIT.vehicleId}`))
+    expect(screen.queryByTestId('vehicle-edit-error-banner')).toBeNull()
+  })
+})
