@@ -3,7 +3,9 @@ import { useLocale } from '../../app/localeContext'
 import { ApiError } from '../../shared/api/client'
 import { disableTwoFactor, regenerateRecoveryCodes } from '../../shared/api/identity'
 import type { RecoveryCodes, TwoFactorStatus } from '../../shared/api/types'
-import { Badge, Button, Field } from '../../shared/ui'
+import { Badge, Button } from '../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../shared/ui/PanelField'
 import { RecoveryCodeList } from './RecoveryCodeList'
 import {
   disableFormError,
@@ -108,7 +110,7 @@ export function TwoFactorManagePanel({ status, onChanged }: Props) {
 
       {phase.kind === 'codes' ? <RecoveryCodeList codes={phase.codes.codes} /> : null}
 
-      <Field
+      <PanelField
         id="two-factor-manage-code"
         label={t('twoFactor.manage.field.code')}
         autoComplete="one-time-code"
@@ -135,7 +137,7 @@ export function TwoFactorManagePanel({ status, onChanged }: Props) {
           <h2 className="admin-form__subtitle">{t('twoFactor.disable.title')}</h2>
           <p className="admin-form__intro">{t('twoFactor.disable.body')}</p>
 
-          <Field
+          <PanelField
             id="two-factor-disable-password"
             label={t('twoFactor.disable.field.password')}
             type="password"

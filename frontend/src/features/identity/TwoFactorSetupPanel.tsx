@@ -3,7 +3,9 @@ import { useLocale } from '../../app/localeContext'
 import { ApiError } from '../../shared/api/client'
 import { confirmTwoFactorEnrollment, startTwoFactorEnrollment } from '../../shared/api/identity'
 import type { RecoveryCodes, TwoFactorEnrollmentStart } from '../../shared/api/types'
-import { Button, Field } from '../../shared/ui'
+import { Button } from '../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../shared/ui/PanelField'
 import { QrCode } from './QrCode'
 import { RecoveryCodeList } from './RecoveryCodeList'
 import { twoFactorInputError, twoFactorMessageKey } from './twoFactorState'
@@ -117,7 +119,7 @@ export function TwoFactorSetupPanel({ onEnrolled }: { readonly onEnrolled: () =>
             <code data-testid="two-factor-manual-secret">{enrollment.secret}</code>
           </p>
 
-          <Field
+          <PanelField
             id="two-factor-confirm-code"
             label={t('twoFactor.setup.field.code')}
             autoComplete="one-time-code"

@@ -5,7 +5,8 @@ import { LocaleProvider } from './LocaleProvider'
 import { ApiError } from '../shared/api/client'
 import { catalogKeys, createTranslator } from '../shared/i18n/i18n'
 import type { AppLocale } from '../shared/lib/locale'
-import { Field } from '../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../shared/ui/PanelField'
 import {
   failedKey,
   fieldErrorKey as contentFieldKey,
@@ -120,7 +121,7 @@ describe('0029/AC-43: request.invalid_body her formun genel satırında D10 metn
 
 function Parola({ type }: { readonly type: 'password' | 'text' }) {
   const [value, setValue] = useState('')
-  return <Field id="alan" label="Alan" type={type} value={value} onChange={setValue} />
+  return <PanelField id="alan" label="Alan" type={type} value={value} onChange={setValue} />
 }
 
 describe('0029/AC-48 (X1): parola alanında temizleme yok', () => {

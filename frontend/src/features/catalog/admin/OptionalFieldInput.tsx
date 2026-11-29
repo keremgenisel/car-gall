@@ -1,7 +1,8 @@
 import { useLocale } from '../../../app/localeContext'
 import type { VehicleAdminField } from '../../../shared/api/types'
 import { SUPPORTED_LOCALES } from '../../../shared/lib/locale'
-import { Field } from '../../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../../shared/ui/PanelField'
 
 interface Props {
   readonly field: VehicleAdminField
@@ -39,7 +40,7 @@ export function OptionalFieldInput({
       <fieldset className="admin-form__group">
         <legend className="admin-form__label">{labelWithHint}</legend>
         {SUPPORTED_LOCALES.map((locale) => (
-          <Field
+          <PanelField
             key={locale}
             id={`vehicle-field-${field.fieldKey}-${locale}`}
             label={t('vehicle.form.field.inLocale', { locale: t(`app.locale.${locale}`) })}
@@ -69,7 +70,7 @@ export function OptionalFieldInput({
   }
 
   return (
-    <Field
+    <PanelField
       id={`vehicle-field-${field.fieldKey}`}
       label={labelWithHint}
       // `tarih` ISO 8601 ister (`yyyy-MM-dd`); tarayıcının tarih alanı tam o biçimi

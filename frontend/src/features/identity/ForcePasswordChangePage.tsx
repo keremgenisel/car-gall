@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useLocale } from '../../app/localeContext'
 import { ApiError } from '../../shared/api/client'
 import { changeOwnPassword } from '../../shared/api/identity'
-import { Button, Card, EmptyState, Field } from '../../shared/ui'
+import { Button, Card, EmptyState } from '../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../shared/ui/PanelField'
 import { messageKeyFor } from './loginFormState'
 
 /** Sunucunun yapılandırılan asgari uzunluğu; uç yalnız ipucu metninde kullanır. */
@@ -74,7 +76,7 @@ export function ForcePasswordChangePage() {
         ) : null}
 
         <form className="admin-form" onSubmit={onSubmit} noValidate>
-          <Field
+          <PanelField
             id="password-current"
             label={t('password.field.current')}
             type="password"
@@ -83,7 +85,7 @@ export function ForcePasswordChangePage() {
             onChange={setCurrent}
           />
 
-          <Field
+          <PanelField
             id="password-new"
             label={t('password.field.new')}
             type="password"

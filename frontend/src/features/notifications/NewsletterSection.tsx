@@ -77,7 +77,6 @@ export function NewsletterSection({ privacyHref }: { readonly privacyHref: strin
             id="newsletter-email"
             label={t('newsletter.email')}
             type="email"
-            cleaning={false}
             autoComplete="email"
             value={email}
             errorKey={invalid ? 'newsletter.emailInvalid' : undefined}

@@ -77,6 +77,11 @@ AcikDenir_SubeSaatDiliminde_MesaiIcindeyse
 | **Mimari test** | `Architecture.Tests/` | Yasak listesi (§ 3). |
 | **Sözleşme testi** | `<Modül>.Tests/Contracts/` | Entegrasyon olayının şeklinin kırılmaması. |
 
+**Bağlama kriterleri Production ve Development'ta ayrı koşar.** Minimal API'nin bağlama davranışı
+ortama bağlıdır (`ThrowOnBadRequest`, geliştirici istisna sayfası): tek ortamda yeşil olan bir bağlama
+testi öbüründe `500` gizleyebilir. Bu tür kriter iki ortamlı teori ile yazılır (`BaglamaHatasiTests`)
+ve testte üretimin değeri elle kurulmaz. *(Spec `0029`, tuzak 4.)*
+
 **SQLite in-memory ile EF testi yapılmaz.** Şema davranışı, collation, `jsonb`, FTS ve
 `decimal` hassasiyeti farklıdır — yeşil test yanlış güven verir.
 

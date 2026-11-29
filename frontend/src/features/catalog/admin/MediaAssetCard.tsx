@@ -4,7 +4,9 @@ import { ApiError } from '../../../shared/api/client'
 import { retryMediaAsset, setMediaAssetAltText } from '../../../shared/api/mediaAdmin'
 import type { VehicleMediaItem } from '../../../shared/api/types'
 import { SUPPORTED_LOCALES } from '../../../shared/lib/locale'
-import { Badge, Button, Card, Field } from '../../../shared/ui'
+import { Badge, Button, Card } from '../../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../../shared/ui/PanelField'
 import {
   failureKey,
   isProcessing,
@@ -189,7 +191,7 @@ export function MediaAssetCard({
             <p className="admin-form__hint">{t('vehicle.media.altText.hint')}</p>
 
             {SUPPORTED_LOCALES.map((code) => (
-              <Field
+              <PanelField
                 key={code}
                 id={`vehicle-media-alt-${item.mediaAssetId}-${code}`}
                 label={t('vehicle.media.altText.field', { locale: t(`app.locale.${code}`) })}

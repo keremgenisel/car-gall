@@ -1,7 +1,6 @@
 import { useLocale } from '../../app/localeContext'
-import { cleanInputValue } from '../lib/cleanText'
 
-interface Props {
+export interface FieldProps {
   readonly id: string
   readonly label: string
   readonly type?: 'text' | 'email' | 'password' | 'number' | 'date'
@@ -12,10 +11,10 @@ interface Props {
   readonly value: string
   readonly onChange: (value: string) => void
   /**
-   * `0029` D11 — yasak karakter temizliği (panel). Varsayılan: parola dışındaki her tür (X1: parola
-   * aynen kalır). Vitrin formu kapatır; sunucu reddeder (D5).
+   * `0029` D11 — girdinin değerini okuyan işlev; varsayılan öğenin değeri. Panel temizleyen okuyucuyu
+   * `PanelField` ile verir: temizlik kodu vitrinin ilk paketine girmesin diye bu bileşen onu bilmez.
    */
-  readonly cleaning?: boolean
+  readonly read?: (target: HTMLInputElement) => string
 }
 
 /**
@@ -37,8 +36,8 @@ export function Field({
   errorKey,
   value,
   onChange,
-  cleaning = type !== 'password',
-}: Props) {
+  read = (target) => target.value,
+}: FieldProps) {
   const { t } = useLocale()
   const hintId = hint === undefined ? undefined : `${id}-hint`
   const errorId = errorKey === undefined ? undefined : `${id}-error`
@@ -64,9 +63,7 @@ export function Field({
         dir={type === 'text' ? 'auto' : 'ltr'}
         aria-describedby={describedBy.length > 0 ? describedBy : undefined}
         aria-invalid={errorKey === undefined ? undefined : true}
-        onChange={(event) =>
-          onChange(cleaning ? cleanInputValue(event.target) : event.target.value)
-        }
+        onChange={(event) => onChange(read(event.target))}
       />
       {errorKey === undefined ? null : (
         <p className="admin-form__field-error" id={errorId} role="alert">
