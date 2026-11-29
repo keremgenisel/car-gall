@@ -2,18 +2,32 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak |
+| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA CLARIFY turu bekleniyor |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `BuildingBlocks` (ortak metin kuralı) · `Host` (bağlama hatalarının tek çevirisi) · `Dealership`, `Content`, `Identity`, `VehicleReference`, `VehicleCatalog`, `Media`, `Leads` (kendi tek kapılarında metin kuralı) · Frontend (panel formlarında hata eşlemesi ve yapıştırılan metnin temizlenmesi) · `docs/conventions.md` § 5 |
 | **Bağımlı spec'ler** | `0027` (QA 2 **BULGU-7**: tip uyuşmazlığı 500; **C8** tek kapı; ders 2: ekran sırası ≠ gövde sırası) · `0028` (#145 "önceden var olan kusurlar" 1: adreste NUL → 500; **D7**: harita sorgusunda denetim karakteri boşluğa çevrilir) · `0020` (**C5** kararlı `errorCode` ve alan anahtarı) · `0017` (**C5** içerik alan hataları) · `0012a` (alt metin) · `0005` (talep formu) |
-| **Karar bekliyor** | **D1–D14 → Proje Yöneticisi.** **SS1 → sahip** (Proje Yöneticisi soracak). |
+| **Karar bekliyor** | yok — D1–D14 Proje Yöneticisi kararı (2026-11-29, dört ek şartla: (a)–(d)); SS1 sahip kararı (2026-11-29). |
 
 > **Sahip kararı (2026-11-29):** test bakımı en sona kaldı. Önceki kartların ölçtüğü üç kusur bu kartta
 > kapanır:
 > 1. Şube adresinde NUL → kaydetmede `500`.
 > 2. Yalnız denetim karakterinden oluşan adres `201` ile kaydediliyor.
 > 3. Gövdede tip uyuşmazlığı → üretimde boş gövdeli `400`, Development'ta `500`.
+>
+> **Sahibin cevabı (sahip kararı, 2026-11-29):** SS1 → (a). Panel görünmeyen karakterleri kendiliğinden
+> temizler, sunucu reddeder (D11, D5).
+>
+> **Proje Yöneticisi kararı (2026-11-29):** D1–D14 onaylandı. Dört ek şart işlendi ve her biri bir
+> kritere döndü:
+> - **(a)** bağlama yanıtı ve günlüğü değer taşımaz: D8 → **AC-53**, **AC-54**;
+> - **(b)** temizlik yalnız yasak kümeye dokunur, yön ve birleştirme karakterleri ile imleç korunur:
+>   D11 → **AC-55**, **AC-56**;
+> - **(c)** NUL ve yarım vekil için önce/sonra ölçümü PR'da, talep formu dahil: DoD → **AC-57**;
+> - **(d)** kural tek geçişli O(n), uzunluk ile yasak karakter arasındaki sıra sabit: D5, D7 →
+>   **AC-58**, **AC-59**.
+>
+> Var olan numaralar değişmedi.
 
 ---
 
@@ -302,6 +316,9 @@ saklanmaz. Bunun kasıtlı bir kullanımı yok.
   5. alanın kendi biçim ayrıştırıcısı.
 
   Çok alanlı modülde bütün alanlar toplanır (bugünkü gibi). Tek alanlı modülde ilk hata döner.
+- *(PM şartı (d):)* **Aynı alanda iki hata varsa `text.invalid_characters` önce gelir** ve alanın tek
+  hatasıdır. Uzunluk yalnız normalleştirilmiş, yasak karaktersiz değerde ölçülür. Yasak karakter
+  taşıyan ve sınırı aşan değer `text.invalid_characters` alır, `…_too_long` almaz (AC-59).
 - **Biçimli alanların bugünkü kodları korunur:** saat, tarih, telefon, e-posta, slug, saat dilimi ve
   tip kodu alanlarında kural önce koşar, ama yasak karakter taşıyan değer bu alanlarda bugün de
   ayrıştırıcıdan geçemiyorsa ayrıştırıcının kodu döner. Kural bu alanlarda **yalnız ayrıştırıcının
@@ -327,6 +344,9 @@ yeni bir alan eklendiğinde güncellenmelidir. Varsayılan "tek satırlı"dır (
 **D7 — Kuralın yeri.** (C1, C7)
 - `BuildingBlocks`'ta saf bir işlev: girdi (dize, sınıf), çıktı (normalleştirilmiş değer, boş ya da
   `text.invalid_characters`). Alan adı, modül ya da dil bilmez.
+- *(PM şartı (d):)* İşlev **tek geçişlidir, O(n)**. Değerin üzerinden bir kez geçer ve aynı geçişte
+  yasak karakteri bulur, CR'yi çevirir, görünür karakter olup olmadığını ve normalleştirilmiş uzunluğu
+  hesaplar. Düzenli ifade, geri izleme ya da karakter başına dize kopyası yoktur (AC-58).
 - Her modül onu **bugünkü kapısından** çağırır. Örnekler: `Dealership` `BranchDraft.Texts`,
   `Content`'in `FieldErrors`'ı toplayan doğrulaması, `VehicleWriteRules`,
   `ReferenceCommands`, `StaffCommands`, `SetAltTextCommand`, `Leads`'in istek doğrulaması.
@@ -349,6 +369,17 @@ bir işlev büyür.
   - sorgu ya da başlık parametresi bağlanamadıysa (`?version=abc`) parametrenin adı;
   - eksik gövde, gövde başında bozuk JSON ve yolu belirsiz her durumda `field` **yoktur**.
 - Yanıt istisna metni, tip adı ve iç istisna taşımaz (C3).
+- *(PM şartı (a):)* **Yanıt ve günlük değer taşımaz.**
+  - Gövdede bilgi taşıyan alanlar **yalnız `errorCode` ve `field`'dır**. Diğerleri RFC 7807'nin zarfı
+    (`type`, `status`) ve bugünkü `traceId`'dir. `title`, `detail`, istisna metni, `JsonException.Message`
+    ve gelen değerin herhangi bir parçası gövdeye girmez.
+  - Günlüğe yazılan kayıt **yalnız ucu** (yöntem ve yol şablonu, ör. `PUT /api/admin/branches/{id}`) ve
+    **`field`'ı** taşır. İstisnanın kendisi, mesajı, gelen değer, sorgu dizesi ve gövde günlüğe yazılmaz.
+    Talep formu anonim kişisel veri taşıyor.
+  - Bu, çerçevenin kendi kayıtları için de geçerlidir. `ExceptionHandlerMiddleware`'in "unhandled
+    exception" kaydı ve minimal API'nin bağlama hatası kaydı, bu çeviriyle işlenen istisna için
+    istisnayı ya da mesajını yazmaz. Nasıl bastırılacağı (ör. `ExceptionHandlerOptions`'ın tanılama
+    süzgeci, kategori düzeyi) uygulamanın plan kararıdır. Ölçü AC-54'tür.
 - `/api/` dışındaki yollarda (belge, varlıklar) davranış değişmez.
 - `415`, `413` ve yönlendirme `404`'ü değişmez (X5, X6).
 
@@ -396,6 +427,18 @@ hata biçimini bilmeden tek yerde yapılabilir. `ThrowOnBadRequest = true` iki o
     diğer yasak karakterler tek boşluk olur;
   - eşleşmeyen yarım vekil silinir.
 - Temizleme D6'nın sınıflarını kullanır. Parola alanlarına uygulanmaz (X1).
+- *(PM şartı (b):)* Temizleme **yalnız D2'nin yasak kümesine** dokunur. Diğer her karakter kod birimi
+  kod birimi aynı kalır. Özellikle şunlar:
+  - RLM U+200F, LRM U+200E, ALM U+061C;
+  - ZWJ U+200D, ZWNJ U+200C;
+  - LRI U+2066, RLI U+2067, FSI U+2068, PDI U+2069 ve diğer yön denetimleri U+202A–U+202E;
+  - NBSP ve diğer Unicode boşlukları.
+
+  Değerde yasak karakter yoksa alanın değeri **hiç yeniden atanmaz** (AC-55).
+- *(PM şartı (b):)* **İmleç korunur.** Temizleme yazarken ya da yapıştırırken imleci ve seçimi taşımaz:
+  - imleç, imlecin önündeki metnin temizlenmiş uzunluğuna kurulur. Boşluğa ya da satır sonuna çevirme
+    uzunluğu değiştirmez. Yalnız yarım vekilin silinmesi imleci bir geri alır;
+  - yasak karakter yoksa imlece hiç dokunulmaz (AC-56).
 - Temizleme tek bir paylaşılan işlevdedir (`shared/lib/`). Her formun kendi kopyası yoktur.
 - Sunucu temizlemez, **reddeder** (D5). İkisi birlikte şunu sağlar: panel kullanıcısı bu hatayı hiç
   görmez. Panel dışından gelen bozuk istek reddedilir. Kayıtlı bozuk değer, panelde açılıp
@@ -443,7 +486,7 @@ göstermez.
 
 ## Sahibe sorular
 
-> Proje Yöneticisi soracak. İlk seçenek öneridir.
+> **Cevaplandı (sahip kararı, 2026-11-29):** SS1 → (a). Metin sorulduğu hâliyle korunur.
 
 **SS1 — Panelde bir alana başka bir yerden kopyalanan metinle görünmeyen karakterler gelirse ne
 olsun?** (D11)
@@ -597,11 +640,53 @@ olsun?** (D11)
 - **AC-52.** Aynı şubenin adresi panel dışından (API ile) aynı değerle yeniden gönderilince `422`
   `text.invalid_characters`'tır (D12'nin bedeli, ölçülür).
 
+### Proje Yöneticisi şartlarıyla eklenenler (2026-11-29)
+
+- **AC-53.** *(a)* İki ortamda da, şube kaydetme gövdesinde `"specialHours":"ISARET-7f3a9c"` (dizi yerine
+  metin) ve talep formunda `"fullName":{"x":"ISARET-7f3a9c"}` (metin yerine nesne) iken:
+  - yanıt `422 request.invalid_body`'dir;
+  - gövdenin anahtar kümesi tam olarak `type`, `status`, `errorCode`, `field`, `traceId`'dir;
+  - gövde `ISARET-7f3a9c` dizesini, `title`'ı ve `detail`'ı taşımaz.
+  Ölçüm, bozuk JSON (`{"fullName":"ISARET-7f3a9c`) için de yapılır.
+- **AC-54.** *(a)* AC-53'ün üç isteği boyunca yakalanan günlük kayıtlarının hiçbiri `ISARET-7f3a9c`
+  dizesini taşımaz. Ölçülen kayıtlar: bütün kategoriler, en düşük düzey `Trace`, ileti, kapsam
+  değerleri ve iliştirilmiş istisnanın mesajı. Her istek için uç ve `field`'ı taşıyan en az bir kayıt
+  vardır.
+- **AC-55.** *(b)* Birim testi (vitest): ar bir metin, içinde RLM, LRM, ALM, ZWJ, ZWNJ, LRI, RLI, FSI, PDI ve
+  NBSP ile, tek satırlık ve çok satırlık bir alana yapıştırılır. Alanın değeri girdiyle **kod birimi
+  kod birimi aynıdır** ve UTF-8 baytları da aynıdır. Aynı metnin ortasına bir U+0000 eklenince sonuç
+  yalnız o konumda bir boşluk farkıyla aynıdır.
+- **AC-56.** *(b)* Birim testi (vitest + Testing Library, kontrollü girdi):
+  - imleç 5. konumdayken araya `"a\u0000b"` yazılınca imleç 8. konumdadır (çevirme uzunluğu
+    değiştirmez);
+  - imleç 5. konumdayken araya `"a\uD800b"` yapıştırılınca imleç 7. konumdadır;
+  - yasak karakter içermeyen bir yazmada alanın `value`'su yeniden atanmaz ve seçim aynen kalır.
+- **AC-57.** *(c)* PR, aşağıdaki tabloyu `main` (kural öncesi) ve head (kural sonrası) için ölçülmüş durum
+  koduyla taşır. Her satır Host testinde de ölçülür (head'de `422`):
+
+  | Uç | Alan | Girdi |
+  |---|---|---|
+  | `POST /api/admin/branches` | tr adres | `"Bağdat\u0000Cad. 1"` |
+  | `POST /api/admin/branches` | tr adres | `"Bağdat \uD800Cad."` |
+  | `POST /api/admin/content/pages` | tr başlık | U+0000 ve `\uD800` (iki satır) |
+  | `PUT /api/admin/vehicles/{id}` | en ilan açıklaması | U+0000 ve `\uD800` (iki satır) |
+  | `POST /api/leads` | `fullName` | U+0000 ve `\uD800` (iki satır) |
+  | `POST /api/leads` | `message` | U+0000 ve `\uD800` (iki satır) |
+
+  `main` sütunu tahmin değil ölçümdür. Ölçüm Production ve Development'ta ayrı yazılır.
+- **AC-58.** *(d)* Birim testi: kural işlevi 1 000 000 karakterlik, son karakteri U+0000 olan çok satırlı
+  bir değerde `text.invalid_characters` döner ve kaba bir eşik olan 1 sn içinde biter. 2 000 000
+  karakterlik değerin süresi 1 000 000'lik değerinkinin 3 katını aşmaz (doğrusal büyüme).
+- **AC-59.** *(d)* 400 karakterlik, ortasında U+0000 bulunan tr adres (sınır 300) `422` döner ve
+  `address.tr` = **`text.invalid_characters`**'tır, `branch.address_too_long` değildir. 400 karakterlik,
+  yasak karaktersiz adres `branch.address_too_long`'dur.
+
 ---
 
 ## Definition of Done
 
-- [ ] Önerilen kararlar (**D1–D14**) onaylandı (Proje Yöneticisi). **SS1** cevaplandı (sahip).
+- [x] Önerilen kararlar (**D1–D14**) onaylandı (Proje Yöneticisi kararı, 2026-11-29; şartlar (a)–(d) →
+      AC-53–AC-59). **SS1** cevaplandı (sahip kararı, 2026-11-29: (a)).
 - [ ] QA CLARIFY turu işlendi.
 - [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
 - [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0029-ac<n>.png`),
@@ -621,7 +706,8 @@ olsun?** (D11)
 - [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. Bilerek
       değişen eski testler (§ Context tablosu) PR'da listelendi ve **çok etiketli** kaldı. Sahibin yerel
       veritabanında D6'nın metin kolonlarında yasak karakter taşıyan satırlar **salt-okur** bir sorguyla
-      sayıldı ve tablo başına sayı PR'a yazıldı (D12). Sorgu veri yazmaz.
+      sayıldı ve tablo başına sayı PR'a yazıldı (D12). Sorgu veri yazmaz. *(PM şartı (c):)*
+      AC-57'nin önce/sonra tablosu PR gövdesinde.
 - [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
 - [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
       ve spec `specs/done/` klasörüne taşındı. Taşımadan sonra `tests/Architecture.Tests`'in TAMAMI koşturuldu.
