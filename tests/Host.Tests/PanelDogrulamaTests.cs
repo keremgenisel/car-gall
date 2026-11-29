@@ -376,24 +376,50 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
         return govde;
     }
 
-    [Fact(DisplayName = "0029/AC-21, AC-22, AC-23 (uç yarısı): araç düzenlemede en açıklamada NUL → 422 text.invalid_characters field listingDescription locale en; tr başlıkta satır sonu → field listingTitle locale tr; uzun açıklama vehicle.text_too_long field korunur + locale")]
+    [Fact(DisplayName = "0029/AC-21, AC-22, AC-23: gerçek araçta en açıklama NUL → 422 text.invalid_characters field listingDescription locale en, araç değişmez; tr başlık satır sonu → field listingTitle locale tr; uzun açıklama vehicle.text_too_long + locale; tr açıklamada satır sonu kabul")]
     public async Task Arac()
     {
+        string vin = $"D29A{Guid.NewGuid().ToString("N")[..12].ToUpperInvariant()}";
+        HttpResponseMessage acilis = await Yonetici.PostAsync(new Uri($"{AdminSurface.RoutePrefix}/vehicles", UriKind.Relative), Json(AracGovdesi(ortam.SubeId, g => g["vin"] = vin)));
+        Assert.True(acilis.StatusCode == HttpStatusCode.Created, await acilis.Content.ReadAsStringAsync());
+        JsonElement acilan = JsonDocument.Parse(await acilis.Content.ReadAsStringAsync()).RootElement;
+        Guid arac = (acilan.TryGetProperty("vehicleId", out JsonElement kimlik) ? kimlik : acilan.GetProperty("id")).GetGuid();
+        string Detay() => $"{AdminSurface.RoutePrefix}/vehicles/{arac}?locale=tr";
+        string once = await Yonetici.GetStringAsync(Detay());
+
         Task<HttpResponseMessage> Kaydet(Action<JsonObject> degistir) =>
-            Yonetici.PutAsync(new Uri($"{AdminSurface.RoutePrefix}/vehicles/{Guid.CreateVersion7()}", UriKind.Relative), Json(AracGovdesi(ortam.SubeId, degistir)));
+            Yonetici.PutAsync(new Uri($"{AdminSurface.RoutePrefix}/vehicles/{arac}", UriKind.Relative), Json(AracGovdesi(ortam.SubeId, g =>
+            {
+                g["vin"] = vin;
+                degistir(g);
+            })));
 
         JsonElement aciklama = await Hata422Async(await Kaydet(g => g["listingDescription"] = new JsonObject { ["en"] = "Temiz\u0000araç" }));
         Assert.Equal((Gecersiz, "listingDescription", "en"), (aciklama.GetProperty("errorCode").GetString(), aciklama.GetProperty("field").GetString(), aciklama.GetProperty("locale").GetString()));
+        Assert.Equal(once, await Yonetici.GetStringAsync(Detay()));
 
         JsonElement baslik = await Hata422Async(await Kaydet(g => g["listingTitle"] = new JsonObject { ["tr"] = "Başlık\nikinci" }));
         Assert.Equal((Gecersiz, "listingTitle", "tr"), (baslik.GetProperty("errorCode").GetString(), baslik.GetProperty("field").GetString(), baslik.GetProperty("locale").GetString()));
 
         JsonElement uzun = await Hata422Async(await Kaydet(g => g["listingDescription"] = new JsonObject { ["ar"] = new string('ع', 4001) }));
         Assert.Equal(("vehicle.text_too_long", "listingDescription", "ar"), (uzun.GetProperty("errorCode").GetString(), uzun.GetProperty("field").GetString(), uzun.GetProperty("locale").GetString()));
+        Assert.Equal(once, await Yonetici.GetStringAsync(Detay()));
 
-        // AC-22 — tr açıklamada satır sonu metin kuralından geçer (araç yok: sonraki hata 404 ya da var olmayan araç).
         HttpResponseMessage satir = await Kaydet(g => g["listingDescription"] = new JsonObject { ["tr"] = "Satır 1\nSatır 2" });
-        Assert.DoesNotContain(Gecersiz, await satir.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.True(satir.IsSuccessStatusCode, await satir.Content.ReadAsStringAsync());
+        Assert.Equal("Satır 1\nSatır 2", JsonDocument.Parse(await Yonetici.GetStringAsync(Detay())).RootElement.GetProperty("listingDescription").GetProperty("tr").GetString());
+    }
+
+    [Fact(DisplayName = "0029/AC-28: özel günün tarihi \"2027-01\\u00000-01\" iken yanıt bugünkü gibi special_hours.invalid_date (0027 AC-10 değişmez)")]
+    public async Task OzelGun_Tarih()
+    {
+        (Guid id, JsonObject govde) = await SubeAcAsync();
+        govde["specialHours"] = new JsonArray(new JsonObject { ["from"] = "2027-01\u00000-01", ["intervals"] = new JsonArray() });
+
+        JsonElement hata = await Hata422Async(await SubeKaydetAsync(id, govde));
+
+        Assert.Equal("dealership.validation_failed", hata.GetProperty("errorCode").GetString());
+        Assert.Equal("special_hours.invalid_date", hata.GetProperty("specialHours.0.from").GetString());
     }
 
     [Fact(DisplayName = "0029/AC-24 (uç yarısı): satış geri almada reason'da NUL → 422 text.invalid_characters field reason; satır sonu kuraldan geçer")]
@@ -437,11 +463,13 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
         return ortam.Ziyaretci(ortamAdi).SendAsync(istek);
     }
 
-    [Fact(DisplayName = "0029/AC-26 (uç yarısı): talep formunda fullName NUL → 422 text.invalid_characters field fullName; message'daki satır sonu kuraldan geçer")]
+    [Fact(DisplayName = "0029/AC-26 (uç yarısı): talep formunda fullName NUL → 422 text.invalid_characters field fullName, talep oluşmaz; message'daki satır sonu kuraldan geçer (kabul: Leads.Tests DegerTipiTests)")]
     public async Task Talep()
     {
+        long once = await SayAsync("SELECT count(*) FROM leads.leads");
         JsonElement hata = await Hata422Async(await TalepAsync("Production", "Ali\u0000Veli", "Merhaba"));
         Assert.Equal((Gecersiz, "fullName"), (hata.GetProperty("errorCode").GetString(), hata.GetProperty("field").GetString()));
+        Assert.Equal(once, await SayAsync("SELECT count(*) FROM leads.leads"));
 
         HttpResponseMessage satir = await TalepAsync("Production", "Ali Veli", "Merhaba\nikinci satır");
         Assert.DoesNotContain(Gecersiz, await satir.Content.ReadAsStringAsync(), StringComparison.Ordinal);

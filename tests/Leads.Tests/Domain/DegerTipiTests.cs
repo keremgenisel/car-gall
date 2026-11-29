@@ -102,4 +102,18 @@ public sealed class DegerTipiTests
         Assert.True(sonuc.IsFailure);
         Assert.Equal(Money.AmountPrecisionExceeded, sonuc.Error.Code);
     }
+
+    [Fact(DisplayName = "0029/AC-26 (alan yarısı): message satır sonu kabul (aynen); fullName U+0000 → text.invalid_characters field fullName; message U+0000 → field message")]
+    public void IletisimBilgisi_MetinKurali()
+    {
+        Result<ContactDetails> satir = ContactDetails.Create("Ali Veli", "+905551112233", null, "Merhaba\nikinci satır");
+        Assert.True(satir.IsSuccess);
+        Assert.Equal("Merhaba\nikinci satır", satir.Value.Message);
+
+        Result<ContactDetails> ad = ContactDetails.Create("Ali\u0000Veli", "+905551112233", null, null);
+        Assert.Equal(("text.invalid_characters", "fullName"), (ad.Error.Code, ad.Error.Parameters!["field"]));
+
+        Result<ContactDetails> mesaj = ContactDetails.Create("Ali Veli", "+905551112233", null, "a\u0000b");
+        Assert.Equal(("text.invalid_characters", "message"), (mesaj.Error.Code, mesaj.Error.Parameters!["field"]));
+    }
 }

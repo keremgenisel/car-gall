@@ -231,4 +231,17 @@ public sealed class SatisGeriAlmaTests
 
     private static ListingSlug Adres(Listing listing) =>
         ListingSlug.Create("Toyota Corolla", 2020, listing.Id).Value;
+
+    [Fact(DisplayName = "0029/AC-24: gerekçe satır sonu taşıyınca kabul edilir (CRLF → LF); U+0000 taşıyınca text.invalid_characters, field reason")]
+    public void MetinKurali_Gerekce()
+    {
+        Result<string> satir = ListingSaleReversal.NormalizeReason("Yanlış satış girildi\r\nikinci satır");
+        Assert.True(satir.IsSuccess);
+        Assert.Equal("Yanlış satış girildi\nikinci satır", satir.Value);
+
+        Result<string> nul = ListingSaleReversal.NormalizeReason("Yanlış\u0000satış girildi");
+        Assert.True(nul.IsFailure);
+        Assert.Equal("text.invalid_characters", nul.Error.Code);
+        Assert.Equal("reason", nul.Error.Parameters!["field"]);
+    }
 }
