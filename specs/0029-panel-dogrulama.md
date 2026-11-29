@@ -683,6 +683,11 @@ olsun?** (D11)
   okunur.
 - **AC-5.** Adres `"Bağdat Cad.\r\nNo:5\rKat 2"` kabul edilir ve `"Bağdat Cad.\nNo:5\nKat 2"` olarak okunur.
 - **AC-6.** Adres `"Bağdat \uD800Cad."` (eşleşmeyen yarım vekil) `422` `text.invalid_characters`'tır.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* Yarım vekil telde yalnız JSON kaçışıyla (`\ud800`) gelir
+  ve System.Text.Json onu gövdeyi okurken reddeder. Bu yüzden Host düzeyinde beklenen `422`
+  `request.invalid_body` + `field` = `addresses.tr`'dir (D8). `text.invalid_characters` birim testinde
+  kalır. Global dönüştürücü yazılmaz. Panelin bu `422`'yi formun genel hata satırında gösterdiği (D10) bir
+  vitest satırıyla ölçülür.
   `500` dönmez.
 - **AC-7.** U+007F ve U+0085 taşıyan tr adres ayrı ayrı `422` `text.invalid_characters`'tır.
 - **AC-8.** Adres `"‏  ​"` (yalnız biçim ve boşluk karakteri) iken tr adresi **boştur**:
@@ -891,6 +896,10 @@ olsun?** (D11)
 - **AC-67.** *(B6)* İki ortamda da `GET /api/content/pages/%00x?locale=tr`, ilan detayının slug'ı `%01x` olan
   okuması, `/tr/%00` ve `/tr/cars/%00x` belgeleri `404` döner, `500` dönmez. Bu isteklerde EF Core'un
   `Microsoft.EntityFrameworkCore.Database.Command` kategorisinde komut kaydı yoktur (sorguya gidilmez).
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* Kestrel `%00`'ı uygulamadan önce `400` ile reddeder
+  (TestServer isteği hiç kuramaz). `%00`'lı yollar için beklenen: Kestrel üzerinden `400`, `500` yok, yanıt
+  gövdesinde `%00`'dan sonraki parça (`x`) yok. `%01` ile içerik ve belge yolları `404` döner ve EF komutu
+  yoktur.
 - **AC-68.** *(B9)* Birim testi: yalnız U+3164, yalnız U+115F, yalnız U+1160, yalnız U+FFA0, yalnız U+2800 ve
   bunların boşlukla karışımı **boştur**. Yalnız U+0301 boş değildir (D4'ün bilinçli sınırı). Host'ta tr
   adresi `"\u3164"` olan şube açma `branch.default_locale_address_required` alır.

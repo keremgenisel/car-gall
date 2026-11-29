@@ -307,6 +307,15 @@ public sealed class BaglamaOrtami : IAsyncLifetime
         return (Istemci(fabrika), Gunlukler[fabrika]);
     }
 
+    /// <summary>Ek ayarlı bir Host (ör. giriş sınırı 1): ziyaretçi istemcisi ve günlüğü; Trace, bütün kategoriler.</summary>
+    internal (HttpClient Ziyaretci, Gunluk Gunluk) EkHost(string ortam, Action<IWebHostBuilder> ek)
+    {
+        WebApplicationFactory<Program> fabrika = Fabrika(ortam, ek: ek);
+        return (Istemci(fabrika), Gunlukler[fabrika]);
+    }
+
+    internal string Baglanti => container.GetConnectionString();
+
     /// <summary>AC-37 (P0) — `413` yalnız Kestrel'de: gövde sınırı küçük, gerçek bir sunucu (düz HTTP).</summary>
     internal HttpClient KestrelZiyaretci() => Fabrika("Production", kestrel: true).CreateClient();
 
