@@ -988,7 +988,7 @@ olsun?** (D11)
 | **Dış bulgu (gerçek/gürültü)** | 4 / 3 | QA 2: 0 engelleyici / 1 önemli (istek günlüğü bastırması sağlayıcıya özgü config ile aşılıyordu; deploy.md iddiası yanlıştı) / 3 küçük (sözlük anahtarı `field`'a ve günlüğe; Content kural hatasında slug tekillik sorgusu; yasak karakterli anahtar yanıtta geri dönüyor — önceden var). |
 | **Uygulama içi bulgu** | 8 | P0: çerçeve ölçümü (415/413 fırlatılmıyor, 413 yalnız Kestrel'de) · barrel temizlik kodunu vitrin girişine taşıyordu (+734 B) · Hosting.Diagnostics URL'yi sorgu dizesiyle yazıyor · yarım vekil telde STJ'de düşüyor · Kestrel `%00`'ı uygulamadan önce reddediyor · SSS düzenleyicisi reddi sessizce yutuyordu (main'de de) · şube formu hata sonrası odak taşımıyordu · AC-58 başarı yolu LOH çöpüyle 4,9× (tek geçişli Normalize). |
 | **Regresyon sayısı** | 0 | Tablo dışı kırılma yok; QA 2 turunda bilerek değişen testler PM kararıyla tabloya eklendi. |
-| **Kaçan hata** | **izleniyor** | Merge 2026-11-29 (`a7ac02a`). 2026-11-29: AC-58 oran testi CI'da kırılgan (#150), düzeltme #151. #151 yetmedi, #153. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-11-29 (`a7ac02a`). 2026-11-29: AC-58 oran testi CI'da kırılgan (#150), düzeltme #151. #151 yetmedi, #153. AC-67 günlük penceresi aralıklı, #153. |
 
 **Bu spec'ten çıkarılan ders:**
 
