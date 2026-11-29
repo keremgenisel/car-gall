@@ -877,6 +877,9 @@ olsun?** (D11)
 - **AC-65.** *(B6)* İki ortamda da `POST /api/identity/sessions` `loginId` = `"yonetici\u0000"` ile
   `422` döner. `identity` şemasının giriş denemeleri tablosuna satır yazılmaz, hız sınırı sayacı artmaz ve
   `500` dönmez. `loginId` = `"yonetici\uD800"` için de aynı.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* "Sayaç" hesap başına kilit sayacıdır
+  (`identity.login_attempts`): hesap kilidi sayacı artmaz. IP hız sınırı her isteği sayar (değişmez):
+  ara katmandadır ve gövdeden önce koşar. NUL'lu istek seli de hız sınırına takılır.
 - **AC-66.** *(B6)* `POST /api/newsletter/subscriptions` `email` = `"a\u0000@b.com"` ile `422` döner. Kod,
   e-postanın bugünkü biçim kodudur (D5) ya da `text.invalid_characters`'tır, `500` değildir. Abonelik
   oluşmaz.
