@@ -239,7 +239,7 @@ async function personelEkleAsync(
   rol: string,
   locale = 'tr',
 ) {
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await page.getByLabel('Ad soyad').fill('Kanıt Personeli')
   await page.getByTestId('add-staff-form').getByLabel('E-posta').fill(kimlik)
   await page.getByLabel('İlk parola').fill(parola)

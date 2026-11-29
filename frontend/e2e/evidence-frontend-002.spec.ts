@@ -228,7 +228,7 @@ test('frontend-002/AC-25: onay anında sayılan her ekran yeni token değerleriy
   await kanitSayfa(page, 'frontend-002-ac25-detay.png')
 
   // 3 — panel girişi
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await expect(page.getByTestId('login-form')).toBeVisible()
   await kanitSayfa(page, 'frontend-002-ac25-giris.png')
 

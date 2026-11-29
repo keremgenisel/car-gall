@@ -71,6 +71,27 @@ veya `axios` çağrısı **yasaktır**.
 - **Filtre ve sayfalama URL'de yaşar** — paylaşılabilir bağlantı ve çalışan geri tuşu bunun
   sonucudur, ayrıca yapılan bir iş değil.
 
+### Panel adresleri ve oturum (`0031`)
+
+- **Kök = Pano.** `/admin` her rol için aynı ekrandır; Personel `/admin/staff`'tadır. Tanınmayan alt yol
+  Pano'yu basar ve adres `history.replaceState` ile `/admin`'e düzeltilir (`0031` D1, D3).
+- **Dönüş = bulunulan adres, parametre yok.** Giriş formu bulunulan adreste basılır; giriş, ikinci
+  adım, kurulum ve zorunlu parola sonrası dönüş `returnTarget()` ile oraya tam gezinmedir. Panel
+  hiçbir sorgu parametresinden (`returnUrl`, `next`, …) hedef okumaz; çıkış her zaman `/admin`'e
+  gider (`0031` D5, D6; kapı `panelKapilari.test.ts`).
+- **"Oturum düştü"** = `401` VE kod `identity.no_session` ya da gövdesiz `401`'in kodu
+  (`api.unavailable`). Başka hiçbir `401` (`two_factor_invalid`, `invalid_credentials`, …) ve hiçbir
+  `403` (`CrossOriginGuard`'ın `403 identity.no_session`'ı dâhil) oturum düşmesi değildir
+  (`0031` D8, `isSessionLost`).
+- **Yeni panel ekranı bu yardımcıya bağlanır.** Her yükleme ve eylem hata dalı kendi hatasını
+  basmadan önce `leaveIfSessionLost(cause)`'u çağırır; bağlanmayan dal için gerekçeli
+  `// oturum-düştü: muaf — …` yorumu gerekir. Kapı (`panelKapilari.test.ts`) her `catch` ve `.catch`'i
+  tarar; `.then(ok, hata)` ve `.catch(adlandırılmış)` yasaktır.
+- **Pano kutusu kayıt defterine eklenir.** Yeni kutu `features/dashboard/admin/registry.ts`'e BİR
+  KAYIT olarak gelir (anahtar, verisinin ekranı, bileşen); görünürlük `canAccess(role, view)`'dan
+  okunur, Pano bileşeni değişmez. Kutu verisini `useTileData` ile kendisi çeker, başka kutuyu
+  beklemez (`0031` D4, D18).
+
 ---
 
 ## 3. Üç Durum Kuralı

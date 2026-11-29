@@ -196,7 +196,7 @@ test('0013/AC-36: Kodunu üretemeyen personel kurtarma koduyla giriş yapar', as
 })
 
 async function personelEkleAsync(page: Page, kimlik: string, parola: string, rol: string) {
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await page.getByLabel('Ad soyad').fill('Test Personeli')
   await page.getByTestId('add-staff-form').getByLabel('E-posta').fill(kimlik)
   await page.getByLabel('İlk parola').fill(parola)

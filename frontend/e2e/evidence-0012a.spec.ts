@@ -410,7 +410,7 @@ test('0012a/AC-30, 0012a/AC-31: Arapça personelde ekran RTL ve metinler Arapça
   await hazirBekleAsync(page, 1)
 
   // Panelin dili personelin TERCİHİNDEN gelir (0006 R16); adreste locale öneki yok.
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await page.getByLabel('Ad soyad', { exact: true }).fill('محرر الوسائط')
   await page.getByTestId('add-staff-form').getByLabel('E-posta', { exact: true }).fill(kimlik)
   await page.getByLabel('İlk parola', { exact: true }).fill(ilkParola)
