@@ -691,7 +691,8 @@ olsun?** (D11)
 - **AC-6.** Adres `"Bağdat \uD800Cad."` (eşleşmeyen yarım vekil) `422` `text.invalid_characters`'tır.
   *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* Yarım vekil telde yalnız JSON kaçışıyla (`\ud800`) gelir
   ve System.Text.Json onu gövdeyi okurken reddeder. Bu yüzden Host düzeyinde beklenen `422`
-  `request.invalid_body` + `field` = `addresses.tr`'dir (D8). `text.invalid_characters` birim testinde
+  `request.invalid_body` + `field` = `addresses.tr`'dir (D8). *(QA 2 BULGU-2 ile, PM kararı (a):)* `addresses`
+  sözlük olduğu için `field` = `addresses`'tır. `text.invalid_characters` birim testinde
   kalır. Global dönüştürücü yazılmaz. Panelin bu `422`'yi formun genel hata satırında gösterdiği (D10) bir
   vitest satırıyla ölçülür.
   `500` dönmez.

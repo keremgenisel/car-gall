@@ -86,7 +86,7 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
         Assert.DoesNotContain(ad, await Yonetici.GetStringAsync(Subeler), StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "0029/AC-6 (AP-08): tr adresinde yarım vekil (JSON kaçışı \\ud800) → 422 request.invalid_body field addresses.tr; şube açılmaz")]
+    [Fact(DisplayName = "0029/AC-6 (AP-08): tr adresinde yarım vekil (JSON kaçışı \\ud800) → 422 request.invalid_body field addresses (sözlükte kesilir, QA 2 BULGU-2); şube açılmaz")]
     public async Task Adres_YarimVekil()
     {
         string ad = Benzersiz("Vekil Şube");
@@ -94,7 +94,8 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
 
         JsonElement hata = await Hata422Async(await Yonetici.PostAsync(new Uri(Subeler, UriKind.Relative), new StringContent(govde, Encoding.UTF8, "application/json")));
 
-        Assert.Equal(("request.invalid_body", "addresses.tr"), (hata.GetProperty("errorCode").GetString(), hata.GetProperty("field").GetString()));
+        // QA 2 BULGU-2 (PM kararı (a)): `addresses` sözlüktür, dil kodu istemcinin anahtarı — `field` orada kesilir.
+        Assert.Equal(("request.invalid_body", "addresses"), (hata.GetProperty("errorCode").GetString(), hata.GetProperty("field").GetString()));
         Assert.DoesNotContain(ad, await Yonetici.GetStringAsync(Subeler), StringComparison.Ordinal);
     }
 
