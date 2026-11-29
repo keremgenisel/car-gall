@@ -5,6 +5,7 @@ import type { SaleReversalRecord } from '../../../shared/api/types'
 import { formatDateTime } from '../../../shared/i18n/format'
 import { Badge, Button, Skeleton } from '../../../shared/ui'
 import { codeKey } from './vehicleFormState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type State =
   | { readonly kind: 'loading' }
@@ -49,6 +50,10 @@ export function SaleReversalHistory({
       )
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === 'AbortError') {
+          return
+        }
+
+        if (leaveIfSessionLost(cause)) {
           return
         }
 

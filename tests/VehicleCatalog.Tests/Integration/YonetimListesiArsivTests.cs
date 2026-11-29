@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.VehicleCatalog.Application.Showcase;
 using CarGallery.Modules.VehicleCatalog.Application.Vehicles;
@@ -148,7 +149,8 @@ public sealed class YonetimListesiArsivTests(ShowcaseDatabase database)
         database.CreateContext(),
         new SahteModelSorgusu(),
         new ShowcaseLocaleOptions(Tr, [Tr, En, Ar]),
-        new CatalogAdminPagingOptions(25, 100));
+        new CatalogAdminPagingOptions(25, 100),
+        NullLogger<VehicleAdminQueries>.Instance);
 
     private static VehicleAdminListFilter Filtre(bool includeArchived) =>
         new("tr", 1, 100, VehicleAdminListSort.LastUpdated, includeArchived);

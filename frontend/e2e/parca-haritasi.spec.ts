@@ -136,7 +136,7 @@ test('0016a/AC-32: /ar/ panelinde parça adları, durum adları ve eksik parça 
   await aracKaydetVeDuzenlemeyeGitAsync(page, 'E2EPHAR')
   const adres = new URL(page.url()).pathname
 
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await page.getByLabel('Ad soyad').fill('موظف الخريطة')
   await page.getByTestId('add-staff-form').getByLabel('E-posta').fill(kimlik)
   await page.getByLabel('İlk parola').fill(ilk)

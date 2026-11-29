@@ -13,6 +13,7 @@ import {
   twoFactorInputError,
   twoFactorMessageKey,
 } from './twoFactorState'
+import { leaveIfSessionLost } from '../../shared/lib/adminSession'
 
 interface Props {
   readonly status: TwoFactorStatus
@@ -64,6 +65,10 @@ export function TwoFactorManagePanel({ status, onChanged }: Props) {
       setPhase(codes === null ? { kind: 'idle' } : { kind: 'codes', codes })
       onChanged()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       setPhase({ kind: 'failed', messageKey: hataAnahtari(cause) })
     }
   }
@@ -86,6 +91,10 @@ export function TwoFactorManagePanel({ status, onChanged }: Props) {
       setPhase({ kind: 'idle' })
       onChanged()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       setPhase({ kind: 'failed', messageKey: hataAnahtari(cause) })
     }
   }

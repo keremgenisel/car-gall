@@ -43,6 +43,8 @@ internal static class VehicleAdminEndpoints
         // liste yanıtının `PagedResult` zarfında kalmasını istiyor.
         vehicles.MapGet("/summary", SummaryAsync)
             .WithName("VehicleSummary")
+            // `0031` D16 — Pano'nun sayıları bir sonraki açılışta taze olmalı (`0030` D9 filtresi).
+            .WithNoStore()
             .Produces<VehicleAdminSummaryDto>(StatusCodes.Status200OK);
 
         vehicles.MapGet("/{vehicleId:guid}", FindAsync)

@@ -317,7 +317,7 @@ test('0012b/AC-56, 0012b/AC-57: Arapça personelde eylem yüzeyi RTL ve metinler
   await aracKaydetAsync(page, sase)
   const vehicleId = await aracaGitAsync(page, sase)
 
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await page.getByLabel('Ad soyad', { exact: true }).fill('مدير النشر')
   await page.getByTestId('add-staff-form').getByLabel('E-posta', { exact: true }).fill(kimlik)
   await page.getByLabel('İlk parola', { exact: true }).fill(ilkParola)

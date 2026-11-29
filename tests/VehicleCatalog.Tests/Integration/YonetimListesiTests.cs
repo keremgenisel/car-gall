@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.VehicleCatalog.Application.Showcase;
 using CarGallery.Modules.VehicleCatalog.Application.Vehicles;
@@ -208,10 +209,14 @@ public sealed class YonetimListesiTests(ShowcaseDatabase database)
             context,
             new SahteModelSorgusu(),
             new ShowcaseLocaleOptions(Tr, [Tr, En, Ar]),
-            new CatalogAdminPagingOptions(25, 100)).GetSummaryAsync(includeArchived: false, CancellationToken.None);
+            new CatalogAdminPagingOptions(25, 100),
+            NullLogger<VehicleAdminQueries>.Instance).GetSummaryAsync(includeArchived: false, CancellationToken.None);
 
+        // `0031` D17 — gruplu sayım da `listings`'e katılıyor (durum kovası); ölçülen sorgu metin
+        // taramasıdır, gruplu komut değil.
         string? ilanSorgusu = yakalayici.Sorgular
-            .FirstOrDefault(sorgu => sorgu.Contains("listings", StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(sorgu => sorgu.Contains("listings", StringComparison.OrdinalIgnoreCase)
+                && !sorgu.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase));
 
         Assert.NotNull(ilanSorgusu);
         Assert.Contains("title", ilanSorgusu, StringComparison.OrdinalIgnoreCase);
@@ -362,7 +367,8 @@ public sealed class YonetimListesiTests(ShowcaseDatabase database)
         database.CreateContext(),
         new SahteModelSorgusu(),
         new ShowcaseLocaleOptions(Tr, [Tr, En, Ar]),
-        new CatalogAdminPagingOptions(25, 100));
+        new CatalogAdminPagingOptions(25, 100),
+        NullLogger<VehicleAdminQueries>.Instance);
 
     private static VehicleAdminListFilter Filtre(
         int page = 1,

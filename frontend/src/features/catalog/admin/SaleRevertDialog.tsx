@@ -14,6 +14,7 @@ import {
 } from './saleReversalState'
 import { codeKey } from './vehicleFormState'
 import { cleanInputValue } from '../../../shared/lib/cleanText'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Preview =
   | { readonly kind: 'loading' }
@@ -97,6 +98,10 @@ function SaleRevertForm({
           return
         }
 
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         setPreview({ kind: 'error' })
       })
 
@@ -111,6 +116,10 @@ function SaleRevertForm({
       setSubmission({ kind: 'idle' })
       onReverted()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const failure = revertFailure(cause, locale)
 
       if (failure.kind === 'target-changed') {

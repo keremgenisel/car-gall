@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.Media.Contracts.Assets;
 using CarGallery.Modules.VehicleCatalog.Application.Listings;
@@ -467,7 +468,8 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         context,
         new SahteModelSorgusu(),
         new ShowcaseLocaleOptions(Locale.Create(varsayilan).Value, [Locale.Create("tr").Value, Locale.Create("ar").Value]),
-        new CatalogAdminPagingOptions(25, 100));
+        new CatalogAdminPagingOptions(25, 100),
+        NullLogger<VehicleAdminQueries>.Instance);
 
     private async Task AyarAsync(FieldFormState durum, FieldPublicVisibility gorunurluk)
     {

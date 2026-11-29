@@ -254,6 +254,112 @@ adım sıfırlaması (`SecurityStamp`) ya da 14 gün kullanılmama. Rol değişi
 6. **Ortak veritabanı.** Host testleri ve e2e ortak veritabanında koşuyor; mutlak sayı ölçülmez,
    önce/sonra farkı ölçülür (`0030` CLARIFY B4).
 
+### Verilen kararlar — plan turu (DEV, 2026-11-29)
+
+R/C/AC'ye dokunmayan uygulama kararları. Bir kararı değiştiren her şey Proje Yöneticisine gider (AP-08).
+Kod `main` @ `5866ebe` üzerinde okundu.
+
+- **P1 — AC-68'in main ölçümü (yapıldı, `5866ebe`).** Geçici bir Host testi (commit'lenmedi)
+  `GET /api/admin/vehicles/summary` isteğini `BaglamaOrtami.Izli` ile gönderdi; `Database.Command`
+  kayıtları isteğin TraceId'siyle süzüldü.
+
+  | Durum | `archived` | Tüm EF komutu | `identity` | `vehicle_catalog` | `Cache-Control` |
+  |---|---|---|---|---|---|
+  | zorunlu alan yok (tohum) | `false` / `true` | 5 / 5 | 2 / 2 | **3 / 3** | yok |
+  | tramer `required` | `false` / `true` | 6 / 6 | 2 / 2 | **4 / 4** | yok |
+
+  - `vehicle_catalog` komutları: `count(*)` (Evren), başlık/açıklama taraması, alan ayarı okuması,
+    (zorunlu alan varken) araç taraması. D17'nin ≤ 4 / ≤ 3 sınırı main'le **aynı**; sınır
+    düzeltmesi gerekmiyor.
+  - Kimlik doğrulamanın komutu bugün **2** (`identity.sessions`, `identity.staff`); D17'nin "3"ü
+    sayılmadığı için sonucu değiştirmiyor.
+  - Bir günlük kaydının metni komutu iki kez taşıyabiliyor; ölçü **kayıt** sayar, eşleşme değil.
+  - Head'de `count(*)` gruplu sayıma döner; beklenen head: 3 / 4, `GROUP BY` içeren tam bir komut.
+- **P2 — Gruplu sayım (D17, AC-45–AC-48, AC-68, AC-76).**
+  - `GetSummaryAsync`'te `Evren(...).CountAsync` kalkar. Yerine tek komut:
+    `vehicles LEFT JOIN listings`, anahtar `(vehicle.IsArchived, listing.Status)`, `GROUP BY` +
+    `COUNT`. Kovalar bellekte kurulur: `IsArchived` → `archived`; değilse `Status`.
+  - `TotalCount` aynı satırlardan: `archived=false` → bayrağı `false` olan grupların toplamı,
+    `archived=true` → bütün grupların toplamı. Bu, bugünkü `Evren(...)` sayımıyla birebir aynı.
+  - **Komutla üretilemeyen iki tutarsız satır** (bayrak `false` iken ilanı `Archived` olan ya da
+    ilanı hiç olmayan araç) `draft` kovasına düşer: vitrinde değil, arşivde değil. Böylece AC-47'nin
+    toplamı her veride tutar. *(Proje Yöneticisi kararı, 2026-11-29.)* Sessiz kalmaz: özet bu satırları
+    görünce günlüğe yalnız sayıyı taşıyan bir `Warning` yazar (kimlik yok). Host testi iki vakayı
+    doğrudan veritabanına kurar ve `draft`'a düştüklerini ölçer.
+  - `StatusCounts` sözleşmede ayrı kayıt: `VehicleStatusCountsDto(Draft, Published, Reserved, Sold)`;
+    `VehicleAdminSummaryDto`'ya `StatusCounts` ve `ArchivedCount` sona eklenir. Belge yorumu D35
+    istisnasını yazar.
+  - Uç `WithNoStore()` alır (`0030` filtresi, aynı modül).
+- **P3 — Host testleri (AC-41, AC-45–AC-50, AC-68, AC-69, AC-76).** Yeni sınıf
+  `PanoOzetiZinciriTests`, kendi `BaglamaOrtami`'yla (kendi veritabanı); sayılar yine farkla ölçülür.
+  - AC-68/69: P1'in ölçüsü kalıcı test olur. Süzgeç: TraceId + `vehicle_catalog.` geçen kayıt;
+    pozitif kontrol (`> 0` ve `GROUP BY`'lı komut süzgeçte). Zorunlu alan `try`'da uçtan kurulur,
+    `finally`'de `ResetSettingsAsync` (0030 AC-76 kapısı bu sınıfı da tarar).
+  - AC-76: `is_archived = true`, ilan `Draft` doğrudan SQL'le kurulur.
+  - AC-41: `/admin/staff` ve `/admin` oturumsuz; gövde, `Content-Type` ve `X-Robots-Tag` eşit.
+  - Negatif kanıtlar: AC-68 (durum başına `CountAsync` geri gelince), AC-76 (anahtar `Status`).
+- **P4 — Rota (D1, D3, D12).** `route.ts`'e yalnız `'dashboard'` görünümü, `'staff'` dalı ve
+  `adminPath`'in kök dalı (`view === 'dashboard'`). Varsayılan argüman `'dashboard'` olur.
+  `AdminApp`'in varsayılan prop'u `'staff'` kalır. D3'ün `replaceState`'i kabukta, oturum açıkken
+  ve yalnız tanınmayan alt yolda (rota, "tanınmadı" bilgisini `adminPath(view) !== pathname` ile
+  kabuğa verir; yeni alan eklenmez).
+- **P5 — Panel yardımcıları (D5, D6, D8), panel parçasında.** `shared/lib/adminSession.ts`:
+  - `returnTarget(location)`: D5/D6 denetimi; `/admin/password` → `/admin`; `#` atılır.
+  - `isSessionLost(cause)`: `ApiError` ve `httpStatus === 401` ve kod `identity.no_session` ya da
+    `api.unavailable`. Başka hiçbir şey.
+  - `leaveIfSessionLost(cause): boolean`: doğruysa `location.assign(returnTarget())` ve `true`.
+  - **Bağlantı ekran başına:** her panel ekranının yükleme ve eylem `catch`'i kendi hatasını
+    basmadan önce `leaveIfSessionLost`'u çağırır (bugün 55 `catch` yeri). İstemci katmanına
+    (`client.ts`) kanca konmaz: `client.ts` ilk pakette (+24 B'yi aşar) ve `/me`'nin `401`'i
+    giriş formunu basmalı, gezinmemeli.
+  - `StaffListPage`'in `signedOut` dalı ve pasifleştirme hedefi bu yardımcıya bağlanır (AC-36).
+  - Çıkış `adminPath()` sabitinde kalır (D5, B6).
+  - Yer `shared/lib`, çünkü `features/**` de kullanıyor. Dosya yalnız panelden içe aktarılır ve
+    `shared/lib` bir dizin dosyasıyla dışa aktarılmaz; vitrin girişinde olmadığı AC-42'de manifestle
+    ölçülür.
+- **P6 — Erişim yüklemi (D2, D13, AC-11).** `shared/lib/adminAccess.ts`'te
+  `canAccess(role, view)`. Kabuktaki `role === 'manager'` ve `canEditContent` dalları ona taşınır;
+  davranış değişmez. Gezinme ilk bağlantısı Pano.
+- **P7 — Pano (D4, D16–D19).** `features/dashboard/admin/`: `DashboardPage.tsx`, `registry.ts`
+  (üç kayıt: `vehicle-counts`→`vehicles`, `recent-vehicles`→`vehicles`, `draft-content`→`content`),
+  üç kutu bileşeni ve `draftCount.ts` (saf sayım). Her kutu kendi `useEffect`'iyle yükler; içerik
+  kutusu `Promise.all([pages, faq])`. Pano `Promise.all` ile beklemez. `fetchVehicles`'a isteğe bağlı
+  `pageSize`. Çeviriler `admin.dashboard.*`, TR/AR/EN. Pano tembel değil, `AdminApp` zaten panel
+  parçası.
+- **P8 — AC-28 kapısı ve sabotaj kümesi.** `Architecture.Tests`'te (zorunlu kapı yalnız Backend):
+  panel kaynağında `get('returnUrl'|…)`, `searchParams.get`, `URLSearchParams(...).get` ve
+  `location.search`'ün `split`/`match`/`URLSearchParams` ile ayrıştırılması. "Var" eşi: sabotaj
+  klasörü (proje dışı) üç biçimle kırmızı; pozitif kontrol olarak kapı, kaynakta `location.search`'ün
+  **taşındığı** `returnTarget` satırını görür ama okuma saymaz (AC-29).
+- **P12 — Oturum düştü bağlantı kapısı (Proje Yöneticisi şartı, 2026-11-29).** P5'in 55 elle bağlanan
+  yerinin unutulma riski bir kapıyla kapanır: panel ekranlarında admin uçlarını çağıran her
+  `catch`/hata dalı `leaveIfSessionLost`'tan geçmeli. Kapının yeri, biçimi, sabotaj kümesi ve "var"
+  eşi uygulama sırasında yazılır; yazılamazsa nedeni Proje Yöneticisine gider.
+- **P9 — e2e (D20, AC-15, AC-16, AC-25, AC-32, AC-33, AC-39, AC-63–AC-66, AC-71, AC-73, AC-74).**
+  - Yardımcılar ve 10 satır test tablosundaki gibi; `toHaveURL(/\/admin\/staff$/)` her dalda.
+  - Yeni `e2e/pano.spec.ts` (masaüstü + mobil). AC-71: özet 3 sn gecikir; kutuların `ready` anı
+    `performance.now()` ile, özet yanıtının geliş anı `page.waitForResponse` ile karşılaştırılır;
+    ikinci koşu `500`.
+  - Kanıt: `EVIDENCE_WRITE=1` yalnız `pano.spec.ts` ile. `0006-ac54`, `0006-ac55`, `0022-ac28`
+    yeniden üretilmez.
+  - Tam koşu: `masaustu` + `mobil` + `ortak-ayar`, koşular arası ≥ 40 sn; yığın 5133,
+    `cargall-0031-*`.
+- **P10 — İlk paket (AC-40, AC-42).** main ve head aynı komutla, head commit'inde (giriş JS +
+  modulepreload + giriş CSS, zlib 9). Manifestte vitrin girişinin içe aktarım ağacında P5–P7
+  modülleri yok.
+- **P11 — Belgeler (D14).** `architecture.md` § 7 satırı, `frontend.md` § 2 "Panel adresleri ve
+  oturum".
+
+### Uygulama planı
+
+1. Plan (bu bölüm).
+2. Özet ucu, gruplu sayım, `no-store`; Host testleri ve negatif kanıtlar (P2, P3).
+3. Rota, erişim yüklemi, dönüş/oturum yardımcıları ve ekran bağlantıları; vitest (P4–P6).
+4. Pano, kutular, çeviriler; vitest ve negatif kanıtlar (P7).
+5. Kapı ve sabotaj kümesi (P8).
+6. e2e yardımcıları ve yeni e2e; kanıtlar; tam koşu (P9).
+7. İlk paket ve manifest ölçümü (P10); belgeler (P11).
+
 ---
 
 ## Verilen kararlar
@@ -457,6 +563,9 @@ getirirdi:
     (`Evren(...)`) bayrak olduğu için kova ondan ayrışmaz. Bayrağı arşivli ama ilanı `Draft` olan
     araç `archived` kovasına düşer, `draft`'a düşmez (AC-76).
   - Tutarlılık: `draft + published + reserved + sold` = `archived=false` yanıtının `TotalCount`'u.
+  - *AP-08 notu (Proje Yöneticisi kararı, 2026-11-29):* komutla üretilemeyen tutarsız satır `draft`
+    sayılır. Bayrağı `false` iken ilanı `Archived` olan ya da ilanı hiç olmayan araç bu kovaya
+    düşer, toplam her veride tutar; özet bunu günlüğe yalnız sayıyla `Warning` olarak yazar.
     Bu toplam ile `ArchivedCount`'un toplamı `archived=true` yanıtının `TotalCount`'udur.
   - Tutarlılığın aynı yanıtta kırılmaması için `TotalCount` aynı gruplu sorgudan türetilir.
   - **Tek gruplu sorgu (şart (a)):**
@@ -597,6 +706,7 @@ vitrinde "rezerve" etiketiyle görünüyor.
 | Panel ekranı vitest'leri (`MarkaPaneli`, `GaleriPaneli`, `AracAlanlariPaneli`, `GaleriLogosuPaneli`, `IcerikPaneli`, `AnaSayfaMetinleriPaneli`) | `view` açıkça veriliyor | **Değişmez** | — | — |
 | `evidence-0020`, `0021`, `0022` ve `AracAlanlariPaneli:126` açık adreste `admin-no-access` | — | **Değişmez** (D7) | — | — |
 | Host `OturumBoruHattiTests`, `*ZinciriTests` (`401`) | Uç `401` | **Değişmez** | — | — |
+| `IcerikPaneli.test.tsx:165` `0017/AC-111` — **tablo dışı, Proje Yöneticisi onaylı (2026-11-29, AP-08)** | İçerik Editörü gezinmesi tam liste: `['İki adımlı doğrulama', 'Araçlar']` | Başına `'Pano'` eklenir | D13 | Tarama: panel gezinmesini tam liste sayan başka vitest ya da e2e yok (`getAllByRole('link')`, `nav-link`, `toHaveCount` tarandı; `HomePage`, `kabuk.spec` vitrin) |
 
 ---
 
@@ -680,6 +790,10 @@ vitrinde "rezerve" etiketiyle görünüyor.
 - **AC-29.** [Ö] AC-28'in negatif kanıtı PR'da. Kapı, panel dışı bir sabotaj klasörüne konan
   `new URLSearchParams(location.search).get('next')` satırında kırmızı verir ve satır kaldırılınca
   yeşile döner. Pozitif kontrolle koşulur (`kapi-sabotaj-kumesiyle-dogrulanir`).
+  *AP-08 notu (Proje Yöneticisi, 2026-11-29, QA 2 turu):* kapı artık bütün `src`'yi tarıyor; "panel dışı
+  sabotaj klasörü" yerine sabotaj satırı gerçek bir panel dosyasına (`AdminApp.tsx`) konur ve kırmızı
+  görülür. QA 2'nin kaçak biçimleri `panelKapilari.test.ts`'te QA'nın dosya yollarıyla katalog
+  satırıdır.
 
 ### Yetkisiz dönüş adresi (D7, D9)
 

@@ -58,6 +58,9 @@ const ozet: VehicleAdminSummary = {
   totalCount: 1,
   translationIncompleteCount: 0,
   missingRequiredInfoCount: 0,
+  // `0031` D16 — tip zorunlu; bu ekran iki alanı göstermez.
+  statusCounts: { draft: 1, published: 0, reserved: 0, sold: 0 },
+  archivedCount: 0,
 }
 
 function ekran(locale: 'tr' | 'ar' | 'en' = 'tr') {
@@ -242,6 +245,8 @@ describe('0010b/AC-23: Liste, çeviri eksik ilan sayısını tüm araçlar üzer
       totalCount: 40,
       translationIncompleteCount: 7,
       missingRequiredInfoCount: 0,
+      statusCounts: { draft: 40, published: 0, reserved: 0, sold: 0 },
+      archivedCount: 0,
     })
 
     ekran()

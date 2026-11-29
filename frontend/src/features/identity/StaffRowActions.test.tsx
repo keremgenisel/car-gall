@@ -468,3 +468,27 @@ describe('0008/AC-8: Yönetici bir personelin rolünü değiştirdiğinde liste 
     expect(secili.value).toBe('content_editor')
   })
 })
+
+describe("0031/AC-36: pasifleştirmenin 401'i bulunulan adrese (/admin/staff) döner", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('pasifleştirme 401 identity.no_session alınca hedef adminPath() değil /admin/staff', async () => {
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({
+      pathname: '/admin/staff',
+      search: '',
+      origin: 'http://localhost',
+      assign,
+    } as unknown as Location)
+    await ekran()
+    vi.mocked(deactivateStaff).mockRejectedValue(new ApiError('identity.no_session', null, 401))
+
+    ac(`deactivate-${BASKASI}`)
+    ac('confirm-deactivate-submit')
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin/staff'))
+    expect(assign).not.toHaveBeenCalledWith('/admin')
+  })
+})

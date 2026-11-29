@@ -162,7 +162,12 @@ describe('0017 — erişim', () => {
     const baglantilar = within(screen.getByRole('navigation'))
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(baglantilar.filter((ad) => ad !== 'İçerik')).toEqual(['İki adımlı doğrulama', 'Araçlar'])
+    // `0031` D13 — Pano her rolün ilk bağlantısı (tablo dışı, Proje Yöneticisi onaylı, AP-08).
+    expect(baglantilar.filter((ad) => ad !== 'İçerik')).toEqual([
+      'Pano',
+      'İki adımlı doğrulama',
+      'Araçlar',
+    ])
   })
 })
 

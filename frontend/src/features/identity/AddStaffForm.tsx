@@ -8,6 +8,7 @@ import { Button, Card } from '../../shared/ui'
 // `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
 import { PanelField } from '../../shared/ui/PanelField'
 import { messageKeyFor } from './loginFormState'
+import { leaveIfSessionLost } from '../../shared/lib/adminSession'
 
 const EMPTY: AddStaffRequest = {
   displayName: '',
@@ -41,6 +42,10 @@ export function AddStaffForm({ onAdded }: { readonly onAdded: () => void }) {
       setValues({ ...EMPTY, preferredLocale: locale })
       onAdded()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       setError({

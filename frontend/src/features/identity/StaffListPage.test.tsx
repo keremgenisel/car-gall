@@ -120,14 +120,15 @@ describe('AC-52: Veritabanında rol ve durum kod olarak saklanır; çevrilmiş a
 
 describe('AC-59: Hiçbir hata durumunda HTTP durum kodu, hata kodu, traceId, endpoint yolu veya istisna metni görünmez', () => {
   it('liste hatasında teknik ayrıntı basılmaz', async () => {
-    vi.mocked(fetchStaff).mockRejectedValue(new ApiError('identity.no_session', 'trace-x', 401))
+    // `0031` D8 — `401 no_session` artık oturum düştü yoludur; teknik ayrıntı iddiası `500` ile (spec tablosu).
+    vi.mocked(fetchStaff).mockRejectedValue(new ApiError('internal.error', 'trace-x', 500))
 
     ekran()
     await screen.findByTestId('staff-error')
 
     const metin = document.body.textContent ?? ''
 
-    for (const isaret of ['401', 'identity.no_session', 'trace-x', '/api/admin']) {
+    for (const isaret of ['500', 'internal.error', 'trace-x', '/api/admin']) {
       expect(metin).not.toContain(isaret)
     }
   })

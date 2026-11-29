@@ -5,6 +5,7 @@ import type { BranchSummary } from '../../../shared/api/types'
 import { adminPath, branchEditPath } from '../../../shared/lib/route'
 import { Badge, EmptyState, ErrorState, Skeleton } from '../../../shared/ui'
 import { statusKey } from './dealershipForm'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -29,6 +30,10 @@ export function BranchListPage() {
     fetchBranchList(locale, controller.signal)
       .then((branches) => setLoad({ kind: 'ready', branches }))
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setLoad({ kind: 'error' })
         }

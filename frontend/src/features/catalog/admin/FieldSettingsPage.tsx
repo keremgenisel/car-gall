@@ -8,6 +8,7 @@ import type {
   FieldSettingAdmin,
 } from '../../../shared/api/types'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../../shared/ui'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 import './fieldSettings.css'
 
 type Load =
@@ -42,6 +43,10 @@ export function FieldSettingsPage() {
     fetchFieldSettings(locale, controller.signal)
       .then((fields) => setLoad({ kind: 'ready', fields }))
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setLoad({ kind: 'error' })
         }
@@ -147,6 +152,10 @@ function FieldSettingCard({
       setVisibility(next.publicVisibility)
       setStatus({ kind: 'saved' })
     } catch (cause: unknown) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       if (cause instanceof ApiError && cause.status === 409) {
         setStatus({ kind: 'conflict' })
       } else {

@@ -20,6 +20,8 @@ export const ADMIN_SEGMENT = 'admin'
  * düzenleme adresi `0010b`'nin işi (X18).
  */
 export type AdminView =
+  /** `0031` D1 — Pano: panelin kökü (`/admin`), her rol için aynı ekran. */
+  | 'dashboard'
   | 'staff'
   | 'password'
   | 'vehicles'
@@ -118,9 +120,11 @@ export type Route =
  * (locale önekinden sonrası yok sayılıyordu). 0002 onu değiştirmez: değiştirmek yeni
  * bir "sayfa bulunamadı" davranışı tanımlamak olurdu ve hiçbir kriteri yok.
  */
-/** Tanınmayan alt yol personel listesine düşer; 0001'den gelen davranış korunuyor. */
+/** `0031` D1/D3 — kök ve tanınmayan alt yol Pano'ya düşer; Personel kendi adresinde. */
 function adminViewOf(segment: string | undefined): AdminView {
   switch (segment) {
+    case 'staff':
+      return 'staff'
     case 'password':
       return 'password'
     case 'vehicles':
@@ -144,7 +148,7 @@ function adminViewOf(segment: string | undefined): AdminView {
     case 'field-settings':
       return 'field-settings'
     default:
-      return 'staff'
+      return 'dashboard'
   }
 }
 
@@ -332,8 +336,8 @@ export function listingPath(locale: AppLocale, slug: string): string {
   return `/${locale}/${LISTING_SEGMENT}/${encodeURIComponent(slug)}`
 }
 
-/** Panel içindeki adres. Giriş ekranının ayrı bir adresi yoktur: oturumsuz `/admin` odur. */
-export function adminPath(view: AdminView = 'staff'): string {
+/** Panel içindeki adres. Giriş ekranının ayrı bir adresi yoktur: oturumsuz her panel adresi odur (`0031` D5). */
+export function adminPath(view: AdminView = 'dashboard'): string {
   if (view === 'branch-new') {
     return `/${ADMIN_SEGMENT}/branches/new`
   }
@@ -342,7 +346,7 @@ export function adminPath(view: AdminView = 'staff'): string {
     return `/${ADMIN_SEGMENT}/content/home`
   }
 
-  return view === 'staff' ? `/${ADMIN_SEGMENT}` : `/${ADMIN_SEGMENT}/${view}`
+  return view === 'dashboard' ? `/${ADMIN_SEGMENT}` : `/${ADMIN_SEGMENT}/${view}`
 }
 
 /** `0020` — bir şubenin panel düzenleme adresi. */

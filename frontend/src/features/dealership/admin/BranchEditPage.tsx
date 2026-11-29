@@ -28,6 +28,7 @@ import {
   timeZoneOptions,
 } from './dealershipForm'
 import { cleanInputValue, cleanLoaded } from '../../../shared/lib/cleanText'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -131,6 +132,10 @@ export function BranchEditPage({ branchId }: { readonly branchId?: string }) {
       })
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === 'AbortError') {
+          return
+        }
+
+        if (leaveIfSessionLost(cause)) {
           return
         }
 
@@ -250,6 +255,10 @@ export function BranchEditPage({ branchId }: { readonly branchId?: string }) {
       setBanner({ kind: 'saved' })
       setReload((value) => value + 1)
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       fail(cause)
     } finally {
       setBusy(false)
@@ -270,6 +279,10 @@ export function BranchEditPage({ branchId }: { readonly branchId?: string }) {
       setBanner({ kind: 'saved' })
       setReload((value) => value + 1)
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       fail(cause)
     } finally {
       setBusy(false)

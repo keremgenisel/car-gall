@@ -11,6 +11,7 @@ import {
 import { catalogKeys } from '../../../shared/i18n/i18n'
 import { Button, Skeleton } from '../../../shared/ui'
 import { isConflict } from './dealershipForm'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 import './galleryLogo.css'
 
 /** Durum yoklamasının aralığı; işleme birkaç saniye sürer (D8: bölüm kendiliğinden yeniler). */
@@ -76,6 +77,10 @@ export function GalleryLogoSection({
         }
       })
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setError('vehicle.media.problem.generic')
         }
@@ -104,6 +109,10 @@ export function GalleryLogoSection({
       const next = await assignGalleryLogo(uploaded.id, latestVersion.current, locale)
       onChange(uploaded.id, next)
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       setError(problem(cause))
     } finally {
       setBusy(false)
@@ -119,6 +128,10 @@ export function GalleryLogoSection({
     try {
       onChange(null, await removeGalleryLogo(latestVersion.current, locale))
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       setError(problem(cause))
     } finally {
       setBusy(false)
@@ -135,6 +148,10 @@ export function GalleryLogoSection({
       await retryMediaAsset(logoMediaAssetId, locale)
       setTick((value) => value + 1)
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       setError(problem(cause))
     } finally {
       setBusy(false)

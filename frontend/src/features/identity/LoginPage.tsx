@@ -72,6 +72,7 @@ export function LoginPage({ onSignedIn }: Props) {
       // kurulum borcunu kabuk kapının `403`'ünden öğreniyor (D13/D36).
       onSignedIn()
     } catch (cause) {
+      // oturum-düştü: muaf — giriş ekranı oturumsuz basılır; `401` burada kimlik hatasıdır (`0031` D8).
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       // AC-57 — kimlik kalır, parola temizlenir.

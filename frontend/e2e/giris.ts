@@ -134,7 +134,9 @@ export async function girisYap(
   parola: string,
   sir: string | null = null,
 ): Promise<void> {
-  await page.goto('/admin')
+  // `0031` D20 — giriş Personel ekranının adresinde yapılır; dönüş D5'e göre oraya olur ve bu
+  // yardımcıyı kullanan testler bugünkü gibi Personel ekranında devam eder.
+  await page.goto('/admin/staff')
   await expect(page.getByTestId('login-form')).toBeVisible()
 
   await page.getByLabel('E-posta').fill(kimlik)
@@ -153,9 +155,14 @@ export async function girisYap(
   // personel bu dalı hiç görmüyor (D30).
   if (await kodAlani.isVisible()) {
     await ikinciAdimiGecAsync(page, sir ?? zorunluSir())
+    await expect(sonlar(page).first()).toBeVisible()
+    // `0031` D20 (CLARIFY B5) — dönüş kuralı kırılırsa yardımcı KENDİ satırında düşer.
+    await expect(page).toHaveURL(/\/admin\/staff$/)
+    return
   }
 
   await expect(sonlar(page).first()).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/staff$/)
 }
 
 /** Oturum öncesi akışın olası sonları; kod alanı hariç. */
@@ -253,13 +260,15 @@ export async function yoneticiOlarakGirAsync(page: Page, kimlik: string, parola:
 
   if (cerezler !== null) {
     await page.context().addCookies(cerezler)
-    await page.goto('/admin')
+    // `0031` D20 — Personel ekranının adresi (Pano kök oldu).
+    await page.goto('/admin/staff')
 
     const kabuk = page.getByTestId('admin-shell')
 
     await expect(kabuk.or(page.getByTestId('login-form')).first()).toBeVisible()
 
     if (await kabuk.isVisible()) {
+      await expect(page).toHaveURL(/\/admin\/staff$/)
       return
     }
   }
@@ -267,6 +276,7 @@ export async function yoneticiOlarakGirAsync(page: Page, kimlik: string, parola:
   await page.context().clearCookies()
   await girisYap(page, kimlik, parola)
   await expect(page.getByTestId('admin-shell')).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/staff$/)
 
   oturumCerezleriniYaz(await page.context().cookies())
 }
@@ -324,7 +334,7 @@ export async function yeniKurulmusYoneticiAsync(
   ilkParola: string,
   yeniParola: string,
 ): Promise<string> {
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await page.getByLabel('Ad soyad').fill('Akış Yöneticisi')
   await page.getByTestId('add-staff-form').getByLabel('E-posta').fill(kimlik)
   await page.getByLabel('İlk parola').fill(ilkParola)

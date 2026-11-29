@@ -6,6 +6,7 @@ import { BULK_LISTING_OPERATIONS, type BulkListingOperation } from '../../../sha
 import { Button } from '../../../shared/ui'
 import { messageKey } from './listingActionState'
 import { summarizeBulkResult, type BulkSummary } from './bulkActionState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Durum =
   | { readonly kind: 'idle' }
@@ -63,6 +64,10 @@ export function BulkActionBar({
       setDurum({ kind: 'done', operation, summary: summarizeBulkResult(sonuc.results, locale) })
       onApplied()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const hata = cause instanceof ApiError ? cause : null
 
       setDurum({

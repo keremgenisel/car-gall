@@ -4,6 +4,7 @@ import { ApiError } from '../../../shared/api/client'
 import { uploadMediaAsset } from '../../../shared/api/mediaAdmin'
 import { Button } from '../../../shared/ui'
 import { mediaMessageKey } from './vehicleMediaState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Upload =
   | { readonly kind: 'idle' }
@@ -57,6 +58,10 @@ export function MediaUploadField({
       setUpload({ kind: 'idle' })
       onUploaded(uploaded.id)
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       setUpload({ kind: 'failed', messageKey: mediaMessageKey(errorCode, locale) })

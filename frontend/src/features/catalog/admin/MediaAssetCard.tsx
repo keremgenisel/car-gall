@@ -14,6 +14,7 @@ import {
   statusKey,
   type MediaDraft,
 } from './vehicleMediaState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Action =
   | { readonly kind: 'idle' }
@@ -79,6 +80,10 @@ export function MediaAssetCard({
       setAltAction({ kind: 'saved' })
       onRefresh()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       setAltAction({ kind: 'failed', messageKey: mediaMessageKey(errorCode, locale) })
@@ -93,6 +98,10 @@ export function MediaAssetCard({
       setRetryAction({ kind: 'idle' })
       onRefresh()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       setRetryAction({ kind: 'failed', messageKey: mediaMessageKey(errorCode, locale) })

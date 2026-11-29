@@ -21,6 +21,7 @@ import {
   withAltText,
   type MediaDraft,
 } from './vehicleMediaState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Source =
   | { readonly kind: 'loading' }
@@ -107,6 +108,10 @@ export function VehicleMediaPage({ vehicleId }: { readonly vehicleId: string }) 
           return
         }
 
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         // Olmayan araç bir HATA değil: "tekrar dene" onu getirmez.
         const missing = cause instanceof ApiError && cause.status === 404
 
@@ -135,6 +140,10 @@ export function VehicleMediaPage({ vehicleId }: { readonly vehicleId: string }) 
       // `Media`'dan geliyor ve istemcide uydurulamaz.
       reload()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       setSave({ kind: 'failed', messageKey: mediaMessageKey(errorCode, locale) })

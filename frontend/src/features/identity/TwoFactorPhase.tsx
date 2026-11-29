@@ -76,6 +76,7 @@ export function TwoFactorPhase({
       await verifyTwoFactor(value.trim(), locale)
       onVerified()
     } catch (cause) {
+      // oturum-düştü: muaf — girişin ikinci fazı; bekleyen giriş `401`'i oturum düşmesi değil (`0031` D8).
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
       const messageKey = twoFactorMessageKey(errorCode, 'login.error', locale)
 

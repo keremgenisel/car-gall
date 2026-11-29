@@ -232,7 +232,7 @@ test('0012c/AC-40: Arapça personelde toplu eylem yüzeyi RTL ve metinler Arapç
   const aracId = await aracKimligiAsync(page, sase)
   const ikinciAracId = await aracKimligiAsync(page, ikinciSase)
 
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await page.getByLabel('Ad soyad', { exact: true }).fill('مدير المخزون')
   await page.getByTestId('add-staff-form').getByLabel('E-posta', { exact: true }).fill(kimlik)
   await page.getByLabel('İlk parola', { exact: true }).fill(ilkParola)

@@ -5,6 +5,7 @@ import type { TwoFactorStatus } from '../../shared/api/types'
 import { Card, ErrorState, Skeleton } from '../../shared/ui'
 import { TwoFactorManagePanel } from './TwoFactorManagePanel'
 import { TwoFactorSetupPanel } from './TwoFactorSetupPanel'
+import { leaveIfSessionLost } from '../../shared/lib/adminSession'
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -38,6 +39,10 @@ export function TwoFactorPage({ onEnrolled }: { readonly onEnrolled?: () => void
       .then((status) => setState({ kind: 'ready', status }))
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === 'AbortError') {
+          return
+        }
+
+        if (leaveIfSessionLost(cause)) {
           return
         }
 

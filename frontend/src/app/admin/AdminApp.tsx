@@ -6,6 +6,9 @@ import { ApiError } from '../../shared/api/client'
 import { fetchCurrentSession, logout } from '../../shared/api/identity'
 import type { CurrentSession } from '../../shared/api/types'
 import { adminPath, type AdminView } from '../../shared/lib/route'
+import { canAccess } from '../../shared/lib/adminAccess'
+import { returnTarget } from '../../shared/lib/adminSession'
+import { DashboardPage } from '../../features/dashboard/admin/DashboardPage'
 import { FieldSettingsPage } from '../../features/catalog/admin/FieldSettingsPage'
 import { VehicleEditPage } from '../../features/catalog/admin/VehicleEditPage'
 import { VehicleFormPage } from '../../features/catalog/admin/VehicleFormPage'
@@ -78,6 +81,8 @@ export function AdminApp({
         ),
       )
       .catch((cause: unknown) => {
+        // oturum-düştü: muaf — `/me`'nin `401`'i "oturum yok" demektir ve giriş formunu BURADA
+        // basar; gezinmek döngü olurdu (`0031` D5, AC-14).
         if (cause instanceof DOMException && cause.name === 'AbortError') {
           return
         }
@@ -98,6 +103,21 @@ export function AdminApp({
     return () => controller.abort()
   }, [locale])
 
+  // `0031` D3 — oturum açıkken tanınmayan alt yol Pano'yu basar ve adres `/admin`'e DÜZELTİLİR:
+  // geçmişe kayıt eklenmez, tam gezinme yok (oturum durumu değişmedi, C3). Kökün kendisinde
+  // düzeltme yok; oturum yoksa adres korunur, giriş sonrası dönüş D5'e göredir.
+  const signedIn = gate.kind === 'signedIn'
+
+  useEffect(() => {
+    if (
+      signedIn &&
+      view === 'dashboard' &&
+      window.location.pathname.replace(/\/+$/, '') !== adminPath()
+    ) {
+      window.history.replaceState(window.history.state, '', adminPath())
+    }
+  }, [signedIn, view])
+
   if (gate.kind === 'checking') {
     return (
       <div className="admin-page admin-page--narrow" data-testid="admin-loading">
@@ -117,7 +137,9 @@ export function AdminApp({
           // tercihine göre çözülebilir. İstemci tarafında geçilseydi panel, giriş
           // ekranının dilinde — yani kurulum varsayılanında — kalırdı ve uçta yeniden
           // hesaplamak `docs/frontend.md` § 6'yı ihlal ederdi.
-          window.location.assign(adminPath())
+          //
+          // `0031` D5 — hedef BULUNULAN adres: giriş formu oradaydı (AC-17–AC-19).
+          window.location.assign(returnTarget())
         }}
       />
     )
@@ -133,7 +155,8 @@ export function AdminApp({
     // Kurulum bitince TAM GEZİNME — girişteki gerekçeyle aynı: kapı yeniden sorulur ve
     // panelin dili sunucudan basılır (D14). Yalnız ekranı tazelemek kapıyı bu hâlde
     // bırakıyordu ve panele dönülemiyordu.
-    return <TwoFactorPage onEnrolled={() => window.location.assign(adminPath())} />
+    // `0031` D5 — kurulumdan sonra da bulunulan adrese (AC-20).
+    return <TwoFactorPage onEnrolled={() => window.location.assign(returnTarget())} />
   }
 
   return (
@@ -150,7 +173,8 @@ export function AdminApp({
             await logout(locale)
 
             // Çıkışta da tam gezinme: oturum gittiği için kabuk artık kurulum
-            // varsayılan diliyle basılmalı.
+            // varsayılan diliyle basılmalı. `0031` D5 (B6) — dönüş yardımcısı DEĞİL: çıkan kişi
+            // bir sonraki kişiye kendi ekranını bırakmaz (AC-24).
             window.location.assign(adminPath())
           }}
         >
@@ -167,7 +191,20 @@ export function AdminApp({
         Araç yüzeyi her role açık — R1 "oturum açmış personel" diyor, rol ayırmıyor.
       */}
       <nav className="admin-shell__nav" aria-label={t('admin.nav.label')}>
-        {gate.session.role === 'manager' ? (
+        {/* `0031` D13 — Pano her rolün gezinmesinde ilk sıradadır. */}
+        <a
+          className="admin-shell__nav-link"
+          href={adminPath('dashboard')}
+          aria-current={view === 'dashboard' ? 'page' : undefined}
+        >
+          {t('admin.nav.dashboard')}
+        </a>
+        {/*
+          Bağlantı yalnız erişebilen role basılır (`0008` AC-4, `0017` D24, `0020` D2, `0021` D4,
+          `0030` D5): yetkisi olmayana basılan bağlantı sunucunun `403`'üne yürüyen bir davet olurdu.
+          `0031` D2 — yüklem tek yerde (`canAccess`).
+        */}
+        {canAccess(gate.session.role, 'staff') ? (
           <a
             className="admin-shell__nav-link"
             href={adminPath('staff')}
@@ -198,11 +235,7 @@ export function AdminApp({
         >
           {t('admin.nav.vehicles')}
         </a>
-        {/*
-          `0017` R24 — "İçerik" yalnız İçerik Editörü ve Yöneticiye basılır (D24). Diğer
-          bağlantılar bu spec'ten önceki hâlinde kalır (AC-111).
-        */}
-        {canEditContent(gate.session.role) ? (
+        {canAccess(gate.session.role, 'content') ? (
           <a
             className="admin-shell__nav-link"
             href={adminPath('content')}
@@ -211,11 +244,7 @@ export function AdminApp({
             {t('admin.nav.content')}
           </a>
         ) : null}
-        {/*
-          `0020` R17 · D2 — galeri ve şubeler yalnız Yöneticiye basılır (AC-64): yetkisi
-          olmayana basılan bağlantı sunucunun `403`'üne yürüyen bir davet olurdu.
-        */}
-        {gate.session.role === 'manager' ? (
+        {canAccess(gate.session.role, 'gallery') ? (
           <>
             <a
               className="admin-shell__nav-link"
@@ -252,40 +281,32 @@ export function AdminApp({
       </nav>
 
       <main className="admin-shell__content">
-        {view === 'vehicles' ? <VehicleListPage /> : null}
-        {view === 'vehicle-new' ? <VehicleFormPage /> : null}
-        {view === 'vehicle-edit' && vehicleId !== undefined ? (
-          <VehicleEditPage vehicleId={vehicleId} staffRole={gate.session.role} />
-        ) : null}
-        {/* 0012a D17 — medya yüzeyi düzenlemenin alt yolu; kendi ekranı, kendi kaydetme akışı. */}
-        {view === 'vehicle-media' && vehicleId !== undefined ? (
-          <VehicleMediaPage vehicleId={vehicleId} />
-        ) : null}
-        {view === 'password' ? <ForcePasswordChangePage /> : null}
-        {view === 'content' && canEditContent(gate.session.role) ? <ContentAdminPage /> : null}
-        {view === 'content-edit' && pageId !== undefined && canEditContent(gate.session.role) ? (
-          <ContentEditPage pageId={pageId} />
-        ) : null}
-        {/* `0022` R9 — ana sayfa metinleri İçerik bölümünde, aynı rol kısıtıyla (D8, D9). */}
-        {view === 'content-home' && canEditContent(gate.session.role) ? <HomeTextsPage /> : null}
-        {isContentView(view) && !canEditContent(gate.session.role) ? (
-          <div className="admin-page">
-            <EmptyState
-              title={t('admin.noAccess.title')}
-              description={t('admin.noAccess.body')}
-              testId="admin-no-access"
-            />
-          </div>
-        ) : null}
-        {view === 'two-factor' ? <TwoFactorPage /> : null}
-
         {/*
-          `0020` D23 — Satış Danışmanı ve İçerik Editörü adresi doğrudan açtığında "erişim
-          yok" görür (AC-65): ekran basılmaz, istek hiç gitmez ve `403` "getirilemedi" diye
-          gösterilmez. Sınır sunucudadır (AC-66); bu dürüstlük meselesidir.
+          `0020` D23, `0030` D5, `0031` D7 — rolüne kapalı ekranın adresi doğrudan açıldığında (giriş
+          sonrası dönüşte de) "erişim yok" basılır: ekran basılmaz, isteği hiç gitmez ve `403`
+          "getirilemedi" diye gösterilmez. Giriş ekranına dönülmez, sessizce Pano'ya da gidilmez.
+          Bu bir güvenlik sınırı DEĞİL; sınır sunucudadır (`0006` C19).
         */}
-        {gate.session.role === 'manager' ? (
+        {canAccess(gate.session.role, view) ? (
           <>
+            {view === 'dashboard' ? <DashboardPage role={gate.session.role} /> : null}
+            {view === 'vehicles' ? <VehicleListPage /> : null}
+            {view === 'vehicle-new' ? <VehicleFormPage /> : null}
+            {view === 'vehicle-edit' && vehicleId !== undefined ? (
+              <VehicleEditPage vehicleId={vehicleId} staffRole={gate.session.role} />
+            ) : null}
+            {/* 0012a D17 — medya yüzeyi düzenlemenin alt yolu; kendi ekranı, kendi kaydetme akışı. */}
+            {view === 'vehicle-media' && vehicleId !== undefined ? (
+              <VehicleMediaPage vehicleId={vehicleId} />
+            ) : null}
+            {view === 'password' ? <ForcePasswordChangePage /> : null}
+            {view === 'content' ? <ContentAdminPage /> : null}
+            {view === 'content-edit' && pageId !== undefined ? (
+              <ContentEditPage pageId={pageId} />
+            ) : null}
+            {/* `0022` R9 — ana sayfa metinleri İçerik bölümünde, aynı rol kısıtıyla (D8, D9). */}
+            {view === 'content-home' ? <HomeTextsPage /> : null}
+            {view === 'two-factor' ? <TwoFactorPage /> : null}
             {view === 'gallery' ? <GalleryProfilePage /> : null}
             {view === 'branches' ? <BranchListPage /> : null}
             {view === 'branch-new' ? <BranchEditPage /> : null}
@@ -297,14 +318,14 @@ export function AdminApp({
               <BrandEditPage key={brandId} brandId={brandId} />
             ) : null}
             {view === 'field-settings' ? <FieldSettingsPage /> : null}
+            {/*
+              R8 — Personel yönetimi yalnız Yöneticinindir (R9). Ekranı basıp sunucunun `403`'üne
+              güvenmek YANLIŞ olurdu: liste ucu reddedince ekran "getirilemedi" derdi ve bu yalan
+              olurdu — istek başarısız olmadı, izin yok (`docs/frontend.md` § 3).
+            */}
+            {view === 'staff' ? <StaffListPage session={gate.session} /> : null}
           </>
-        ) : null}
-        {/* `0030` D5 — doğrudan açılan adreste "erişim yok"; istek hiç gitmez (AC-49). */}
-        {(view === 'gallery' ||
-          isBranchView(view) ||
-          isBrandView(view) ||
-          view === 'field-settings') &&
-        gate.session.role !== 'manager' ? (
+        ) : (
           <div className="admin-page">
             <EmptyState
               title={t('admin.noAccess.title')}
@@ -312,45 +333,10 @@ export function AdminApp({
               testId="admin-no-access"
             />
           </div>
-        ) : null}
-
-        {/*
-          R8 — erişilebilen işlemler ROLE göre belirlenir. Personel yönetimi yalnız
-          Yöneticinindir (R9); başka rollerin bu ekranda yapabileceği bir şey yok.
-
-          Ekranı yine de basıp sunucunun `403`'üne güvenmek YANLIŞ olurdu: liste ucu
-          reddedince ekran "getirilemedi, tekrar dene" derdi ve bu yalan olurdu — istek
-          başarısız olmadı, izin yok. `docs/frontend.md` § 3 boş durumun NEDENİNİ ve
-          kullanıcının ne yapabileceğini söylemeyi zorunlu kılıyor.
-
-          Bu bir güvenlik sınırı DEĞİL, dürüstlük meselesidir: sınır sunucuda ve
-          AC-25/AC-26 onu orada sınıyor.
-        */}
-        {view === 'staff' && gate.session.role === 'manager' ? (
-          <StaffListPage session={gate.session} />
-        ) : null}
-
-        {view === 'staff' && gate.session.role !== 'manager' ? (
-          <div className="admin-page">
-            <EmptyState
-              title={t('admin.noAccess.title')}
-              description={t('admin.noAccess.body')}
-              testId="admin-no-access"
-            />
-          </div>
-        ) : null}
+        )}
       </main>
     </div>
   )
-}
-
-/**
- * `0017` D24/D25 — "İçerik" bölümünü görebilen roller. Bu bir güvenlik sınırı DEĞİL:
- * sınır sunucudaki `admin.content` politikasıdır (AC-109). Burada yalnız, yetkisi olmayana
- * `403`'e yürüyen bir bağlantı basılmaz.
- */
-function canEditContent(role: string): boolean {
-  return role === 'manager' || role === 'content_editor'
 }
 
 /** `0021` — markalar bölümünün iki görünümü; gezinmede tek bağlantı. */

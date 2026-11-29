@@ -132,8 +132,24 @@ public sealed record VehicleAdminFieldDto(string FieldKey, string Kind, bool IsR
 ///
 /// <para>`0030` **D16** — `MissingRequiredInfoCount` çeviri eksik sayısıyla AYNI evreni sayar
 /// (`includeArchived`'a uyar, sayfadan bağımsız). Vitrin sözleşmelerinde karşılığı yoktur.</para>
+///
+/// <para>`0031` **D17** — <c>StatusCounts</c> ve <c>ArchivedCount</c> `archived` bayrağından
+/// BAĞIMSIZDIR: envanterin tamamını anlatırlar ve liste ekranında gösterilmezler. Bu, `0012b` D35'in
+/// "liste ve sayaç aynı evreni sayar" kuralına bilinçli bir istisnadır (Karar Defteri). Var olan üç
+/// alanın anlamı ve bayrağa bağlılığı değişmedi.</para>
 /// </summary>
-public sealed record VehicleAdminSummaryDto(int TotalCount, int TranslationIncompleteCount, int MissingRequiredInfoCount);
+public sealed record VehicleAdminSummaryDto(
+    int TotalCount,
+    int TranslationIncompleteCount,
+    int MissingRequiredInfoCount,
+    VehicleStatusCountsDto StatusCounts,
+    int ArchivedCount);
+
+/// <summary>
+/// `0031` D16/D17 — arşivde OLMAYAN araçların ilan durumuna göre sayısı. Dördünün toplamı
+/// `archived=false` özetinin <c>TotalCount</c>'udur; arşivdekiler <c>ArchivedCount</c>'tadır.
+/// </summary>
+public sealed record VehicleStatusCountsDto(int Draft, int Published, int Reserved, int Sold);
 
 /// <summary>
 /// Liste sıralaması (R14). İkisinde de eşitlik ARAÇ KİMLİĞİYLE kırılır: kırıcı olmadan

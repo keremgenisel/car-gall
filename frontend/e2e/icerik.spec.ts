@@ -576,7 +576,7 @@ test('0017/AC-123: Arapça arayüzlü personel için İçerik bölümü RTL akar
 }) => {
   const kimlik = `icerik-arapca-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@ornek.com`
 
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
   await page.getByLabel('Ad soyad').fill('محرر المحتوى')
   await page.getByTestId('add-staff-form').getByLabel('E-posta').fill(kimlik)
   await page.getByLabel('İlk parola').fill('ilk-parola-1234')

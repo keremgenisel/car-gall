@@ -316,7 +316,7 @@ test('0008/AC-31: Arapça tercih eden Yönetici için ekran ve onay kutusu RTL',
    */
   await expect(page.getByTestId('two-factor-page')).toBeVisible()
   await ikinciAdimKurAsync(page)
-  await page.goto('/admin')
+  await page.goto('/admin/staff')
 
   // Yön locale'in özelliğidir ve SUNUCUDAN basılır (docs/frontend.md § 6).
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
