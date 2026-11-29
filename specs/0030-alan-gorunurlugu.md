@@ -1,0 +1,774 @@
+# 0030 — Panelden alan görünürlüğü
+
+| | |
+|---|---|
+| **Durum** | Taslak |
+| **Sahip** | Analist (ajan) |
+| **Onaylayan** | Takım Yöneticisi |
+| **Modül(ler)** | `VehicleCatalog` (alan ayarı yazma ucu, sürüm kolonu, okuma anında vitrin kapısı, yansıtmanın sadeleşmesi) · Frontend (panelde "Araç alanları" ekranı) · `docs/architecture.md` § 4 ve § 7 · `docs/deploy.md` |
+| **Bağımlı spec'ler** | `0010b` (**C4** gizleme yansıtmada, **D21** alan defteri, **D28** vitrine taşınabilir tipler, AC-14–17) · `0016a` (**D26** parça haritasının tipli kanalı) · `0016b` (**C1** okuma tarafında ikinci eleme) · `0002` (AC-11–13) · `0001` (AC-11, AC-12, AC-24) · `frontend-003` (AC-55, DEV açık konusu a) · `0029` (**D5** hata sırası, **D8** `request.invalid_body`) · `0020` (**D23** erişim yok ekranı) · `0007` (`concurrency.lost`) · `0024` (AC-55 ilk paket tanımı) |
+| **Karar bekliyor** | **Proje Yöneticisi:** D1–D15 onayı. **Sahip:** SS1–SS5 (§ Sahibe sorular). |
+
+> **Sahip kararı (2026-11-29):** "başla". Sıra: 0030, sonra personel açılış sayfası, en sonda test bakımı.
+
+---
+
+## Intent
+
+Galeri yöneticisi, araç kaydında hangi ek bilgilerin (tramer tutarı, boyalı ve değişen parça haritası)
+istendiğini ve hangilerinin ziyaretçiye gösterildiğini bugün kendisi değiştiremiyor. Bu ayar yalnız
+geliştiricinin veritabanına doğrudan yazmasıyla değişiyor. Bir bilgiyi vitrinden kaldırmak ya da
+kayıtta zorunlu yapmak istediğinde birini çağırması gerekiyor.
+
+Bu iş bittiğinde yönetici panelde bir ekrandan her ek alan için iki şeyi seçer:
+- alanın araç formunda **kapalı**, **isteğe bağlı** ya da **zorunlu** olması;
+- alanın vitrinde **gizli** ya da **görünür** olması.
+
+Değişiklik vitrinin bir sonraki açılışında görünür. Alanı kapatmak kayıtlı bilgiyi silmez; alan yeniden
+açıldığında bilgi geri gelir. Satış danışmanı ve içerik editörü bu ekranı görmez.
+
+---
+
+## Requirements
+
+- **R1.** Panelde yalnız Yöneticinin açabildiği bir "Araç alanları" ekranı vardır. Ekran, galerinin
+  açıp kapatabildiği her ek alanı listeler (D1, SS1).
+- **R2.** Her alan için iki seçim yapılır ve ayrı ayrı kaydedilir:
+  - **form durumu:** Kapalı · İsteğe bağlı · Zorunlu;
+  - **vitrin görünürlüğü:** Gizli · Görünür.
+
+  Filtrelenebilirlik seçilmez; iki seçimden türetilir (D2).
+- **R3.** Vitrinde gösterilemeyen bir alan "Görünür" yapılamaz. Ekran bunun nedenini söyler (D3, SS2).
+- **R4.** Bir alanı kapatmak o alanın kayıtlı değerlerini silmez. Alan yeniden açıldığında değerler
+  hem panelde hem vitrinde geri gelir (`architecture.md` § 4 kural 1).
+- **R5.** Bir alanı zorunlu yapmak geriye dönük değildir:
+  - yayındaki ilanlar yayında kalır;
+  - değeri eksik araçlar "eksik bilgi" işareti alır;
+  - zorunluluk yalnız bundan sonraki yayına almalarda uygulanır (kural 2).
+- **R6.** Kaydedilen değişiklik vitrine bir sonraki istekte yansır: ilan detayı, karşılaştırma,
+  favoriler ve aracın panel formu. Hiçbir ilanın yeniden kaydedilmesi ya da yayımlanması gerekmez (D8).
+- **R7.** İki yönetici aynı alanı aynı anda değiştirirse ikincinin kaydı reddedilir ve ekran yeniden
+  yüklemesini söyler. Sessizce üzerine yazılmaz (D7).
+- **R8.** Ekran her alanda o alanda kayıtlı değeri olan araç sayısını gösterir. Böylece yönetici
+  kapatmanın neyi gizlediğini bilir (D11, SS3).
+- **R9.** Ekran Türkçe, İngilizce ve Arapça çalışır. Arapçada sağdan sola dizilir.
+
+---
+
+## Constraints
+
+### Uyulması zorunlu
+
+- **C1.** Yasak Listesi 38–43:
+  - kapatmak silmek değildir;
+  - geriye dönük doğrulama yapılmaz;
+  - kullanıcı tanımlı alan yoktur;
+  - gizleme frontend'e bırakılmaz;
+  - çekirdek alanlar değiştirilemez;
+  - alan etiketi kullanıcıdan alınmaz.
+- **C2.** Yazma yetkisi yalnız Yönetici rolündedir (`architecture.md` § 4: "Yazma yetkisi yalnızca
+  **Yönetici**"). Sınır sunucudadır; panelin menüyü gizlemesi ek bir nezakettir.
+- **C3.** Hata gövdeleri kararlı `errorCode` taşır ve VehicleCatalog'un tek alanlı biçimindedir
+  (`errorCode` + `field`). Gövde bağlama hataları `0029` **D8**'in `422 request.invalid_body`
+  biçimindedir.
+- **C4.** Satır kilidi (`FOR UPDATE`) yalnız `src/BuildingBlocks/Concurrency/` altında yazılabilir
+  (`0007` AC-9). Bu kart satır kilidi yazmaz.
+- **C5.** Panel kodu vitrinin ilk paketine girmez (`0024` AC-55 tanımı; `0029` barrel dersi).
+- **C6.** Yeni migration yalnız VehicleCatalog şemasına dokunur.
+
+### KAPSAM DIŞI
+
+- **X1.** Bugün kodda olmayan ek alanlar: garanti, muayene, ağır hasar, kimden ve
+  `architecture.md` § 4 listesindeki öbürleri. *Neden:* her biri yeni bir tip, form girdisi, çeviri ve
+  vitrin kanalı demektir; alan listesi kodla ve sürümlü büyür (kural 4). SS1.
+- **X2.** Tramer tutarının vitrinde gösterilmesi. *Neden:* tutar okuma modeline taşınamıyor
+  (`0010b` **D28**: biçimlendirme uçta, üç dilde para). Tipli bir kanal ve vitrin bileşeni ister. SS2.
+- **X3.** Kasa tipi dahil çekirdek alanların gizlenmesi ya da kapatılması. *Neden:* Yasak Listesi 42.
+- **X4.** Alan sıralaması. *Neden:* sıralanacak iki alan var. Vitrinde ve formda sıra koddan gelir.
+- **X5.** Kapalı alanın verisini silen eylem. *Neden:* kural 1 bunu "ayrı ve iki aşamalı onaylı bir
+  eylem" diye tanımlıyor; bu kart yalnız görünürlüğü yönetir.
+- **X6.** Değişiklik geçmişi ekranı ve denetim kaydı. *Neden:* `Audit` modülü yok. Değişiklik
+  yapılandırılmış günlüğe yazılır (D10).
+- **X7.** Açık duran vitrin sayfasının canlı güncellenmesi. *Neden:* sayfa yenilendiğinde ya da başka
+  sayfaya geçildiğinde değişiklik görünür (D9). Canlı itme altyapısı yok.
+
+---
+
+## Context
+
+### Bugünkü durum (kodda doğrulandı, main @ `f5cf245`)
+
+**Ayar tablosu.**
+- `vehicle_field_settings` üç satır taşıyor (`VehicleFieldSettingConfiguration.cs:24-50`):
+
+  | Anahtar | Tür | Form durumu | Görünürlük |
+  |---|---|---|---|
+  | `body_type` | çekirdek | Zorunlu | Görünür |
+  | `damage_record_amount` (tramer, `Amount`) | opsiyonel | Opsiyonel | Gizli |
+  | `paint_change_map` (`PartMap`) | opsiyonel | Opsiyonel | Görünür |
+
+- Sürüm kolonu yok.
+- Kod tarafında iki eksen var: `FieldFormState` ve `FieldPublicVisibility` (`VehicleFormSettings.cs`).
+- `IsFilterable` bir kolon değil, türetilir: `IsCore && IsOpen && IsPublic` (`VehicleFormSettings.cs:44`).
+  Yani filtrelenebilir olabilen tek alan kasa tipi, o da çekirdek.
+- Kart metnindeki "üç bayrak" (`FieldSettingDto`) aslında **iki ayar + bir türetilmiş değer**.
+
+**Alan defteri.** `VehicleFieldDefinitions.cs:26-38` yalnız iki opsiyonel alan tanıyor: tramer (`Amount`)
+ve parça haritası (`PartMap`). Çekirdek alanlar defterde değil.
+
+**Okuma ucu.** `GET /api/catalog/field-settings` herkese açık ve önbellek başlığı yok
+(`FieldSettingsEndpoints.cs:13`). `architecture.md` § 4 "ETag'li, agresif önbellekli" diyor ama bu hiç
+uygulanmadı. Vitrin yanıtı yalnız kasa tipi ekseninin kapısı olarak okuyor (`bodyTypeOptions.ts:29`).
+
+**Yazma yolu.** Panelde ve API'de yok. Testler ayarı veritabanında değiştiriyor (aşağıdaki tablo).
+
+### Ayar nerede okunuyor (her çağrı her istekte tabloyu okuyor; önbellek yok)
+
+| Yer | Ne için |
+|---|---|
+| `ShowcaseProjectionWriter.cs:299-306`, `ListingReadContext.cs:161-178` | Yansıtma: yalnız **açık + görünür** opsiyonel alanların değeri okuma modeline yazılıyor (`ShowcaseListingProjector.cs:78-97`). |
+| `ShowcaseListingDetailQueries.cs:95-115` | Detay: parça haritası **ŞU AN** açık + görünür değilse düşüyor (`0016b` C1 ikinci eleme). |
+| `ShowcaseListingDetailQueries.cs:172-180` | Detay: opsiyonel metin nitelikleri (`OptionalValues`) **eleme olmadan** basılıyor. |
+| `VehicleAdminQueries.cs:123-157, 166-187, 262-268` | Panel: form alanları, araç detayında açık alanların değerleri. |
+| `VehicleAdminQueries.cs:253-259`, `PublishEligibility.cs:136-146` | Panel: "eksik bilgi" işareti ve yayın kapısının zorunlu alan kümesi. |
+| `UpdateVehicleCommand.cs:281-302` | Panel: kapalı alana değer yazımı reddi (`vehicle.field_closed`). |
+| `ShowcaseSeeder.cs:92-93` | Gösteri tohumu: yalnız açık + görünür alanlara değer üretiyor. |
+
+### Bilinen tuzak (`frontend-003` DEV açık konusu a)
+
+Opsiyonel metin nitelikleri ayarı yalnız **yansıtmada** süzüyor, okumada süzmüyor:
+- Alan kapatılınca değer, ilan yeniden yansıtılana kadar vitrinde kalıyor.
+- Alan açılınca değer, ilan yeniden yansıtılana kadar vitrine gelmiyor.
+
+Parça haritasında durum biraz farklı:
+- Kapatma hemen yansıyor (okuma tarafında eleme var).
+- Açma yine yeniden yansıtma bekliyor, çünkü gizliyken yansıtılan satırda harita `null`.
+
+Bugün bu tuzak kimseyi ısırmıyor, çünkü ayarı değiştiren bir yol yok. Bu kart yolu açtığı anda tuzak
+gerçek olur.
+
+**`architecture.md` § 4 kural 3** zaten doğru cevabı yazıyor: "Toggle okuma modelini yeniden kurdurmaz.
+Vitrin okuma modeli tüm alanları taşır; ne gösterileceği render anında ayarlardan belirlenir." Kod bu
+kuraldan `0010b` **C4** ("gizleme yansıtmada") ile ayrılmıştı. D8 kuralı geri getirir.
+
+### Filtrelenebilirlik, URL'ler ve sitemap
+
+- Panelden filtrelenebilirlik değişemez (D2). Kasa tipi çekirdek ve kilitli; opsiyonel alanlar hiçbir
+  zaman filtrelenebilir değil.
+- Sitemap yalnız ilan detay adreslerini listeliyor (`ShowcaseSitemapQueries.cs:13-17`); filtre adresi
+  taşımıyor.
+- Kasa tipi ekseni yalnız veritabanında kapatıldığında liste daraltmasız çalışıyor (`0001` AC-12). Bu
+  davranış değişmez; panelden ulaşılamaz.
+
+### SEO
+
+Detay sayfasının JSON-LD'si opsiyonel alan taşımıyor (`SeoHeadBuilder.cs:395-430`: ad, yıl, km, görsel,
+fiyat). Sunucu tarafı başlık detay sorgusunu kullandığı için D8'in kapısı oradan da geçer. Değişiklik
+gerekmez; AC-38 bunu kilitler.
+
+### Eşzamanlılık deseni
+
+Dealership ve Content'te desen aynı:
+- `int Version` gövdede gelir;
+- kolon `IsConcurrencyToken`;
+- uyuşmazlık `409 concurrency.lost` (`GalleryCommands.cs:40-42`, `BranchConfiguration.cs:55`).
+
+VehicleCatalog `ConcurrencyErrors.Lost`'u 409'a zaten eşliyor (`VehicleAdminEndpoints.cs:534`).
+
+### Roller ve panel
+
+- Roller: `manager`, `sales_advisor`, `content_editor`.
+- Yönetici menüsü ve "erişim yok" ekranı `AdminApp.tsx:217-300`'de (`0020` D23).
+- Alan adlarının panel çevirileri hazır: `vehicle.field.damage_record_amount`,
+  `vehicle.field.paint_change_map` (`locales/panel/*.json:187, 413`).
+- Panel API dosyası `shared/api/catalogAdmin.ts` yalnız panelden içe aktarılıyor.
+- `shared/ui/index.ts` vitrinle ortak.
+
+### Önceden var olan, ölçülmemiş bir tehlike
+
+`KarsilastirmaAlanAyariTests` ortak test veritabanına `frontend_003_not` satırını **Açık + Görünür**
+ekliyor ve silmiyor; `ShowcaseDatabase.ResetAsync` yalnız iki satırı geri kuruyor.
+- Aynı koleksiyondaki `VitrinTipKapisiTests` defterde olmayan açık + görünür bir alanı "sorunlu" sayar.
+- Bu yüzden sıra değişirse kırmızı verebilir.
+- Ölçülmedi; D15 sıfırlamayı tohum kümesine eşitler.
+
+---
+
+## Verilen kararlar
+
+> Onay bekliyor (Proje Yöneticisi). Her kararın **gerekçe**si ve **bedel**i yazılıdır.
+
+**D1 — Ayarlanabilir alanlar kod defterinden gelir.**
+
+Ekran ve yazma ucu yalnız `VehicleFieldDefinitions` defterindeki opsiyonel alanları tanır; bugün bunlar
+tramer ve parça haritası (SS1).
+- Çekirdek alanlar listede yoktur.
+- Defterde olmayan anahtar (`body_type` dahil) yazma ucunda `404 field_setting.not_found` döner.
+- Anahtar kontrolü bellekte yapılır, veritabanına gitmeden.
+- Yeni alan = yeni kart: defter girdisi + migration tohumu + form girdisi + çeviri.
+
+*Gerekçe:* kural 4 ve Yasak Listesi 40, 42. Çekirdek alan bir ayar kaynağı değildir. Ona özel bir "kilitli"
+hata kodu, hiçbir ekranın ulaşamayacağı bir kod olurdu.
+
+*Bedel:* `0001` AC-12'nin "kasa tipi gizli" durumu yalnız veritabanından kurulabilir olarak kalır.
+
+**D2 — İki eksen yazılır, filtrelenebilirlik türetilir.**
+
+Yazma ucu yalnız `formState` ve `publicVisibility` alır. `isFilterable` yazılamaz:
+- gövdede gelirse yok sayılır;
+- `0029` **D8** bilinmeyen üyeyi reddetmiyor; bugünkü bağlama davranışı korunur.
+
+Sonuç: bu kartta hiçbir panel işlemi filtrelenebilirliği değiştirmez. Liste eksenleri, `?bodyType=`
+adresleri ve sitemap etkilenmez (AC-36, AC-37).
+
+*Gerekçe:* `architecture.md` § 4: "Filtre üçüncü eksen değildir, türetilir." `VehicleFormSettings.cs:44`
+bunu zaten kodluyor.
+
+*Bedel:* yok. Kart metninin "filtrelenebilirlik kapanınca" sorusu bu kartta doğmaz; cevabı Context'te.
+
+**D3 — Eksenler arası kurallar.**
+
+| Durum | Kural |
+|---|---|
+| Kapalı + Görünür | **Saklanabilir.** Etkisi Kapalı ile aynı (vitrinde yok, formda yok). Görünürlük seçimi korunur: alan yeniden açıldığında önceki görünürlükle döner. Panel Kapalı iken görünürlük seçimini devre dışı gösterir ve "Alan kapalıyken vitrinde görünmez" der. |
+| Zorunlu + Gizli | Serbest: galeri bilgiyi zorunlu toplar ama göstermez (§ 4 "ikinci eksen gereklidir"). |
+| Vitrin kanalı olmayan alan + Görünür | **Reddedilir:** `422 field_setting.public_unsupported`, `field: "publicVisibility"`. Bugün tramer (`Amount`). |
+| Kanalı olmayan alan + Gizli, herhangi bir form durumu | Serbest. |
+
+Bir alanın vitrin kanalı olup olmadığını **tek fonksiyon** söyler. Projektörün taşıdığı tipler
+`LocalizedText` ve `PartMap`'tir (D28 + D26). Bu fonksiyonu üç yer kullanır:
+- yazma ucu;
+- okuma ucunun `canBePublic` alanı;
+- `VitrinTipKapisiTests`.
+
+*Gerekçe:* kanalı olmayan bir alanı Görünür yapmak sessiz bir yalandır; ayar "görünür" der, vitrin hiçbir
+şey göstermez. `VitrinTipKapisiTests` bugün bu durumu yalnız tohumda yakalıyor, panel ise onu çalışma
+anında üretebilir.
+
+*Bedel:* tramer bu kartta vitrine açılamaz (SS2, X2).
+
+**D4 — Uçlar ve gövde.**
+
+`GET /api/admin/catalog/field-settings` (Yönetici) → `200`:
+
+```json
+{ "fields": [ { "fieldKey": "damage_record_amount", "kind": "Amount",
+               "formState": "optional", "publicVisibility": "hidden",
+               "canBePublic": false, "vehiclesWithValue": 3, "version": 1 }, … ] }
+```
+
+- Sıra: `fieldKey` ordinal.
+- `kind`: defterin tip adı; mevcut `vehicle-fields` ucuyla aynı (`ToString()`).
+- `vehiclesWithValue`: o alanda değeri olan araç sayısı. Arşivdekiler dahil, çünkü kapatma onların
+  verisini de gizler.
+
+`PUT /api/admin/catalog/field-settings/{fieldKey}` (Yönetici), gövde
+`{ "formState": "…", "publicVisibility": "…", "version": n }` → `200` ve tek satırın aynı şekli
+(yeni `version` ile).
+
+- Kodlar küçük harf: `closed|optional|required`, `hidden|visible`. Harfe duyarlı.
+- Herkese açık `GET /api/catalog/field-settings`'in şekli **değişmez**.
+
+*Gerekçe:*
+- Satır başına uç: iki alan birbirinden bağımsızdır. Tek gövdeli toplu kayıt, birinin çakışmasında
+  öbürünü de düşürürdü.
+- Kodlar: Yasak Listesi 22, kod saklanır ve uçta çevrilir.
+
+*Bedel:* iki alanı değiştiren yönetici iki kez kaydeder.
+
+**D5 — Yetki.**
+
+- İki uç `AdminSurface.ManagerPolicy` taşır. Satış danışmanı ve içerik editörü `403` alır; oturumsuz
+  istek `401`.
+- Panelde menü bağlantısı yalnız Yöneticiye basılır.
+- Doğrudan adres açılırsa `0020` **D23**'ün "erişim yok" ekranı gösterilir ve istek hiç gitmez (SS4).
+
+*Gerekçe:* C2.
+
+*Bedel:* yok.
+
+**D6 — Doğrulama ve hata sırası.**
+
+Kapılar şu sırada çalışır ve ilk düşen kapı yanıtı belirler:
+
+1. Rota anahtarı defterde değil → `404 field_setting.not_found`. Bellekte, veritabanından önce. Denetim
+   karakteri taşıyan anahtar da buraya düşer; `500` olmaz.
+2. Gövde bağlanamıyor (tip uyuşmazlığı, bozuk JSON) → `422 request.invalid_body` (`0029` D8).
+3. `formState` yok, `null` ya da üç koddan biri değil → `422 field_setting.invalid_form_state`,
+   `field: "formState"`.
+4. `publicVisibility` yok, `null` ya da iki koddan biri değil → `422 field_setting.invalid_visibility`,
+   `field: "publicVisibility"`.
+5. Kanalsız alan + `visible` → `422 field_setting.public_unsupported` (D3).
+6. Sürüm uyuşmuyor → `409 concurrency.lost`. Bu ilk veritabanı kapısıdır.
+
+Ek kurallar:
+- `version` yoksa `0` sayılır ve 6. kapıya düşer. Dealership'in `VersionBody` davranışıyla aynı.
+- **`0029` metin kuralı:** gövdede serbest metin yok. İki kod alanı `0029` **D5**'in "biçim alanları kendi
+  kodlarını korur" sınıfındadır.
+
+*Gerekçe:*
+- Bellekte yapılan denetimler veritabanından önce gelir (`0029` D5).
+- Kural gereği red (`422`) eşzamanlılık kaybından (`409`) ayrıdır (`ConcurrencyErrors` belgesi).
+
+*Bedel:* yok.
+
+**D7 — Satır başına sürüm.**
+
+- Migration `vehicle_field_settings`'e `version integer NOT NULL DEFAULT 1` ekler; kolon
+  `IsConcurrencyToken`.
+- Gerçek değişiklik sürümü 1 artırır.
+- **Değişiklik yok** (iki değer aynı, sürüm doğru) → `200`, sürüm artmaz, günlük yazılmaz.
+- Doğru sürümle iki eşzamanlı kayıttan tam biri `200`, öbürü `409` alır. Okuma ile yazma arasında
+  yarışan iki istek için de bu geçerlidir (`DbUpdateConcurrencyException` → `concurrency.lost`).
+
+*Gerekçe:* Dealership/Content deseni. `FOR UPDATE` gerekmez (C4).
+
+*Bedel:* bir migration.
+
+**D8 — Vitrine yansıma: okuma anında kapı, yeniden yansıtma yok.**
+
+1. **Yansıtma** artık görünürlüğe bakmaz. Vitrine taşınabilir **her** opsiyonel değeri okuma modeline
+   yazar:
+   - `LocalizedText` → `OptionalValues`;
+   - `PartMap` → `PaintChangeMap`.
+
+   `publicOptionalFieldKeys` parametresi ve `ListingReadContext.PublicFieldKeys` kalkar. Taşınamaz tipler
+   (tramer dahil) okuma modeline yine **inmez** (D28 değişmez).
+2. **Detay sorgusu** her istekte ayar tablosunu bir kez okur ve yalnız **açık + görünür** alanların
+   değerini yanıta koyar. Bu hem `attributes`'taki opsiyonel nitelikler hem `paintChangeMap` için
+   geçerlidir; tek küme, tek sorgu. Ayar satırı olmayan anahtar gizli sayılır.
+3. Karşılaştırma, favoriler ve SEO başlığı detay sorgusundan okur; kapı onlara da uygulanır.
+   - Liste kartı opsiyonel değer taşımaz.
+4. **Mimari kapı:** `ShowcaseListing.OptionalValues` ve `ShowcaseListing.PaintChangeMap` yalnız iki yerde
+   okunabilir: yansıtma (`Application/Projection/`) ve `ShowcaseListingDetailQueries.cs`. Yeni bir okuyucu
+   kapıyı atlayamaz (AC-35).
+5. Gösteri tohumu (`ShowcaseSeeder.cs:92`) değer üretirken görünürlüğe bakmaz, yalnız alanın açık
+   olmasına bakar.
+
+*Gerekçe:*
+- `architecture.md` § 4 kural 3'ün kendisi.
+- Değişiklik bir sonraki istekte iki yönde de görünür. Kapatma hemen gizler, açma hemen gösterir.
+- Yeniden yansıtma olmadığı için eşzamanlı bir araç düzenlemesiyle yarış da yoktur.
+- Okuma maliyeti: ayar tablosunda üç satır, istek başına bir sorgu. Parça haritası için bugün zaten
+  ödeniyor; D8 onu iki alana genişletir, sorgu sayısı artmaz.
+
+*Reddedilen seçenek — kaydetmede bütün ilanları yeniden yansıtmak:*
+- Kaydetme ilan sayısıyla büyür; her ilan şube adı ve medya okuması ister.
+- Eşzamanlı bir araç düzenlemesi eski ayarla okuyup yeni yansıtmanın üzerine yazabilir. Açılan alan o
+  ilanda görünmez ve kimse fark etmez.
+- Bu yarışı kapatmak her yansıtma yoluna kilit gerektirir; C4 buna izin vermez.
+
+*Bedel:*
+- `0010b` **C4** ve `0016a` **D26**'nın "gizli alanın değeri okuma modeline hiç inmez" ilkesi değişir.
+  Okuma modeli (iç tablo, public değil) gizli alanın değerini taşır.
+- Public yanıt taşımaz. Yasak Listesi 41 korunur: gizleme Catalog'un sorgu tarafında, frontend'de değil.
+- Bilerek değişen iki test aşağıdaki tabloda.
+- Karar Defteri'ne girer (D14).
+
+*Geçiş:* bugün okuma modelinde değeri eksik kalmış satır yalnız bir yoldan oluşabilir: parça haritası
+veritabanında gizlenmişken yansıtılmış ilan. Panelde böyle bir yol yoktu. Migration veri taşımaz:
+- DoD'ta salt-okunur bir sayım koşulur: araçta harita var, yayındaki satırda yok.
+- Sayım sıfır değilse tek seferlik yeniden yansıtmaya Proje Yöneticisi karar verir.
+
+**D9 — Önbellek ve CDN.**
+
+- Üç okuma ucu `Cache-Control: no-store` yazar:
+  - herkese açık `GET /api/catalog/field-settings`;
+  - `GET /api/catalog/showcase-listings/{slug}` (detay);
+  - `GET /api/admin/catalog/field-settings`.
+- ETag yok.
+- Liste ucu değişmez: opsiyonel değer taşımıyor.
+- Açık duran sayfa canlı güncellenmez. Yenileme ya da gezinme yeni değeri getirir (X7).
+- `docs/deploy.md`'ye 7. madde: ters vekil ya da CDN bu iki vitrin yolunu kenarda önbelleğe almaz. Madde 5
+  ile aynı biçim.
+
+*Gerekçe:*
+- Uygulamada önbellek katmanı yok; değişikliği geciktirebilecek tek şey öndeki bir kenar önbelleği.
+- `architecture.md` § 4'ün "agresif önbellekli" cümlesi hiç uygulanmadı. Uygulansaydı ayar değişikliği
+  önbellek süresince görünmezdi.
+
+*Bedel:* öndeki bir CDN detay okumalarını önbelleğe alamaz. Bugün de almıyor; detayda başlık yok ve
+`Last-Modified` olmadığı için tarayıcı sezgisel önbellek de yapmıyor.
+
+**D10 — Olay yok, günlük var.**
+
+- `VehicleFormSettingsChanged` yayılmaz. § 4'ün saydığı üç abonenin hiçbiri yok:
+  - `Audit` modülü yok;
+  - önbellek yok (D9);
+  - JSON-LD opsiyonel alan taşımıyor.
+- Gerçek değişiklik `Information` seviyesinde bir yapılandırılmış günlük kaydı yazar: `fieldKey`, eski ve
+  yeni `formState`/`publicVisibility`, `staffId`. Kişisel veri yok.
+
+*Gerekçe:* abonesi olmayan olay ölü koddur. Yayıncının abone bilmesi de yasak (Yasak 18).
+
+*Bedel:* § 4'ün API maddesi güncellenir (D14).
+
+**D11 — Panel ekranı.**
+
+Yönetici menüsünde "Araç alanları" bağlantısı (`AdminView` `field-settings`). Ekranda alan başına bir
+kart var.
+
+Kartın içeriği:
+- **Ad:** mevcut `vehicle.field.*` çevirisi.
+- **"Araç formunda"** `fieldset`: üç radyo, Kapalı · İsteğe bağlı · Zorunlu.
+- **"Vitrinde"** `fieldset`: iki radyo, Gizli · Görünür.
+  - `canBePublic` `false` ise iki radyo devre dışıdır ve açıklama gösterilir: "Bu bilgi vitrinde
+    gösterilemez."
+  - Form durumu Kapalı ise yine devre dışıdır ve açıklama gösterilir: "Alan kapalıyken vitrinde görünmez."
+  - Seçili değer korunur.
+- **Bilgi satırı:** "{count, plural, …} araçta kayıtlı değer var. Kapatmak bu değerleri silmez." ICU
+  çoğul.
+- **Zorunlu seçiliyken ek satır:** "Zorunluluk yalnız bundan sonraki yayına almalarda uygulanır;
+  yayındaki ilanlar yayında kalır."
+- **"Kaydet":** seçim kayıtlı değerden farklı değilse devre dışı. Kaydederken düğme meşgul.
+
+Kaydetme sonuçları:
+
+| Sonuç | Davranış |
+|---|---|
+| Başarı | Canlı bölgede "Kaydedildi". Kartın sürümü yanıttan güncellenir. |
+| `409` | Kartta "Bu ayar başka bir oturumda değişti." ve "Yeniden yükle" düğmesi. Düğme listeyi yeniden okur; seçim sunucudakine döner. |
+| `422` ya da `request.invalid_body` | Kartın genel hata satırı, koda göre çeviri. Bilinmeyen kod genel metne düşer. |
+
+Ekran durumları:
+- **Yükleniyor:** iki kart iskeleti.
+- **Hata:** `ErrorState` ve "Yeniden dene".
+- **Boş:** `EmptyState` (savunma; bugün ulaşılamaz).
+
+*Gerekçe:*
+- `fieldset`/`legend` radyo grubunun erişilebilir adıdır.
+- Kart başına kaydet D4'ün satır başına ucuyla eşleşir.
+
+*Bedel:* yok.
+
+**D12 — İlk paket.**
+
+- Yeni dosyalar `features/catalog/admin/` altında. Panel API fonksiyonları `shared/api/catalogAdmin.ts`
+  içinde.
+- `shared/ui/index.ts`'e ve `shared/api/catalog.ts`'e yeni dışa aktarım yok.
+- Vitrin ilk paketi `0024` AC-55 tanımıyla ölçülür. JS ve CSS gzip farkı main'e göre **≤ +16 B**; bu pay
+  yalnız parça adı karması içindir.
+- Girişte `/api/admin/catalog/field-settings` dizesi geçmez.
+
+*Gerekçe:* `0029`'da `PanelField` barrel üzerinden girişe +452 B taşıdı. Vitrin bu kartta değişmiyor.
+
+*Bedel:* yok.
+
+**D13 — Çeviriler.**
+
+- Panel kataloğuna (tr/en/ar) eklenir: ekran başlığı, menü, iki `legend`, beş seçenek, üç açıklama,
+  bilgi satırı (ICU çoğul), zorunlu notu, kaydet, kaydedildi, 409 metni, yeniden yükle ve üç `422` kodu.
+- Vitrin kataloğu değişmez.
+
+**D14 — Belgeler.**
+
+- **`architecture.md` § 4:**
+  - kural 3'ün yanına "`0030` D8 ile uygulanır" notu;
+  - API maddesinde "ETag'li, agresif önbellekli" yerine `no-store` (D9);
+  - "`VehicleFormSettingsChanged` yayar" yerine D10;
+  - yazma ucu satırı (D4).
+- **§ 7 Karar Defteri:** "Okuma modeli tüm taşınabilir opsiyonel değerleri taşır; görünürlük detay
+  sorgusunda uygulanır (`0030` D8; `0010b` C4'ten ayrılış)."
+- **`deploy.md`:** madde 7 (D9).
+- **`conventions.md` § 5:** üç yeni hata kodu.
+
+**D15 — Testlerde ayar kurulumu.**
+
+- Ayarı veritabanında değiştiren eski testler kurulum olarak **kalır**. Doğrudan ayar yazmak bir test
+  için meşru kurulumdur; davranışın kendisi yeni uç testleriyle ölçülür.
+- `ShowcaseDatabase.ResetAsync` ayar tablosunu **tohum kümesine eşitler**:
+  - tohumda olmayan satırları siler;
+  - üç tohum satırını (tramer dahil) form durumu, görünürlük ve `version = 1` ile geri kurar.
+- Panel uçlarını ölçen yeni Host testleri ayarı **uçtan** değiştirir.
+
+*Gerekçe:* Context'teki ölçülmemiş tehlike. Yeni sürüm kolonu da sıfırlanmazsa sonraki testin `version`
+beklentisi kayar.
+
+*Bedel:* yok.
+
+---
+
+## Sahibe sorular
+
+> Sade dille, her birinde öneri var. Cevaplanana kadar öneri geçerli sayılır ve D'ler ona göre yazıldı.
+
+**SS1 — Panelden hangi alanlar açılıp kapanabilsin?**
+
+Bugün sistemde iki ek bilgi var: tramer tutarı ve boyalı/değişen parça haritası. Marka, model, yıl, km,
+fiyat, kasa tipi gibi temel bilgiler her zaman açık kalır.
+- **(a) Öneri:** şimdilik bu iki alan. Garanti, muayene tarihi, ağır hasar kaydı gibi öbür bilgiler
+  istenirse her biri ayrı bir iş olarak eklenir. Her biri için form, çeviri ve vitrin görünümü
+  hazırlamak gerekir.
+- (b) Bu işte birkaç yeni alan da eklensin. Hangileri? İş büyür ve gecikir.
+
+**SS2 — Tramer tutarı vitrinde gösterilebilsin mi?**
+
+Bugün tramer yalnız panelde kayıtlı; vitrinde hiç gösterilmiyor ve gösterecek bir bölüm yok.
+- **(a) Öneri:** bu işte hayır. Ekranda tramer için "vitrinde göster" seçeneği kapalı olur ve nedeni
+  yazar. Gösterilmesi istenirse ayrı iş: tutarın üç dilde para olarak gösterilmesi gerekiyor.
+- (b) Evet, bu işe eklensin. Bu kartın boyutu yaklaşık iki katına çıkar.
+
+**SS3 — Kapatılan bir alanın kayıtlı bilgisi araç düzenleme ekranında görünmeye devam etsin mi?**
+
+Bilgi hiçbir durumda silinmez.
+- **(a) Öneri:** bugünkü gibi görünmesin. Alan açılınca bilgi olduğu gibi geri gelir. Ayar ekranı her
+  alanda "N araçta kayıtlı değer var" yazar; böylece neyin gizlendiği bilinir.
+- (b) Kapalı alanın bilgisi düzenleme ekranında salt okunur olarak görünsün. Ek iş, ama personel eski
+  bilgiye bakabilir.
+
+**SS4 — Bu ayarları kim değiştirebilsin?**
+
+- **(a) Öneri:** yalnız Yönetici. Satış danışmanı ve içerik editörü ekranı görmez.
+- (b) Satış danışmanı da değiştirebilsin. Bir danışman tüm vitrini etkileyen bir ayarı değiştirmiş
+  olur.
+
+**SS5 — Bir alan "zorunlu" yapıldığında, o bilgisi eksik olup zaten yayında olan ilanlar ne olsun?**
+
+- **(a) Öneri:** yayında kalsınlar, panelde "eksik bilgi" işareti alsınlar. Zorunluluk yalnız yeni yayına
+  almalarda uygulanır. Bu sistemin baştan beri kuralı ve bir ayar değişikliğinin vitrindeki ilanları
+  birden kaldırmasını önler.
+- (b) Yayından kalksınlar. Ayarın bir tıkla vitrini boşaltabilmesi demek; önermiyorum.
+
+---
+
+## Bilerek değişecek eski testler
+
+> Kod taranarak çıkarıldı (`grep VehicleFieldSettings|vehicle_field_settings|field-settings`,
+> `tests/` + `frontend/src` + `frontend/e2e`). Host satırları için e2e ikizi arandı.
+
+| Test | Bugün | 0030'dan sonra | Neden | e2e ikizi |
+|---|---|---|---|---|
+| `ParcaHaritasiTests.cs:410-432` `Yansitir_YalnizPublicIken_TipliKanala` | Gizliyken yeniden yansıtılan satırda harita `null` (okuma modeli) | Gizliyken okuma modelinde harita **VAR**, detay yanıtında **YOK**. Test adı ve assert değişir. | D8 (`0016a` D26'dan ayrılış) | yok (`parca-haritasi.spec.ts` ayarı değiştirmiyor) |
+| `DetayTests.cs:103-114` `0002/AC-11` `Gosterilir_AcikVePublicOpsiyonelAlan` | Okuma modeline ayar satırı olmayan `warranty_status` yazılıyor, detay gösteriyor | Kurulum `warranty_status` için **Opsiyonel + Görünür** bir ayar satırı da ekler. Assert aynı. | D8.2: ayar satırı olmayan anahtar gizli sayılır | yok |
+| `DetayTests.cs:116-126` `0002/AC-13` | Yorum: "Gizli alanın değeri okuma modeline HİÇ yazılmaz (C4)" | Assert aynı; yorum D8'e göre düzeltilir | D8 | yok |
+| `KarsilastirmaAlanAyariTests.cs:27-52` `frontend-003/AC-55 (a)` | Kapatıp **yeniden yansıtınca** YOK | Assert aynı. Ara bir assert eklenir: kapattıktan sonra yansıtmadan da YOK, açtıktan sonra yansıtmadan da VAR. Başlıktaki "yeniden yansıtılınca" düşer. | D8 (frontend-003 DEV açık konusu a kapanır) | `favoriler.spec.ts`/karşılaştırma e2e ayar değiştirmiyor; değişmez |
+| `VitrinGaleriVeHaritaTests.cs:258-313` `0016b/AC-16`, `AC-17`, `AC-19` | Yansıtmadan önce ve sonra iki eleme ölçülüyor; AC-19 açınca yeniden yansıtıyor | **Değişmez**, hepsi yeşil kalır. AC-19'un yeniden yansıtması artık gereksiz ama zararsız. | — | yok |
+| `ShowcaseDatabase.cs:53-76` `ResetAsync` | İki satırı geri kuruyor | Tohum kümesine eşitler (D15) | D15 | — |
+| `FieldSettingsEndpointTests.cs:13-92` `0001/AC-11, 24, 12` | Herkese açık uç; AC-12 kasa tipini veritabanında gizliyor | **Değişmez.** Yanıt şekli aynı; `Cache-Control` assert etmiyor. | D2, D4 | `daraltma.spec.ts:119`, `evidence.spec.ts:26` yanıtı taklit ediyor; değişmez |
+| `DetayEndpointTests.cs:75-91` `0002/AC-12, 13` | Tramer detayda yok | **Değişmez** (tramer okuma modeline yine inmez) | D8.1 | `detay.spec.ts` değişmez |
+| `YonetimListesiTests.cs:252-350` `0010b/AC-16, 14, 17` · `AracDuzenlemeTests.cs:278-430` `0010b/AC-13, 15, 17` · `ParcaHaritasiTests.cs:34-75, 80-99, 265-282, 324-361` | Ayar veritabanında değiştiriliyor; panel formu, eksik bilgi, kapalı alan reddi | **Değişmez** (D15: kurulum olarak kalır) | — | `arac-duzenleme.spec.ts` ayar değiştirmiyor |
+| `VitrinTipKapisiTests.cs:26-55` | Tipleri elle sayıyor (`LocalizedText or PartMap`) | Aynı fonksiyonu (D3) çağırır; assert aynı | D3 tek kaynak | — |
+| `SeedYazmaModeliTests.cs:100-122` `0016a/AC-34` | Tohum üç haritalı ilan üretiyor | **Değişmez** (harita tohumda Görünür) | D8.5 | — |
+| `SemaKurulumTests.cs:132` | Herkese açık uç `2xx` | **Değişmez** | — | — |
+| Vitest: `HomePage`, `HomeCatalog`, `ShowcaseListPage`, `ListeEksenleri`, `MarkaEkseni`, `ComparePage`, `AnaSayfaMetinleri`, `BultenBolumu` (`fieldSettings` taklidi) | Herkese açık yanıtı taklit ediyor | **Değişmez** (şekil aynı) | D4 | — |
+| `AdminApp.test.tsx` | Yönetici menüsü | Yeni bağlantı **eklenir**; mevcut assert'ler menüyü tam liste olarak saymıyor (doğrulandı) | D11 | `admin.spec.ts` menüyü saymıyor |
+
+---
+
+## Acceptance Criteria
+
+> Test türü köşeli parantezde: **[H]** Host/uç testi (gerçek Postgres; ortam açıkça kurulur, `0029` D9),
+> **[U]** uygulama/entegrasyon, **[A]** mimari test, **[V]** vitest, **[E]** e2e, **[Ö]** ölçüm (PR'da).
+
+### Okuma ucu ve yetki
+
+- **AC-1. [H]** Yönetici oturumuyla `GET /api/admin/catalog/field-settings` `200` döner. `fields` tam
+  olarak iki eleman taşır: `damage_record_amount` ve `paint_change_map`, bu sırayla.
+- **AC-2. [H]** AC-1'in yanıtında `body_type` yoktur.
+- **AC-3. [H]** Tohum kurulumunda tramer `{kind:"Amount", formState:"optional",
+  publicVisibility:"hidden", canBePublic:false, version:1}`, parça haritası
+  `{kind:"PartMap", formState:"optional", publicVisibility:"visible", canBePublic:true, version:1}` taşır.
+- **AC-4. [H]** Parça haritası olan iki araç ve tramer değeri olan bir **arşivlenmiş** araç varken
+  `vehiclesWithValue` parça haritası için `2`, tramer için `1` olur.
+- **AC-5. [H]** Satış danışmanı ve içerik editörü oturumuyla iki uç da `403` döner. Oturumsuz istek `401`
+  döner.
+- **AC-6. [H]** Satış danışmanının `PUT` denemesinden sonra ayar satırı ve sürümü değişmemiştir.
+
+### Yazma ucu: mutlu yol
+
+- **AC-7. [H]** Parça haritası `{formState:"closed", publicVisibility:"visible", version:1}` ile kaydedilir:
+  - yanıt `200`;
+  - yanıt `{formState:"closed", publicVisibility:"visible", version:2}`;
+  - ardından `GET` aynı değerleri döner.
+- **AC-8. [H]** Tramer `{formState:"required", publicVisibility:"hidden"}` ile kaydedilir ve `200` döner.
+- **AC-9. [H]** Kayıtlı değerle aynı gövde doğru sürümle gönderilir: `200`, sürüm artmaz, günlükte
+  değişiklik kaydı yoktur.
+- **AC-10. [H]** AC-7'den sonra herkese açık `GET /api/catalog/field-settings` parça haritası için
+  `isOpen:false, isPublic:true, isFilterable:false` döner. Şekil değişmemiştir; anahtar kümesi
+  `{fieldKey,isOpen,isPublic,isFilterable}`.
+- **AC-11. [H]** Gerçek bir değişiklik tek bir `Information` günlük kaydı yazar. Kayıt `fieldKey`, eski ve
+  yeni iki değeri ve `staffId`'yi taşır; günlük metninde oturum çerezi ve parola alanı geçmez.
+
+### Yazma ucu: hata yolu ve sıra
+
+- **AC-12. [H]** `PUT …/field-settings/body_type` geçerli bir gövdeyle `404`
+  `errorCode:"field_setting.not_found"` döner ve `body_type` satırı değişmez.
+- **AC-13. [H]** `PUT …/field-settings/warranty_status` (defterde yok) `404 field_setting.not_found`
+  döner.
+- **AC-14. [H]** Rota anahtarı `%00` ya da `%E2%80%8B` taşıyan istek `404 field_setting.not_found`
+  döner, `500` dönmez. Production ve Development'ta ayrı ayrı ölçülür.
+- **AC-15. [H]** Defterde olmayan anahtarla gelen istek veritabanına gitmeden düşer. Sayan bir sorgu
+  dinleyicisiyle ölçülür: `vehicle_field_settings` için sorgu sayısı 0.
+- **AC-16. [H]** `formState:"Closed"` (büyük harf), `"kapali"`, `null` ve anahtarın hiç olmaması ayrı ayrı
+  `422 field_setting.invalid_form_state` ve `field:"formState"` döner.
+- **AC-17. [H]** `publicVisibility:"Visible"`, `"shown"`, `null` ve yokluk ayrı ayrı
+  `422 field_setting.invalid_visibility` ve `field:"publicVisibility"` döner.
+- **AC-18. [H]** `formState:42` (sayı) `422 errorCode:"request.invalid_body"` döner. Production ve
+  Development'ta ayrı ayrı ölçülür (`0029` D8).
+- **AC-19. [H]** Tramer `{formState:"optional", publicVisibility:"visible"}` ile `422
+  field_setting.public_unsupported` ve `field:"publicVisibility"` döner; satır değişmez.
+- **AC-20. [H]** Tramer `{formState:"closed", publicVisibility:"visible"}` de AC-19'un yanıtını alır. Kural
+  form durumundan bağımsızdır.
+- **AC-21. [H]** Geçersiz `formState` ve geçersiz `publicVisibility` aynı gövdede geldiğinde yanıt
+  `invalid_form_state`'tir (D6 sırası).
+- **AC-22. [H]** Tramere `{formState:"bogus", publicVisibility:"visible"}` gönderilir; yanıt
+  `invalid_form_state`'tir, `public_unsupported` değil.
+- **AC-23. [H]** Geçersiz `formState` ve bayat sürüm aynı gövdede geldiğinde yanıt `422`'dir, `409`
+  değil.
+- **AC-24. [H]** `isFilterable:true` taşıyan geçerli bir gövde `200` döner. Herkese açık uç parça haritası
+  için `isFilterable:false` döndürmeye devam eder.
+
+### Eşzamanlılık
+
+- **AC-25. [H]** `version:1` ile kayıt başarılı olduktan sonra yine `version:1` ile gelen kayıt `409
+  errorCode:"concurrency.lost"` döner ve ilk kaydın değerleri korunur.
+- **AC-26. [H]** `version` anahtarı olmayan gövde `409 concurrency.lost` döner.
+- **AC-27. [H]** Aynı alana `version:1` ile, bariyerle aynı anda iki farklı kayıt gönderilir. Tam biri
+  `200`, öbürü `409` alır ve son sürüm `2` olur (`paralel-test-bariyer`).
+- **AC-28. [H]** Tramerin sürümü parça haritasının kaydından etkilenmez: parça haritası kaydedildikten
+  sonra tramer `version:1` ile kaydedilebilir.
+
+### Vitrine yansıma (D8)
+
+> AC-29–34 ilanı **yeniden yansıtmadan** ölçülür. Ayar uçtan değişir; ilan, araç ve yayın durumu
+> arada dokunulmaz.
+
+- **AC-29. [H]** Parça haritalı ve yayında bir ilanda harita Gizli yapıldıktan sonraki ilk detay
+  okumasında `paintChangeMap` anahtarı yoktur.
+- **AC-30. [H]** AC-29'dan sonra harita yeniden Görünür yapıldığında ilk detay okuması aynı 13 çifti C10
+  sırasıyla taşır.
+- **AC-31. [H]** Harita **Gizli iken** yayına alınan bir ilan, harita Görünür yapıldığında ilk detay
+  okumasında haritayı taşır. Bugün bu durumda harita `null` kalıyor; ölçüm main'de kırmızı, head'de yeşil.
+- **AC-32. [U]** `LocalizedText` tipli bir test alanı (Opsiyonel + Görünür) ilanın `attributes`'ında
+  görünür. Alan veritabanında Gizli yapıldığında, yeniden yansıtmadan, sonraki detay okumasında o anahtarı
+  taşıyan nitelik yoktur.
+- **AC-33. [U]** AC-32'nin alanı Kapalı + Görünür'e çekildiğinde de nitelik yoktur. Yeniden Opsiyonel +
+  Görünür yapıldığında, yeniden yansıtmadan, aynı metinle geri gelir.
+- **AC-34. [U]** Ayar tablosunda satırı olmayan bir anahtarın okuma modelindeki değeri detay yanıtında
+  bulunmaz.
+- **AC-35. [A]** `src/` altında `.OptionalValues` ya da `.PaintChangeMap` erişimi (`ShowcaseListing`
+  okuma modeli üyeleri) yalnız iki yerde bulunur: `Application/Projection/` ve
+  `ShowcaseListingDetailQueries.cs`. Yorum satırları sayılmaz. Negatif kanıt: bu iki üyeyi okuyan bir
+  liste sorgusu eklenince test kırmızı verir.
+- **AC-36. [H]** Parça haritası Kapalı, Gizli ve Görünür hâllerinde herkese açık `field-settings`
+  `body_type` için `isFilterable:true` döndürmeye devam eder ve `?bodyType=sedan` liste sonucu üç
+  hâlde aynıdır.
+- **AC-37. [H]** AC-36'nın üç hâlinde sitemap dizini ve dil başına sitemap'ler aynı adres kümesini
+  döner.
+- **AC-38. [H]** AC-29'un ilanında detay sayfasının sunucu tarafı başlığındaki JSON-LD, harita Görünür ve
+  Gizli iken aynıdır ve `paint` dizesini hiçbir hâlde taşımaz.
+- **AC-39. [H]** Tramer değeri olan bir ilan yansıtıldıktan sonra okuma modelinde ve detay yanıtında
+  `damage_record_amount` yoktur (D8.1: taşınamaz tip inmez).
+- **AC-40. [U]** Harita Gizli iken yansıtılan ilanın okuma modeli satırında harita **vardır**. Bilerek
+  değişen davranış; tablo satırı 1.
+
+### Panel formu ve yayın kapısı
+
+- **AC-41. [H]** Parça haritası uçtan Kapalı yapıldıktan sonra `GET /api/admin/vehicle-fields` onu
+  listelemez. Haritası kayıtlı aracın panel detayı haritayı taşımaz.
+- **AC-42. [H]** AC-41'den sonra alan uçtan yeniden Opsiyonel yapıldığında panel detayı aynı 13 çifti
+  döner. Kapatmak silmedi; R4.
+- **AC-43. [H]** Parça haritası uçtan Zorunlu yapıldığında, haritası olmayan ve zaten **yayında** olan
+  ilan yayında kalır ve detayı `200` döner.
+- **AC-44. [H]** AC-43'ün aracı panel listesinde "eksik bilgi" işareti taşır.
+- **AC-45. [H]** AC-43'ten sonra haritası olmayan **taslak** bir ilan yayına alınmak istendiğinde
+  `PublishErrors.RequiredField` ile reddedilir ve `fields` `paint_change_map` taşır.
+
+### Önbellek
+
+- **AC-46. [H]** Herkese açık `field-settings`, ilan detayı ve panel `field-settings` yanıtları
+  `Cache-Control: no-store` taşır. Hiçbiri `ETag` taşımaz.
+- **AC-47. [H]** Vitrin liste yanıtının `Cache-Control` başlığı main ile aynıdır: bugün yok.
+
+### Panel ekranı
+
+- **AC-48. [V]** Yönetici oturumunda menüde "Araç alanları" bağlantısı vardır. Satış danışmanı ve
+  içerik editörü oturumunda yoktur.
+- **AC-49. [V]** Satış danışmanı `/admin/field-settings` adresini doğrudan açtığında `admin-no-access`
+  görünür ve `field-settings` isteği hiç gitmez.
+- **AC-50. [V]** Yükleniyor durumunda iki kart iskeleti görünür. Okuma hatasında `ErrorState` ve
+  "Yeniden dene" görünür; "Yeniden dene" isteği tekrar gönderir.
+- **AC-51. [V]** Her kartta iki `fieldset` vardır ve her biri adını `legend`'dan alır: "Araç formunda" ve
+  "Vitrinde". Form durumu üç, görünürlük iki radyo taşır.
+- **AC-52. [V]** `canBePublic:false` olan tramerin görünürlük radyoları devre dışıdır ve "Bu bilgi vitrinde
+  gösterilemez." açıklaması `aria-describedby` ile gruba bağlıdır.
+- **AC-53. [V]** Parça haritasında "Kapalı" seçildiğinde görünürlük radyoları devre dışı olur ve "Alan
+  kapalıyken vitrinde görünmez." görünür. Seçili görünürlük değişmez. Kaydedilen gövde
+  `publicVisibility:"visible"` taşır.
+- **AC-54. [V]** Bilgi satırı `vehiclesWithValue` 0, 1 ve 2 için tr/en/ar'da ICU çoğuluyla doğru biçimi
+  basar. Arapçada 2 için çift biçimi kullanılır.
+- **AC-55. [V]** "Zorunlu" seçildiğinde zorunluluk notu görünür. Başka seçime geçince kaybolur.
+- **AC-56. [V]** Seçim kayıtlı değerle aynıyken "Kaydet" devre dışıdır. Bir radyo değişince etkinleşir,
+  geri alınınca yeniden devre dışı olur.
+- **AC-57. [V]** Başarılı kayıttan sonra canlı bölgede "Kaydedildi" görünür. Aynı kartın ikinci kaydı
+  yanıttaki yeni `version`'ı gönderir.
+- **AC-58. [V]** `409` yanıtında kartta 409 metni ve "Yeniden yükle" görünür. "Yeniden yükle" listeyi
+  yeniden okur ve seçimi sunucu değerine döndürür.
+- **AC-59. [V]** `422 field_setting.public_unsupported`, `invalid_form_state` ve `request.invalid_body`
+  her biri kartın genel hata satırında kendi çevirisiyle görünür. Bilinmeyen bir kod genel hata metnine
+  düşer.
+- **AC-60. [V]** Bir kartın hatası öbür kartta görünmez. Bir kartın kaydı öbür kartın seçimini
+  sıfırlamaz.
+- **AC-61. [E]** Gerçek yığında Yönetici parça haritasını panelden Gizli yapar. Vitrinde haritalı bir
+  ilanın detay sayfası yenilendiğinde harita bölümü yoktur. Panelden Görünür yapılıp yenilendiğinde
+  bölüm geri gelir. Arada ilan kaydedilmez.
+- **AC-62. [E]** AC-61'in ekranı panel dili `ar` iken sağdan sola dizilir: kartın hesaplanan
+  `direction` değeri `rtl`'dir ve radyo düğmesi etiketinin satır başı tarafındadır (Range ile ölçülür,
+  `blok-kutu-hizayi-olcmez`). Görsel kanıt vardır.
+
+### İlk paket ve belgeler
+
+- **AC-63. [Ö]** Vitrin ilk paketi (`0024` AC-55 tanımı) head'de main'e göre JS ve CSS gzip olarak
+  **≤ +16 B** büyür. Ölçüm PR'da head commit'te alınır.
+- **AC-64. [Ö]** Vitrin giriş JS dosyasında `/api/admin/catalog/field-settings` ve "Araç alanları"
+  dizeleri 0 kez geçer.
+- **AC-65. [A]** Yeni migration yalnız VehicleCatalog şemasına dokunur ve `version` kolonunu
+  `DEFAULT 1` ile ekler. Var olan üç satır migration sonrası `version = 1` taşır.
+- **AC-66. [V]** Panel kataloğunda D13'ün anahtarları tr/en/ar üçünde de vardır; eksik anahtar
+  kontrolü yeşildir.
+- **AC-67. [A]** Vitrin kanalı kararı tek fonksiyondadır. `VitrinTipKapisiTests` ve yazma ucu aynı
+  fonksiyonu çağırır; `VitrinTipKapisiTests` dosyasında `FieldValueKind.LocalizedText or` deseni
+  geçmez.
+
+---
+
+## Definition of Done
+
+- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
+- [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0030-ac<n>.png`):
+      ekran, devre dışı tramer, Kapalı hâli, 409, okuma hatası ve `ar` görüntüsü (AC-62).
+- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil. Host testleri ortamı açıkça kurar (`0029` D9).
+- [ ] <!-- DoD:T4 --> Mimari testler yeşil; AC-35 ve AC-67 dahil.
+- [ ] <!-- DoD:T5 --> Yeni migration (`version` kolonu) yalnız VehicleCatalog şemasına dokunuyor (AC-65).
+- [ ] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
+- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok** (form durumu ve görünürlük `architecture.md` § 4'te tanımlı).
+- [ ] <!-- DoD:T8 --> `docs/architecture.md` § 4 ve § 7 Karar Defteri güncellendi (D14).
+- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
+- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+      testleri okudu ve bulgularını verdi (`docs/roles/qa.md`).
+- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı.
+- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
+- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç) ve spec `specs/done/` klasörüne
+      taşındı; ardından `tests/Architecture.Tests`in TAMAMI koşturuldu.
+- [ ] **D8 geçiş sayımı** (salt okunur, geliştirme yığınında ve PR'da raporlanır): araçta parça haritası
+      değeri var ama yayındaki okuma modeli satırında `paint_change_map IS NULL` olan ilan sayısı.
+      Beklenen 0. Sıfır değilse tek seferlik yeniden yansıtma Proje Yöneticisi kararıdır.
+- [ ] **AC-31 main/head ölçümü** PR'da: main'de kırmızı (harita `null`), head'de yeşil.
+- [ ] `docs/deploy.md` madde 7 ve `docs/conventions.md` § 5 hata kodları eklendi (D9, D14).
+
+---
+
+## SCORECARD
+
+| Ölçüt | Değer | Not |
+|---|---|---|
+| **Kriterler önce `main`'de miydi?** | | |
+| **Kriter sayısı: önce → bugün** | → | |
+| **Spec revizyon sayısı** | | |
+| **Düzeltme turu sayısı** | | |
+| **Dış bulgu (gerçek/gürültü)** | / | |
+| **Uygulama içi bulgu** | | |
+| **Regresyon sayısı** | | |
+| **Kaçan hata** | | |
+
+**Bu spec'ten çıkarılan ders:**
