@@ -132,6 +132,9 @@ public sealed class MetinKuraliTests
             double[] sureler = new double[5];
             for (int i = 0; i < sureler.Length; i++)
             {
+                // Önceki tekrarın ayırdığı büyük dize bu tekrarın ölçüsüne GC olarak girmesin (CI'da ölçüldü).
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
                 long once = Stopwatch.GetTimestamp();
                 TextRule.Check(deger, TextKind.MultiLine);
                 sureler[i] = Stopwatch.GetElapsedTime(once).TotalMilliseconds;
@@ -173,6 +176,9 @@ public sealed class MetinKuraliTests
             double[] sureler = new double[5];
             for (int i = 0; i < sureler.Length; i++)
             {
+                // Önceki tekrarın ayırdığı büyük dize bu tekrarın ölçüsüne GC olarak girmesin (CI'da ölçüldü).
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
                 long once = Stopwatch.GetTimestamp();
                 TextRule.Check(deger, TextKind.MultiLine);
                 sureler[i] = Stopwatch.GetElapsedTime(once).TotalMilliseconds;

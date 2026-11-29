@@ -411,7 +411,13 @@ public sealed class BaglamaOrtami : IAsyncLifetime
             });
             if (kestrel)
             {
-                builder.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2_000);
+                builder.ConfigureKestrel(options =>
+                {
+                    options.Limits.MaxRequestBodySize = 2_000;
+                    // Rastgele port AÇIKÇA: `UseKestrel(0)` paralel kurulumda uygulanmayıp varsayılan 5000'e
+                    // düşebiliyordu ve macOS'ta 5000'i AirPlay tutuyor (ölçüldü: "address already in use").
+                    options.Listen(System.Net.IPAddress.Loopback, 0);
+                });
             }
 
             builder.ConfigureTestServices(services => services.AddSingleton<IClock>(saat));

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace CarGallery.BuildingBlocks.Text;
 
@@ -133,9 +134,40 @@ public static class TextRule
         return new TextCheck(normalized, trimmed, !visible, null);
     }
 
-    /// <summary>D3 — CRLF ve tek başına CR → LF. CR yoksa aynı dize örneği döner.</summary>
-    private static string Normalize(string value, bool hasCarriageReturn) =>
-        hasCarriageReturn ? value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') : value;
+    /// <summary>
+    /// D3 — CRLF ve tek başına CR → LF. CR yoksa aynı dize örneği döner. Tek geçiş ve tek ayırma (QA 2 notu,
+    /// AC-58 başarı yolu): iki ardışık <c>Replace</c> büyük değerde iki tam kopya ayırıyordu.
+    /// </summary>
+    private static string Normalize(string value, bool hasCarriageReturn)
+    {
+        if (!hasCarriageReturn)
+        {
+            return value;
+        }
+
+        StringBuilder normalized = new(value.Length);
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            char c = value[i];
+
+            if (c == '\r')
+            {
+                normalized.Append('\n');
+
+                if (i + 1 < value.Length && value[i + 1] == '\n')
+                {
+                    i++;
+                }
+
+                continue;
+            }
+
+            normalized.Append(c);
+        }
+
+        return normalized.ToString();
+    }
 
     private static readonly char[] TrimCharacters = [' ', '\t', '\n', '\r', '\u00A0', '\u1680', '\u2000', '\u2001', '\u2002', '\u2003', '\u2004', '\u2005', '\u2006', '\u2007', '\u2008', '\u2009', '\u200A', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000'];
 
