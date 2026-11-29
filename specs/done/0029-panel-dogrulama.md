@@ -884,6 +884,10 @@ olsun?** (D11)
     büyüme). Oran iki medyan arasındadır, tek ölçümler arasında değil.
 
   Test tek koşuda tek ölçüme dayanmaz.
+
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29, #150'nin CI'ı: medyan 3,9× ile kırıldı:)* ölçü **min / 7 tekrar**:
+  oran 7 tekrarın **en küçükleri** arasındadır, her tekrar kuralı 8 kez çağırır (ölçülen süre 10 ms ölçeğinde
+  kalmaz). Oran sınırı 3×, 1 sn kaba eşiği tek çağrı içindir. Başarı yolu testi aynı ölçüyü kullanır.
 - **AC-59.** *(d)* 400 karakterlik, ortasında U+0000 bulunan tr adres (sınır 300) `422` döner ve
   `address.tr` = **`text.invalid_characters`**'tır, `branch.address_too_long` değildir. 400 karakterlik,
   yasak karaktersiz adres `branch.address_too_long`'dur.
@@ -976,7 +980,7 @@ olsun?** (D11)
 | **Dış bulgu (gerçek/gürültü)** | 4 / 3 | QA 2: 0 engelleyici / 1 önemli (istek günlüğü bastırması sağlayıcıya özgü config ile aşılıyordu; deploy.md iddiası yanlıştı) / 3 küçük (sözlük anahtarı `field`'a ve günlüğe; Content kural hatasında slug tekillik sorgusu; yasak karakterli anahtar yanıtta geri dönüyor — önceden var). |
 | **Uygulama içi bulgu** | 8 | P0: çerçeve ölçümü (415/413 fırlatılmıyor, 413 yalnız Kestrel'de) · barrel temizlik kodunu vitrin girişine taşıyordu (+734 B) · Hosting.Diagnostics URL'yi sorgu dizesiyle yazıyor · yarım vekil telde STJ'de düşüyor · Kestrel `%00`'ı uygulamadan önce reddediyor · SSS düzenleyicisi reddi sessizce yutuyordu (main'de de) · şube formu hata sonrası odak taşımıyordu · AC-58 başarı yolu LOH çöpüyle 4,9× (tek geçişli Normalize). |
 | **Regresyon sayısı** | 0 | Tablo dışı kırılma yok; QA 2 turunda bilerek değişen testler PM kararıyla tabloya eklendi. |
-| **Kaçan hata** | **izleniyor** | Merge 2026-11-29 (`a7ac02a`). |
+| **Kaçan hata** | **izleniyor** | Merge 2026-11-29 (`a7ac02a`). 2026-11-29: AC-58 oran testi CI'da kırılgan (#150), düzeltme #151. |
 
 **Bu spec'ten çıkarılan ders:**
 
