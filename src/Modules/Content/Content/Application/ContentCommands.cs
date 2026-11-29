@@ -362,6 +362,10 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
     {
         FieldErrors errors = new();
 
+        // `0029` B7 (QA 2 BULGU-3) — veritabanına giden tekillik denetimi bütün bellek içi denetimlerden SONRA
+        // ve yalnız hiçbiri hata vermediyse koşar: yanıt ya bellek içi hataları ya da tekillik hatasını taşır.
+        List<(string Locale, string Slug)> tekillik = [];
+
         foreach (PageTextInput input in texts)
         {
             if (!locales.IsEnabled(input.Locale))
@@ -418,9 +422,9 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
                     errors.Add($"{onek}.slug", slugError);
                     slugHatali = true;
                 }
-                else if (await SlugTakenAsync(page.Id, onek, slug, cancellationToken))
+                else
                 {
-                    errors.Add($"{onek}.slug", ContentErrors.SlugTaken);
+                    tekillik.Add((onek, slug));
                 }
             }
 
@@ -440,6 +444,17 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
                 if (slug.Length == 0 && !slugHatali)
                 {
                     errors.Add($"{onek}.slug", ContentErrors.FieldRequired);
+                }
+            }
+        }
+
+        if (!errors.Any)
+        {
+            foreach ((string onek, string slug) in tekillik)
+            {
+                if (await SlugTakenAsync(page.Id, onek, slug, cancellationToken))
+                {
+                    errors.Add($"{onek}.slug", ContentErrors.SlugTaken);
                 }
             }
         }

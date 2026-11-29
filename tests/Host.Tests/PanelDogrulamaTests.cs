@@ -235,6 +235,33 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
         Assert.Equal(Gecersiz, (await Hata422Async(await SayfaAcAsync("Hakkımızda", "a\u0000b"))).GetProperty("tr.body").GetString());
     }
 
+    [Fact(DisplayName = "0029/B7 (QA 2 BULGU-3): A sayfasının slug'ını alan B sayfasında başlık NUL iken yanıt yalnız tr.title = text.invalid_characters; slug_taken yok ve o istekte tekillik sorgusu yok (EF komut kaydı); başlık temizken slug_taken ve sorgu var")]
+    public async Task Icerik_TekillikBellekIcidenSonra()
+    {
+        string slug = Benzersiz("ab-sayfasi");
+        Task<HttpResponseMessage> Ac(string baslik) => Yonetici.PostAsJsonAsync($"{AdminSurface.RoutePrefix}/content/pages", new JsonObject
+        {
+            ["locales"] = new JsonArray(new JsonObject { ["locale"] = "tr", ["title"] = baslik, ["body"] = "x", ["slug"] = slug }),
+        });
+        Assert.Equal(HttpStatusCode.Created, (await Ac("A sayfası")).StatusCode);
+        BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu("Production");
+
+        int once = gunluk.Kuyruk.Count;
+        JsonElement hata = await Hata422Async(await Ac("B\u0000sayfası"));
+        string[] kayitlar = [.. gunluk.Kuyruk.Skip(once)];
+
+        Assert.Equal("tr.title", hata.GetProperty("fields").GetString());
+        Assert.Equal(Gecersiz, hata.GetProperty("tr.title").GetString());
+        Assert.False(hata.TryGetProperty("tr.slug", out _));
+        Assert.DoesNotContain(kayitlar, kayit => EfKomutu(kayit, "content."));
+
+        // Olumlu denetim: başlık temizken aynı istek tekillik sorgusunu yapar ve slug_taken döner.
+        once = gunluk.Kuyruk.Count;
+        JsonElement tekil = await Hata422Async(await Ac("B sayfası"));
+        Assert.Equal("content.slug_taken", tekil.GetProperty("tr.slug").GetString());
+        Assert.Contains(gunluk.Kuyruk.Skip(once), kayit => EfKomutu(kayit, "content."));
+    }
+
     [Fact(DisplayName = "0029/AC-64: içerik başlığı 'Hakkımızda\\t' kabul edilir ve saklanan değer main'deki gibi kırpılmamış")]
     public async Task Icerik_KenarSekme()
     {
