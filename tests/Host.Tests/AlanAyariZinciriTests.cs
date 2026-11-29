@@ -125,12 +125,13 @@ public sealed class AlanAyariZinciriTests(BaglamaOrtami ortam) : IClassFixture<B
     public async Task Kaydedilir_TramerZorunlu_Gunluk()
     {
         BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu("Production");
-        int once = gunluk.Kuyruk.Count;
         try
         {
-            await OkAsync(await PutAsync(Yonetici, Tramer, Govde("required", "hidden", 1)));
+            (HttpRequestMessage istek, string iz) = BaglamaOrtami.Izli(HttpMethod.Put, $"{Ayarlar}/{Tramer}", Json(Govde("required", "hidden", 1)));
+            await OkAsync(await Yonetici.SendAsync(istek));
 
-            string[] kayitlar = [.. gunluk.Kuyruk.Skip(once).Where(kayit => kayit.Contains("Alan ayarı değişti", StringComparison.Ordinal))];
+            // Yalnız BU isteğin kayıtları (`0029` #153 dersi: zaman penceresi değil, isteğin TraceId'si).
+            string[] kayitlar = [.. gunluk.Kuyruk.Where(kayit => BaglamaOrtami.IstegeAit(kayit, iz) && kayit.Contains("Alan ayarı değişti", StringComparison.Ordinal))];
             string kayit = Assert.Single(kayitlar);
             Assert.StartsWith("Information ", kayit, StringComparison.Ordinal);
             Assert.Contains($"{Tramer} optional/hidden → required/hidden", kayit, StringComparison.Ordinal);
@@ -149,13 +150,14 @@ public sealed class AlanAyariZinciriTests(BaglamaOrtami ortam) : IClassFixture<B
     public async Task DegisiklikYok()
     {
         BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu("Production");
-        int once = gunluk.Kuyruk.Count;
+        (HttpRequestMessage istek, string iz) = BaglamaOrtami.Izli(HttpMethod.Put, $"{Ayarlar}/{Harita}", Json(Govde("optional", "visible", 1)));
 
-        JsonElement satir = await OkAsync(await PutAsync(Yonetici, Harita, Govde("optional", "visible", 1)));
+        JsonElement satir = await OkAsync(await Yonetici.SendAsync(istek));
 
         Assert.Equal(1, satir.GetProperty("version").GetInt32());
         Assert.Equal(1, (await PanelSatiriAsync(Harita)).GetProperty("version").GetInt32());
-        Assert.DoesNotContain(gunluk.Kuyruk.Skip(once), kayit => kayit.Contains("Alan ayarı değişti", StringComparison.Ordinal));
+        Assert.Contains(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, iz));
+        Assert.DoesNotContain(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, iz) && kayit.Contains("Alan ayarı değişti", StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "0030/AC-24: isFilterable:true taşıyan geçerli gövde 200; herkese açık uç parça haritası için isFilterable:false")]
@@ -199,18 +201,19 @@ public sealed class AlanAyariZinciriTests(BaglamaOrtami ortam) : IClassFixture<B
 
         foreach (string anahtar in new[] { "a%0Ab", "a%1Fb", "a%E2%80%8Bb", "warranty_status" })
         {
-            int once = gunluk.Kuyruk.Count;
-            HttpResponseMessage yanit = await yonetici.PutAsync(new Uri($"{Ayarlar}/{anahtar}", UriKind.Relative), Json(Govde("optional", "visible", 1)));
+            (HttpRequestMessage istek, string iz) = BaglamaOrtami.Izli(HttpMethod.Put, $"{Ayarlar}/{anahtar}", Json(Govde("optional", "visible", 1)));
+            HttpResponseMessage yanit = await yonetici.SendAsync(istek);
 
             Assert.True(yanit.StatusCode == HttpStatusCode.NotFound, $"{anahtar}: {(int)yanit.StatusCode} {await yanit.Content.ReadAsStringAsync()}");
             Assert.Equal("field_setting.not_found", await KodAsync(yanit));
-            Assert.DoesNotContain(gunluk.Kuyruk.Skip(once), kayit => AyarKomutu(kayit));
+            // Yalnız BU isteğin kayıtları (`0029` #153): arka plan servisinin aynı anda yaptığı sorgu sayılmaz.
+            Assert.DoesNotContain(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, iz) && AyarKomutu(kayit));
         }
 
-        // Olumlu denetim: aynı günlük, defterdeki anahtarın ayar sorgusunu YAKALIYOR (ölçü boş geçmiyor).
-        int sonra = gunluk.Kuyruk.Count;
-        await OkAsync(await yonetici.PutAsync(new Uri($"{Ayarlar}/{Harita}", UriKind.Relative), Json(Govde("optional", "visible", 1))));
-        Assert.Contains(gunluk.Kuyruk.Skip(sonra), kayit => AyarKomutu(kayit));
+        // Olumlu denetim: aynı süzgeç, defterdeki anahtarın ayar sorgusunu YAKALIYOR (ölçü boş geçmiyor).
+        (HttpRequestMessage olumlu, string olumluIz) = BaglamaOrtami.Izli(HttpMethod.Put, $"{Ayarlar}/{Harita}", Json(Govde("optional", "visible", 1)));
+        await OkAsync(await yonetici.SendAsync(olumlu));
+        Assert.Contains(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, olumluIz) && AyarKomutu(kayit));
     }
 
     [Fact(DisplayName = "0030/AC-16: formState \"Closed\", \"kapali\", null ve yokluk ayrı ayrı 422 field_setting.invalid_form_state, field formState")]
@@ -588,14 +591,24 @@ public sealed class AlanAyariZinciriTests(BaglamaOrtami ortam) : IClassFixture<B
         // Olumlu denetim: oturum Kestrel'de GEÇERLİ (400 yetkiden doğmuyor).
         Assert.Equal(HttpStatusCode.OK, (await kestrel.GetAsync(new Uri(Ayarlar, UriKind.Relative))).StatusCode);
 
-        int baslangic = gunluk.Kuyruk.Count;
-        HttpResponseMessage yanit = await kestrel.PutAsync(new Uri($"{Ayarlar}/a%00b", UriKind.Relative), Json(Govde("closed", "visible", 1)));
+        // Ölçü isteğe bağlı (`0029` #153): Kestrel `%00`'ı uygulamadan ÖNCE reddeder, yani bu isteğin
+        // TraceId'sini ve yolunu taşıyan HİÇBİR uygulama kaydı (istek kapsamı, uç seçimi, işleyici, 500) olmamalı.
+        // Zaman penceresi yok: aynı anda koşan arka plan servisinin kaydı bu kimliği taşımaz.
+        (HttpRequestMessage istek, string iz) = BaglamaOrtami.Izli(HttpMethod.Put, $"{Ayarlar}/a%00b", Json(Govde("closed", "visible", 1)));
+        HttpResponseMessage yanit = await kestrel.SendAsync(istek);
 
         Assert.Equal(HttpStatusCode.BadRequest, yanit.StatusCode);
-        string[] kayitlar = [.. gunluk.Kuyruk.Skip(baslangic)];
-        Assert.DoesNotContain(kayitlar, kayit => kayit.Contains("SaveFieldSetting", StringComparison.Ordinal) || kayit.Contains("field-settings/{fieldKey}", StringComparison.Ordinal));
-        Assert.DoesNotContain(kayitlar, kayit => kayit.Contains(" 500 ", StringComparison.Ordinal) || kayit.StartsWith("Error ", StringComparison.Ordinal));
+        Assert.DoesNotContain(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, iz));
+        // Kestrel'de istek kapsamı yolu kodlanmış hâliyle yazar (`a%01b`; olumlu denetimde ölçüldü).
+        Assert.DoesNotContain(gunluk.Kuyruk, kayit => kayit.Contains($"RequestPath:{Ayarlar}/a%00b", StringComparison.Ordinal));
         Assert.Equal(once, await TumSatirlarAsync());
+
+        // Olumlu denetim: uygulamaya ULAŞAN bir istek (`%01`, 404) aynı süzgeçte kayıt bırakır — işleyici kaydı ve
+        // istek kapsamı görünür; yani yukarıdaki yokluk ölçüsü boş geçmiyor.
+        (HttpRequestMessage olumlu, string olumluIz) = BaglamaOrtami.Izli(HttpMethod.Put, $"{Ayarlar}/a%01b", Json(Govde("closed", "visible", 1)));
+        Assert.Equal(HttpStatusCode.NotFound, (await kestrel.SendAsync(olumlu)).StatusCode);
+        Assert.Contains(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, olumluIz) && kayit.Contains(UcSablonu, StringComparison.Ordinal));
+        Assert.Contains(gunluk.Kuyruk, kayit => kayit.Contains($"RequestPath:{Ayarlar}/a%01b", StringComparison.Ordinal));
     }
 
     // ================================================================= yardımcılar
@@ -631,6 +644,9 @@ public sealed class AlanAyariZinciriTests(BaglamaOrtami ortam) : IClassFixture<B
         JsonElement govde = JsonDocument.Parse(metin).RootElement;
         Assert.Equal((kod, alan), (govde.GetProperty("errorCode").GetString(), govde.GetProperty("field").GetString()));
     }
+
+    /// <summary>Yazma ucunun yönlendirme kaydındaki görünen adı (uç seçimi ve işleyici kayıtları bunu taşır).</summary>
+    private const string UcSablonu = "PUT /api/admin/catalog/field-settings/{fieldKey}";
 
     private static bool AyarKomutu(string kayit) =>
         kayit.Contains("Microsoft.EntityFrameworkCore.Database.Command", StringComparison.Ordinal)
