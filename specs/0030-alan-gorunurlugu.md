@@ -270,6 +270,12 @@ Kod `main` @ `bf94430` üzerinde okundu.
     deyiminde tablo adı yok, yanlış pozitif vermez.
   - Bilinen sınır (kapının yorumunda yazılır): SQL iki ayrı deyimde parça parça kurulursa kapı görmez.
   - Migration dosyaları (`/Migrations/`) muaf. İhlal dosya adıyla söylenir.
+  - *(Proje Yöneticisi kararı, 2026-11-29:)* tanımlayan `Infrastructure/ReadModel/ShowcaseListing.cs`
+    dördüncü izinli yerdir, yalnız üye tanımı için (`PropertyDeclarationSyntax.Identifier`); aynı dosyada adı
+    okuyan bir `IdentifierNameSyntax` ihlaldir (AC-35 AP-08 notu).
+  - *(Proje Yöneticisi kararı:)* paket yalnız `Architecture.Tests`'e, sürüm sabit ve SDK'nın Roslyn'iyle
+    uyumlu (MIT, üretim bağımlılığı değil). `testing.md`'ye bir satır; derleme süresi farkı yerelde ve CI'da
+    PR'a yazılır.
   - Reddedilen yöntem: `CodeLines` + `;` ile deyim bölme. Paket gerektirmez, ama dize içindeki `;` deyimi
     böler ve tablo ile kolon ayrı parçaya düşerse ihlal görünmez.
 - **P6 — Önbellek (D9).** Üç uç `Cache-Control: no-store` yazar; liste ucu dokunulmaz. `deploy.md` madde 7,
@@ -310,8 +316,9 @@ Kod `main` @ `bf94430` üzerinde okundu.
   doğrudan yoldan içe aktarılır (`0029` barrel dersi). İlk paket head commit'te ölçülür.
 - **P13 — Ölçümler.**
   - AC-31: aynı Host testi `main`'in temiz bir worktree'sinde koşar (kırmızı), head'de yeşil; çıktı PR'da.
-  - D8 geçiş sayımı: 5132'nin veritabanında ve 5080'in veritabanında `default_transaction_read_only`
-    oturumunda yalnız `SELECT` (0029 P11 deseni).
+  - D8 geçiş sayımı: 5132'nin veritabanında ve *(Proje Yöneticisi kararı)* 5080'in veritabanında
+    `default_transaction_read_only` + `BEGIN READ ONLY` oturumunda yalnız `SELECT` (0029 P11 deseni). Veri
+    yazılmaz; sonuç PR'a.
   - Süre ölçen test yok. Yazılırsa `0029` AC-58 dersi: en küçük değer, büyük boy.
 - **P14 — Tam e2e:** `mobil` + `masaustu` + `ortak-ayar`, koşular arası ≥ 40 sn.
 
@@ -866,6 +873,11 @@ Bilgi hiçbir durumda silinmez.
 
   Ham SQL'de `showcase_listing_optional_values` tablo adı ve tablo bağlamındaki `paint_change_map`
   kolonu da yalnız bu yerlerde ve migration'larda geçer. Yorum satırları sayılmaz.
+
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29, plan turu:)* üyeleri **tanımlayan**
+  `Infrastructure/ReadModel/ShowcaseListing.cs` dördüncü izinli yerdir, ama yalnız üye tanımı için: o dosyada
+  iki adı okuyan bir ifade de ihlaldir. Negatif kanıt (AC-70'e ek): aynı dosyaya okuyan bir satır eklenince
+  kapı kırmızı verir.
 - **AC-36. [H]** Parça haritası Kapalı, Gizli ve Görünür hâllerinde herkese açık `field-settings`
   `body_type` için `isFilterable:true` döndürmeye devam eder ve `?bodyType=sedan` liste sonucu üç
   hâlde aynıdır.
