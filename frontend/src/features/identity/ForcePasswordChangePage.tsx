@@ -6,6 +6,8 @@ import { Button, Card, EmptyState } from '../../shared/ui'
 // `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
 import { PanelField } from '../../shared/ui/PanelField'
 import { messageKeyFor } from './loginFormState'
+import { leaveIfSessionLost } from '../../shared/lib/adminSession'
+import { returnTarget } from '../../shared/lib/adminSession'
 
 /** Sunucunun yapılandırılan asgari uzunluğu; uç yalnız ipucu metninde kullanır. */
 const MINIMUM_PASSWORD_LENGTH = 12
@@ -38,7 +40,8 @@ export function ForcePasswordChangePage() {
           title={t('password.changed.title')}
           description={t('password.changed.body')}
           action={
-            <a className="ui-button ui-button--secondary" href="/admin">
+            // `0031` D5/D11 — bulunulan adres; elle yazılmış `/admin` kalktı (AC-21, AC-22).
+            <a className="ui-button ui-button--secondary" href={returnTarget()}>
               {t('password.changed.action')}
             </a>
           }
@@ -56,6 +59,10 @@ export function ForcePasswordChangePage() {
       await changeOwnPassword(current, next, locale)
       setPhase({ kind: 'changed' })
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       setPhase({ kind: 'failed', messageKey: messageKeyFor(errorCode, 'password.error', locale) })

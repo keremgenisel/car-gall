@@ -15,6 +15,7 @@ import { fieldErrorKey, fieldErrorsOf, isConflict, failedKey } from './contentEr
 import { codePointLength } from './homeTextCount'
 import { cleanInputValue } from '../../../shared/lib/cleanText'
 import { cleanLoaded } from '../../../shared/lib/cleanText'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -107,6 +108,10 @@ export function HomeTextsPage() {
         )
       })
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setLoad({ kind: 'error' })
         }
@@ -167,6 +172,10 @@ export function HomeTextsPage() {
       setLoad({ kind: 'ready', texts: { version: next, locales: texts } })
       setBanner({ kind: 'saved' })
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       if (isConflict(cause)) {
         setBanner({ kind: 'conflict' })
       } else {

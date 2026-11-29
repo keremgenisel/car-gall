@@ -53,9 +53,13 @@ export function fetchVehicles(
    * hiçbir şey yapmamış görünür.
    */
   includeArchived = false,
+  /** `0031` D16 — Pano'nun son araçlar kutusu (5). Verilmezse sunucunun varsayılanı. */
+  pageSize?: number,
 ): Promise<PagedResult<VehicleAdminListItem>> {
+  const size = pageSize === undefined ? '' : `&pageSize=${pageSize}`
+
   return getJson<PagedResult<VehicleAdminListItem>>(
-    `${ADMIN_VEHICLES}?locale=${locale}&page=${page}&sort=${sort}&archived=${includeArchived}`,
+    `${ADMIN_VEHICLES}?locale=${locale}&page=${page}&sort=${sort}&archived=${includeArchived}${size}`,
     locale,
     signal,
   )

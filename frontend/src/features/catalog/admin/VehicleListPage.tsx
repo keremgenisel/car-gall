@@ -20,6 +20,7 @@ import { codeKey } from './vehicleFormState'
 import { BulkActionBar } from './BulkActionBar'
 import { retainVisible, selectionOf } from './bulkActionState'
 import { canFeature, messageKey } from './listingActionState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -98,6 +99,10 @@ export function VehicleListPage() {
           return
         }
 
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         setResult({ key: requestKey, value: { kind: 'error' } })
       })
 
@@ -171,6 +176,10 @@ export function VehicleListPage() {
       await applyListingFeature(vehicleId, featured, locale)
       setReloadToken((token) => token + 1)
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const hata = cause instanceof ApiError ? cause : null
 
       setOneCikarmaHatasi({

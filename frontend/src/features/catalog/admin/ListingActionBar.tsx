@@ -13,6 +13,7 @@ import {
   missingFieldKeys,
   publishRejectionKeys,
 } from './listingActionState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Durum =
   | { readonly kind: 'idle' }
@@ -78,6 +79,10 @@ export function ListingActionBar({
       setDurum({ kind: 'done' })
       onApplied()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const hata = cause instanceof ApiError ? cause : null
 
       setDurum({

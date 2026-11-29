@@ -13,6 +13,7 @@ import { adminPath } from '../../../shared/lib/route'
 import { Badge, Button, Dialog, EmptyState, ErrorState, Skeleton } from '../../../shared/ui'
 import { fieldErrorKey, fieldErrorsOf, isConflict, failedKey } from './contentErrors'
 import { cleanInputValue, cleanLoaded } from '../../../shared/lib/cleanText'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -60,6 +61,10 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
       })
       .catch((cause: unknown) => {
         if (cause instanceof DOMException && cause.name === 'AbortError') {
+          return
+        }
+
+        if (leaveIfSessionLost(cause)) {
           return
         }
 
@@ -144,6 +149,10 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
       setBanner({ kind: 'saved' })
       setReload((value) => value + 1)
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       if (isConflict(cause)) {
         // R10 — başkası değiştirdi: uyar ve güncel hâli yeniden yükle (AC-31).
         setBanner({ kind: 'conflict' })
@@ -356,6 +365,10 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
                   await deletePage(page.id, page.version, locale)
                   window.location.assign(adminPath('content'))
                 } catch (cause) {
+                  if (leaveIfSessionLost(cause)) {
+                    return
+                  }
+
                   setBanner(
                     isConflict(cause)
                       ? { kind: 'conflict' }

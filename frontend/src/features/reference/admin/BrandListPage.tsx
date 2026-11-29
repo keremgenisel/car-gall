@@ -11,6 +11,7 @@ import { Badge, Button, EmptyState, ErrorState, Skeleton } from '../../../shared
 import { ReferenceBanner, type BannerState } from './ReferenceBanner'
 import { ReferenceField } from './ReferenceField'
 import { rejectionOf } from './referenceForm'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -40,6 +41,10 @@ export function BrandListPage() {
     fetchAdminBrands(locale, controller.signal)
       .then((brands) => setLoad({ kind: 'ready', brands }))
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setLoad({ kind: 'error' })
         }
@@ -61,6 +66,10 @@ export function BrandListPage() {
       setBanner({ kind: 'saved', messageKey: 'reference.brands.added' })
       refresh()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const rejection = rejectionOf(cause, locale)
       if (rejection.kind === 'field') {
         setNameError(rejection.messageKey)
@@ -79,6 +88,10 @@ export function BrandListPage() {
       await setBrandShowOnHome(brand.id, brand.version, !brand.showOnHome, locale)
       refresh()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const rejection = rejectionOf(cause, locale)
       setBanner(
         rejection.kind === 'field'

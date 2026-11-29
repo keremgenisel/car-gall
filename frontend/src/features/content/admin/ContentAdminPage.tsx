@@ -17,6 +17,7 @@ import { adminPath, contentEditPath } from '../../../shared/lib/route'
 import { Badge, Button, Dialog, EmptyState, ErrorState, Skeleton } from '../../../shared/ui'
 import { fieldErrorKey, fieldErrorsOf, isConflict, failedKey } from './contentErrors'
 import { cleanInputValue, cleanLoaded } from '../../../shared/lib/cleanText'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Load<T> =
   | { readonly kind: 'loading' }
@@ -38,6 +39,10 @@ export function ContentAdminPage() {
     fetchAdminPages(locale, controller.signal)
       .then((value) => setPages({ kind: 'ready', value }))
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setPages({ kind: 'error' })
         }
@@ -205,6 +210,10 @@ function FaqEditor() {
     fetchAdminFaq(locale, controller.signal)
       .then((value) => setLoad({ kind: 'ready', value }))
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setLoad({ kind: 'error' })
         }
@@ -311,6 +320,10 @@ function FaqEntryRow({
       await action()
       onChanged()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       if (isConflict(cause)) {
         setConflict(true)
         onChanged()

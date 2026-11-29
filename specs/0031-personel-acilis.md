@@ -706,6 +706,7 @@ vitrinde "rezerve" etiketiyle görünüyor.
 | Panel ekranı vitest'leri (`MarkaPaneli`, `GaleriPaneli`, `AracAlanlariPaneli`, `GaleriLogosuPaneli`, `IcerikPaneli`, `AnaSayfaMetinleriPaneli`) | `view` açıkça veriliyor | **Değişmez** | — | — |
 | `evidence-0020`, `0021`, `0022` ve `AracAlanlariPaneli:126` açık adreste `admin-no-access` | — | **Değişmez** (D7) | — | — |
 | Host `OturumBoruHattiTests`, `*ZinciriTests` (`401`) | Uç `401` | **Değişmez** | — | — |
+| `IcerikPaneli.test.tsx:165` `0017/AC-111` — **tablo dışı, Proje Yöneticisi onaylı (2026-11-29, AP-08)** | İçerik Editörü gezinmesi tam liste: `['İki adımlı doğrulama', 'Araçlar']` | Başına `'Pano'` eklenir | D13 | Tarama: panel gezinmesini tam liste sayan başka vitest ya da e2e yok (`getAllByRole('link')`, `nav-link`, `toHaveCount` tarandı; `HomePage`, `kabuk.spec` vitrin) |
 
 ---
 

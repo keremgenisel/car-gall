@@ -279,6 +279,22 @@ export interface VehicleAdminSummary {
    * evren (arşiv bayrağına uyar, sayfadan bağımsız). Vitrin sözleşmelerinde karşılığı yok.
    */
   readonly missingRequiredInfoCount: number
+  /**
+   * `0031` **D17** — arşivde OLMAYAN araçların ilan durumuna göre sayısı. `archived` bayrağından
+   * BAĞIMSIZ (`0012b` D35'e bilinçli istisna); liste ekranında gösterilmez. Dördünün toplamı
+   * `archived=false` özetinin `totalCount`'udur.
+   */
+  readonly statusCounts: VehicleStatusCounts
+  /** `0031` **D17** — arşivdeki araç sayısı; bayraktan bağımsız. */
+  readonly archivedCount: number
+}
+
+/** `0031` D16 — Pano'nun araç sayıları kutusunun dört durum kovası. */
+export interface VehicleStatusCounts {
+  readonly draft: number
+  readonly published: number
+  readonly reserved: number
+  readonly sold: number
 }
 
 /** `0030` **D4** — alanın araç formundaki durumu; kod saklanır, çevirisi uçta. */

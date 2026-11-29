@@ -13,6 +13,7 @@ import { Button } from '../../shared/ui'
 import { PanelField } from '../../shared/ui/PanelField'
 import { ConfirmDialog } from './ConfirmDialog'
 import { passwordFormError, rejectionFor, type StaffAction } from './staffActionState'
+import { leaveIfSessionLost } from '../../shared/lib/adminSession'
 
 /**
  * Bir satırın DÖRT eylemi: 0008 R1–R3'ün üçü ve 0013 R6'nın ikinci adım sıfırlaması.
@@ -84,6 +85,10 @@ export function StaffRowActions({
       close()
       onOutcome({ refresh: true, signedOut: false, messageKey: null })
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
       const status = cause instanceof ApiError ? cause.status : null
       const rejection = rejectionFor(action, errorCode, status, locale)

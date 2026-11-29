@@ -11,6 +11,7 @@ import { DisplayNameFields } from './DisplayNameFields'
 import type { BannerState } from './ReferenceBanner'
 import { ReferenceField } from './ReferenceField'
 import { displayNamesOf, displayNamesPayload, rejectionOf } from './referenceForm'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 interface Props {
   readonly brandId: string
@@ -41,6 +42,10 @@ export function ModelSection({ brandId, models, locales, onChanged, onRejected }
       setName('')
       onChanged()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const rejection = rejectionOf(cause, locale)
       if (rejection.kind === 'field') {
         setNameError(rejection.messageKey)
@@ -62,6 +67,10 @@ export function ModelSection({ brandId, models, locales, onChanged, onRejected }
       )
       onChanged()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const rejection = rejectionOf(cause, locale)
       onRejected(
         rejection.kind === 'field'
@@ -186,6 +195,10 @@ function ModelEditor({
       )
       onSaved()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const rejection = rejectionOf(cause, locale)
       if (rejection.kind === 'field') {
         setErrors({ [rejection.field]: rejection.messageKey })

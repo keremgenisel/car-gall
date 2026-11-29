@@ -22,6 +22,7 @@ import {
   vehicleMessageKey,
   type VehicleFormValues,
 } from './vehicleFormState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Options = ReferenceOptions
 
@@ -87,6 +88,10 @@ export function VehicleFormPage() {
           return
         }
 
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         setLoaded({ key: sourceKey, value: { kind: 'error' } })
       })
 
@@ -137,6 +142,10 @@ export function VehicleFormPage() {
       setValues(EMPTY_VEHICLE_FORM)
       setSubmission({ kind: 'saved' })
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       // AC-43 — girilen bilgiler KAYBOLMAZ: `values` burada hiç ellenmiyor.

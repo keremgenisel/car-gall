@@ -12,6 +12,7 @@ import { DealershipField } from './DealershipField'
 import { GalleryLogoSection } from './GalleryLogoSection'
 import { fieldErrorsOf, isConflict, localizedPayload } from './dealershipForm'
 import { cleanInputValue, cleanLoaded } from '../../../shared/lib/cleanText'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -86,6 +87,10 @@ export function GalleryProfilePage() {
         setRefreshing(false)
       })
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setRefreshing(false)
           setLoad({ kind: 'error' })
@@ -150,6 +155,10 @@ export function GalleryProfilePage() {
       setBanner({ kind: 'saved' })
       setReload((value) => value + 1)
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       if (isConflict(cause)) {
         setBanner({ kind: 'conflict' })
       } else {

@@ -36,6 +36,7 @@ import {
   vehicleMessageKey,
   type VehicleEditValues,
 } from './vehicleFormState'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Options = ReferenceOptions
 
@@ -125,6 +126,10 @@ export function VehicleEditPage({
           return
         }
 
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         // AC-4'ün uç tarafı: bulunamayan araç bir HATA değil, olmayan bir kayıttır ve
         // "tekrar dene" onu getirmez.
         const missing = cause instanceof ApiError && cause.status === 404
@@ -146,6 +151,10 @@ export function VehicleEditPage({
       await updateVehicle(vehicleId, toUpdateRequest(values, sources.detail.color, locale), locale)
       setSubmission({ kind: 'saved' })
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const errorCode = cause instanceof ApiError ? cause.errorCode : 'api.unavailable'
 
       // AC-43'ün düzenlemedeki karşılığı: girilen bilgiler KAYBOLMAZ.

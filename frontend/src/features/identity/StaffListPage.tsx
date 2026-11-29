@@ -3,12 +3,12 @@ import { useLocale } from '../../app/localeContext'
 import { fetchStaff } from '../../shared/api/identity'
 import type { CurrentSession, StaffListItem } from '../../shared/api/types'
 import type { AppLocale } from '../../shared/lib/locale'
-import { adminPath } from '../../shared/lib/route'
 import { Badge } from '../../shared/ui'
 import { AddStaffForm } from './AddStaffForm'
 import { StaffRowActions, type ActionOutcome } from './StaffRowActions'
 import { statusBadgeKey } from './twoFactorState'
 import { StaffListEmpty, StaffListError, StaffListSkeleton } from './states/StaffListStates'
+import { leaveIfSessionLost, returnTarget } from '../../shared/lib/adminSession'
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -74,6 +74,10 @@ export function StaffListPage({ session }: { readonly session: CurrentSession })
           return
         }
 
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         setResult({ key: requestKey, value: { kind: 'error' } })
       })
 
@@ -105,8 +109,8 @@ export function StaffListPage({ session }: { readonly session: CurrentSession })
   function onOutcome(staffId: string, outcome: ActionOutcome) {
     if (outcome.signedOut) {
       // AC-22 — oturum düştüyse gösterilecek bir ekran kalmadı. Tam gezinme, çünkü panelin
-      // dili sunucudan basılıyor (0006 R16).
-      window.location.assign(adminPath())
+      // dili sunucudan basılıyor (0006 R16). `0031` D8 — hedef bulunulan adres (AC-36).
+      window.location.assign(returnTarget())
       return
     }
 

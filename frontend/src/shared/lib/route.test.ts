@@ -73,7 +73,8 @@ describe('parseRoute — favoriler ve karşılaştırma (frontend-003 D1)', () =
 
 describe('parseRoute — panel (0010b D29, 0012a D17)', () => {
   it('panel kökü locale öneki TAŞIMAZ', () => {
-    expect(parseRoute('/admin')).toEqual({ kind: 'admin', view: 'staff' })
+    // `0031` D1 — kök Pano'dur (bilerek değişen test, spec tablosu).
+    expect(parseRoute('/admin')).toEqual({ kind: 'admin', view: 'dashboard' })
   })
 
   it('/admin/vehicles liste, /admin/vehicles/{id} düzenleme rotasıdır', () => {

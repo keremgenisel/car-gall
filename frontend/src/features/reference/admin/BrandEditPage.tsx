@@ -16,6 +16,7 @@ import { ReferenceBanner, type BannerState } from './ReferenceBanner'
 import { ReferenceField } from './ReferenceField'
 import { displayNamesOf, displayNamesPayload, rejectionOf } from './referenceForm'
 import { cleanLoaded } from '../../../shared/lib/cleanText'
+import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -59,6 +60,10 @@ export function BrandEditPage({ brandId }: { readonly brandId: string }) {
         })
       })
       .catch((cause: unknown) => {
+        if (leaveIfSessionLost(cause)) {
+          return
+        }
+
         if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
           setLoad({ kind: 'error' })
         }
@@ -117,6 +122,10 @@ export function BrandEditPage({ brandId }: { readonly brandId: string }) {
       setBanner({ kind: 'saved', messageKey: 'reference.saved' })
       refresh()
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       const rejection = rejectionOf(cause, locale)
       if (rejection.kind === 'field' && field === true) {
         setErrors({ [rejection.field]: rejection.messageKey })

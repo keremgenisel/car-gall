@@ -1,0 +1,94 @@
+/* `0031` D19 — Pano. Bu dosyayı yalnız panel bileşeni içe aktarır: stiller panelin tembel parçasıyla
+   iner, vitrinin giriş CSS'ine girmez (D12). Yalnız mantıksal özellikler (C8). */
+.dashboard__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-5);
+}
+
+.dashboard__tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.dashboard__tile-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dashboard__counts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* D19 — Arapçada da etiket ile sayı aynı satırda; sayı ayrı bir öğe. */
+.dashboard__count {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dashboard__count dt,
+.dashboard__count dd {
+  margin: 0;
+}
+
+.dashboard__count dd {
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: inherit;
+  text-decoration: none;
+}
+
+.dashboard__row:hover .dashboard__row-name,
+.dashboard__row:focus-visible .dashboard__row-name {
+  text-decoration: underline;
+}
+
+.dashboard__row-name {
+  overflow-wrap: anywhere;
+  font-weight: var(--font-weight-semibold);
+}
+
+.dashboard__row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+}
+
+.dashboard__empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.dashboard__link {
+  align-self: flex-start;
+}

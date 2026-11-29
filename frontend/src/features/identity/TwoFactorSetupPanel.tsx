@@ -9,6 +9,7 @@ import { PanelField } from '../../shared/ui/PanelField'
 import { QrCode } from './QrCode'
 import { RecoveryCodeList } from './RecoveryCodeList'
 import { twoFactorInputError, twoFactorMessageKey } from './twoFactorState'
+import { leaveIfSessionLost } from '../../shared/lib/adminSession'
 
 type Phase =
   | { readonly kind: 'idle' }
@@ -41,6 +42,10 @@ export function TwoFactorSetupPanel({ onEnrolled }: { readonly onEnrolled: () =>
 
       setPhase(enrollment === null ? { kind: 'idle' } : { kind: 'started', enrollment })
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       setPhase({ kind: 'failed', messageKey: hataAnahtari(cause) })
     }
   }
@@ -64,6 +69,10 @@ export function TwoFactorSetupPanel({ onEnrolled }: { readonly onEnrolled: () =>
       setPhase(codes === null ? { kind: 'started', enrollment } : { kind: 'done', codes })
       setCode('')
     } catch (cause) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
       setPhase({ kind: 'failed', messageKey: hataAnahtari(cause) })
     }
   }
