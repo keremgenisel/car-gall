@@ -109,43 +109,17 @@ public sealed class MetinKuraliTests
         Assert.Equal(deger, sonuc.Trimmed);
     }
 
-    [Fact(DisplayName = "0029/AC-58 (PM şartı (d)): 1 000 000 karakter, son karakteri NUL → hata; ısınmadan sonra 5 tekrarın medyanı < 1 sn; 2 000 000'un medyanı ≤ 3 × 1 000 000'unki")]
+    [Fact(DisplayName = "0029/AC-58 (PM şartı (d)): 1 000 000 karakter, son karakteri NUL → hata; ısınmadan sonra tek çağrı < 1 sn; 7 tekrarın en küçüğüyle (tekrar başına 8 çağrı) 2 000 000 ≤ 3 × 1 000 000")]
     public void Dogrusal()
     {
         string bir = new string('a', 999_999) + "\u0000";
         string iki = new string('a', 1_999_999) + "\u0000";
         Assert.Equal(TextRule.InvalidCharacters, TextRule.Check(bir, TextKind.MultiLine).Error);
 
-        for (int i = 0; i < 3; i++)
-        {
-            TextRule.Check(bir, TextKind.MultiLine);
-            TextRule.Check(iki, TextKind.MultiLine);
-        }
-
-        double birMedyan = Medyan(bir);
-        double ikiMedyan = Medyan(iki);
-        Assert.True(birMedyan < 1000, $"1M medyan {birMedyan} ms");
-        Assert.True(ikiMedyan <= 3 * Math.Max(birMedyan, 0.05), $"2M {ikiMedyan} ms, 1M {birMedyan} ms");
-
-        static double Medyan(string deger)
-        {
-            double[] sureler = new double[5];
-            for (int i = 0; i < sureler.Length; i++)
-            {
-                // Önceki tekrarın ayırdığı büyük dize bu tekrarın ölçüsüne GC olarak girmesin (CI'da ölçüldü).
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                long once = Stopwatch.GetTimestamp();
-                TextRule.Check(deger, TextKind.MultiLine);
-                sureler[i] = Stopwatch.GetElapsedTime(once).TotalMilliseconds;
-            }
-
-            Array.Sort(sureler);
-            return sureler[2];
-        }
+        DogrusalOlc(bir, iki);
     }
 
-    [Fact(DisplayName = "0029/AC-58 (QA 2 notu, başarı yolu): 1 000 000 karakter, CRLF ve tek CR'li, yasaksız → geçerli ve CR'siz; ısınmadan sonra 5 tekrarın medyanı < 1 sn; 2 000 000'un medyanı ≤ 3 × 1 000 000'unki")]
+    [Fact(DisplayName = "0029/AC-58 (QA 2 notu, başarı yolu): 1 000 000 karakter, CRLF ve tek CR'li, yasaksız → geçerli ve CR'siz; ısınmadan sonra tek çağrı < 1 sn; 7 tekrarın en küçüğüyle (tekrar başına 8 çağrı) 2 000 000 ≤ 3 × 1 000 000")]
     public void Dogrusal_basari()
     {
         static string Metin(int uzunluk)
@@ -160,34 +134,51 @@ public sealed class MetinKuraliTests
         Assert.True(sonuc.IsValid);
         Assert.DoesNotContain('\r', sonuc.Normalized);
 
+        DogrusalOlc(bir, iki);
+    }
+
+    /// <summary>
+    /// AC-58 ölçüsü (PM kararı 2026-11-29, #150): her tekrar kuralı <see cref="IcDongu"/> kez çağırır ki ölçülen
+    /// süre 10 ms ölçeğinde kalmasın; oran 7 tekrarın <b>en küçüğüyle</b> kurulur — mikro ölçümde gürültü
+    /// yalnız süre ekler, en küçük değer gürültüye en dayanıklı tahmindir. 1 sn kaba eşiği tek çağrı içindir.
+    /// </summary>
+    private static void DogrusalOlc(string bir, string iki)
+    {
         for (int i = 0; i < 3; i++)
         {
             TextRule.Check(bir, TextKind.MultiLine);
             TextRule.Check(iki, TextKind.MultiLine);
         }
 
-        double birMedyan = Medyan(bir);
-        double ikiMedyan = Medyan(iki);
-        Assert.True(birMedyan < 1000, $"1M medyan {birMedyan} ms");
-        Assert.True(ikiMedyan <= 3 * Math.Max(birMedyan, 0.05), $"2M {ikiMedyan} ms, 1M {birMedyan} ms");
+        double birEnKucuk = EnKucuk(bir);
+        double ikiEnKucuk = EnKucuk(iki);
+        Assert.True(birEnKucuk / IcDongu < 1000, $"1M tek çağrı {birEnKucuk / IcDongu} ms");
+        Assert.True(
+            ikiEnKucuk <= 3 * Math.Max(birEnKucuk, 0.05),
+            $"2M {ikiEnKucuk} ms, 1M {birEnKucuk} ms ({IcDongu} çağrı, 7 tekrarın en küçüğü)");
 
-        static double Medyan(string deger)
+        static double EnKucuk(string deger)
         {
-            double[] sureler = new double[5];
-            for (int i = 0; i < sureler.Length; i++)
+            double enKucuk = double.MaxValue;
+            for (int i = 0; i < 7; i++)
             {
                 // Önceki tekrarın ayırdığı büyük dize bu tekrarın ölçüsüne GC olarak girmesin (CI'da ölçüldü).
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 long once = Stopwatch.GetTimestamp();
-                TextRule.Check(deger, TextKind.MultiLine);
-                sureler[i] = Stopwatch.GetElapsedTime(once).TotalMilliseconds;
+                for (int j = 0; j < IcDongu; j++)
+                {
+                    TextRule.Check(deger, TextKind.MultiLine);
+                }
+
+                enKucuk = Math.Min(enKucuk, Stopwatch.GetElapsedTime(once).TotalMilliseconds);
             }
 
-            Array.Sort(sureler);
-            return sureler[2];
+            return enKucuk;
         }
     }
+
+    private const int IcDongu = 8;
 
     [Fact(DisplayName = "0029 (QA 2 BULGU-4): istemci anahtarı alan anahtarına yalnız temizse girer — yasak karakter, kenar boşluğu ya da boş anahtarda genel alan")]
     public void Temiz_anahtar()
