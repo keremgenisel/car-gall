@@ -226,12 +226,11 @@ builder.Services.AddProblemDetails();
 // uç ve alanı taşır (PM şartı (a)).
 builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddExceptionHandler<CarGallery.Host.Errors.BindingErrorHandler>();
-// `0029` AC-54 (AP-08, Proje Yöneticisi kararı) — çerçevenin istek günlüğü ("Request starting/finished")
-// URL'yi SORGU DİZESİYLE yazar; talep formu anonimdir ve sorgu parametresindeki bir değer günlüğe
-// girer. Bu kategori kodda Warning'e sabitlenir: daha az özgül bir yapılandırma kuralı
-// (`Logging:LogLevel:Microsoft.AspNetCore = Information`) onu açamaz. Tam kategoriyi yapılandırmada
-// bilerek açmanın sonucu `docs/deploy.md`'de.
-builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+// `0029` AC-54 (AP-08; QA 2 BULGU-1) — çerçevenin istek günlüğü URL'yi SORGU DİZESİYLE yazar; talep formu
+// anonimdir. Kategori HER sağlayıcı için Warning'e sabitlenir: sağlayıcısız bir `AddFilter`, sağlayıcıya özgü
+// bir yapılandırma kuralı (`Logging:Console:LogLevel:Microsoft.AspNetCore`) karşısında değerlendirilmiyordu.
+// Önekle açılamaz; yalnız tam kategori adıyla bilerek açılır (sonucu `docs/deploy.md`'de).
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<Microsoft.Extensions.Logging.LoggerFilterOptions>, CarGallery.Host.Errors.RequestLogSuppression>();
 builder.Services.Configure<ExceptionHandlerOptions>(options => options.SuppressDiagnosticsCallback = context =>
     CarGallery.Host.Errors.BindingErrorHandler.Handles(context.HttpContext, context.Exception));
 

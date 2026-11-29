@@ -109,12 +109,22 @@ public sealed class BaglamaHatasiTests(BaglamaOrtami ortam) : IClassFixture<Bagl
         Assert.Equal(HttpStatusCode.OK, (await yonetici.GetAsync(new Uri($"/api/admin/content/pages/{ortam.SayfaId}", UriKind.Relative))).StatusCode);
     }
 
-    [Theory(DisplayName = "0029/AC-54 (AP-08): uygulamanın kendi filtresiyle, operatör Microsoft.AspNetCore'u Information'a çekse de istek günlüğü (Hosting.Diagnostics) yazılmaz ve sorgudaki işaret hiçbir kayda girmez; tam kategori yapılandırmada bilerek açılırsa da kod kuralı kazanır")]
-    [InlineData("Microsoft.AspNetCore")]
-    [InlineData("Microsoft.AspNetCore.Hosting.Diagnostics")]
-    public async Task IstekGunlugu_UygulamaFiltresi(string kategori)
+    /// <summary>
+    /// AC-54 (AP-08; QA 2 BULGU-1) — operatörün ÖNEKLE yazdığı kural (sağlayıcısız, Console'a ya da
+    /// yakalayıcıya özgü) istek günlüğünü açamaz. Ölçü iki yerden: Host'un gerçek <see cref="ILoggerFactory"/>'si
+    /// (bütün sağlayıcılar, Console dahil) kategoriyi Information'da kapalı görür ve yakalayıcı kaydı görmez.
+    /// </summary>
+    [Theory(DisplayName = "0029/AC-54 (AP-08, QA 2 BULGU-1): operatör Microsoft.AspNetCore ya da Microsoft önekini (sağlayıcısız, Console'a ya da yakalayıcıya özgü) Information/Trace'e çekse de istek günlüğü yazılmaz ve sorgudaki işaret hiçbir kayda girmez")]
+    [InlineData("Logging:LogLevel:Microsoft.AspNetCore", "Information")]
+    [InlineData("Logging:Console:LogLevel:Microsoft.AspNetCore", "Information")]
+    [InlineData("Logging:Console:LogLevel:Microsoft", "Trace")]
+    [InlineData("Logging:Gunluk:LogLevel:Microsoft.AspNetCore", "Information")]
+    [InlineData("Logging:Gunluk:LogLevel:Microsoft", "Trace")]
+    public async Task IstekGunlugu_OnekleAcilamaz(string anahtar, string duzey)
     {
-        (HttpClient istemci, BaglamaOrtami.Gunluk gunluk) = ortam.OperatorHostu(kategori);
+        (HttpClient istemci, BaglamaOrtami.Gunluk gunluk, IServiceProvider hizmetler) = ortam.OperatorHostu(anahtar, duzey);
+
+        Assert.False(hizmetler.GetRequiredService<ILoggerFactory>().CreateLogger(IstekKategorisi).IsEnabled(LogLevel.Information));
 
         HttpResponseMessage yanit = await istemci.GetAsync(new Uri($"/api/catalog/showcase-listings?locale=tr&bodyType={Isaret}", UriKind.Relative));
 
@@ -124,6 +134,26 @@ public sealed class BaglamaHatasiTests(BaglamaOrtami ortam) : IClassFixture<Bagl
         Assert.DoesNotContain(gunluk.Kuyruk, BaglamaOrtami.IstekGunluguMu);
         Assert.DoesNotContain(gunluk.Kuyruk, kayit => kayit.Contains(Isaret, StringComparison.Ordinal));
     }
+
+    /// <summary>AC-54 (AP-08) — TAM kategori adıyla yazılan kural bilinçli açmadır: kayıt yazılır ve sorgu dizesini taşır (`docs/deploy.md`).</summary>
+    [Theory(DisplayName = "0029/AC-54 (AP-08, QA 2 BULGU-1): tam kategori adı (Microsoft.AspNetCore.Hosting.Diagnostics) sağlayıcısız, Console'a ya da yakalayıcıya özgü Information'a çekilirse istek günlüğü bilinçli olarak açılır")]
+    [InlineData("Logging:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics", false)]
+    [InlineData("Logging:Console:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics", false)]
+    [InlineData("Logging:Gunluk:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics", true)]
+    public async Task IstekGunlugu_TamAdlaBilincliAcilir(string anahtar, bool yakalayiciyaOzgu)
+    {
+        (HttpClient istemci, BaglamaOrtami.Gunluk gunluk, IServiceProvider hizmetler) = ortam.OperatorHostu(anahtar, "Information");
+
+        Assert.True(hizmetler.GetRequiredService<ILoggerFactory>().CreateLogger(IstekKategorisi).IsEnabled(LogLevel.Information));
+
+        if (yakalayiciyaOzgu)
+        {
+            await istemci.GetAsync(new Uri($"/api/catalog/showcase-listings?locale=tr&bodyType={Isaret}", UriKind.Relative));
+            Assert.Contains(gunluk.Kuyruk, BaglamaOrtami.IstekGunluguMu);
+        }
+    }
+
+    private const string IstekKategorisi = "Microsoft.AspNetCore.Hosting.Diagnostics";
 
     [Theory(DisplayName = "0029/AC-37 (415, 404): text/plain şube kaydetmesi 415, /api/admin/branches/abc 404; ikisi de request.invalid_body taşımaz")]
     [MemberData(nameof(Ortamlar))]
@@ -301,10 +331,10 @@ public sealed class BaglamaOrtami : IAsyncLifetime
     /// AC-54 (AP-08) — operatörün yapılandırması: verilen kategori Information'a çekilir ve günlük UYGULAMANIN
     /// kendi filtreleriyle yakalanır (yakalayıcıya özgü kural yok). Ziyaretçi istemcisi döner.
     /// </summary>
-    internal (HttpClient Istemci, Gunluk Gunluk) OperatorHostu(string kategori)
+    internal (HttpClient Istemci, Gunluk Gunluk, IServiceProvider Hizmetler) OperatorHostu(string anahtar, string duzey)
     {
-        WebApplicationFactory<Program> fabrika = Fabrika("Production", ek: builder => builder.UseSetting($"Logging:LogLevel:{kategori}", "Information"), tumKategoriler: false);
-        return (Istemci(fabrika), Gunlukler[fabrika]);
+        WebApplicationFactory<Program> fabrika = Fabrika("Production", ek: builder => builder.UseSetting(anahtar, duzey), tumKategoriler: false);
+        return (Istemci(fabrika), Gunlukler[fabrika], fabrika.Services);
     }
 
     /// <summary>Ek ayarlı bir Host (ör. giriş sınırı 1): ziyaretçi istemcisi ve günlüğü; Trace, bütün kategoriler.</summary>
@@ -393,6 +423,7 @@ public sealed class BaglamaOrtami : IAsyncLifetime
     }
 
     /// <summary>AC-54 — her kaydın düzeyi, kategorisi, iletisi, kapsamları ve iliştirilmiş istisnanın mesajı.</summary>
+    [ProviderAlias("Gunluk")]
     internal sealed class Gunluk : ILoggerProvider, ISupportExternalScope
     {
         private IExternalScopeProvider kapsamlar = new LoggerExternalScopeProvider();
