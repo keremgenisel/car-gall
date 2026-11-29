@@ -34,9 +34,11 @@ internal sealed partial class BindingErrorHandler(ILogger<BindingErrorHandler> l
             return false;
         }
 
-        string? field = BindingErrorPath.From(ConversionPath(exception));
         // İşleyici çağrılmadan önce ara katman ucu temizler; asıl uç özellikte durur.
         Endpoint? endpoint = httpContext.Features.Get<IExceptionHandlerFeature>()?.Endpoint ?? httpContext.GetEndpoint();
+        // QA 2 BULGU-2 — yol gövdenin tipiyle yürünür; sözlük anahtarı (istemciden) yazılmaz.
+        Type? bodyType = endpoint?.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IAcceptsMetadata>()?.RequestType;
+        string? field = BindingErrorPath.From(ConversionPath(exception), bodyType);
         string route = (endpoint as RouteEndpoint)?.RoutePattern.RawText ?? "-";
         Log.BindingFailed(logger, httpContext.Request.Method, route, field ?? "-");
 

@@ -73,14 +73,49 @@ public sealed class BaglamaHatasiTests(BaglamaOrtami ortam) : IClassFixture<Bagl
         Assert.Equal(once, await ortam.Yonetici(ortamAdi).GetStringAsync($"{BaglamaOrtami.Subeler}/{ortam.SubeId}"));
     }
 
-    [Theory(DisplayName = "0029/AC-31, AC-32: openingHours.monday metin iken field openingHours.monday; start sayı iken openingHours.monday.0.start")]
+    [Theory(DisplayName = "0029/AC-31, AC-32 (AP-08, QA 2 BULGU-2): openingHours sözlük — gün adı istemciden gelen anahtardır; monday metin iken ve start sayı iken field openingHours")]
     [MemberData(nameof(Ortamlar))]
     public async Task HaftalikTipi(string ortamAdi)
     {
-        Assert.Equal("openingHours.monday", (await HataAsync(await SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("""{"monday":"x"}""")))).GetProperty("field").GetString());
+        Assert.Equal("openingHours", (await HataAsync(await SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("""{"monday":"x"}""")))).GetProperty("field").GetString());
         Assert.Equal(
-            "openingHours.monday.0.start",
+            "openingHours",
             (await HataAsync(await SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("""{"monday":[{"start":9,"end":"18:00"}]}""")))).GetProperty("field").GetString());
+    }
+
+    /// <summary>
+    /// QA 2 BULGU-2 — sözlüğün anahtarı istemcidendir: yol ilk sözlük segmentinde kesilir; anahtar yanıtın
+    /// <c>field</c>'ine ve uç kaydına (2901) girmez. Şube adı, haftalık saat, araç rengi ve alt metin.
+    /// </summary>
+    [Theory(DisplayName = "0029/AC-61 (B3, AP-08; QA 2 BULGU-2): sözlük anahtarı (ISARET7f3a9c, AyseYilmaz05321234567, GIZLI4242) field'a ve 2901 kaydına girmez; field ilk sözlük segmentinde kesilir (openingHours, names, color, altText)")]
+    [MemberData(nameof(Ortamlar))]
+    public async Task SozlukAnahtariSizmaz(string ortamAdi)
+    {
+        HttpClient yonetici = ortam.Yonetici(ortamAdi);
+        BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu(ortamAdi);
+        string api = AdminSurface.RoutePrefix;
+
+        (string Anahtar, Func<Task<HttpResponseMessage>> Istek, string Alan)[] vakalar =
+        [
+            ("ISARET7f3a9c", () => SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("""{"ISARET7f3a9c":"x"}""")), "openingHours"),
+            ("AyseYilmaz05321234567", () => SubeKaydetAsync(ortamAdi, g => g["names"] = JsonNode.Parse("""{"tr":"Şube","AyseYilmaz05321234567":5}""")), "names"),
+            ("GIZLI4242", () => yonetici.PutAsync(new Uri($"{api}/vehicles/{Guid.CreateVersion7()}", UriKind.Relative), Json("""{"color":{"GIZLI4242":5}}""")), "color"),
+            ("GIZLI4242", () => yonetici.PutAsync(new Uri($"{api}/media/assets/{Guid.CreateVersion7()}/alt-text", UriKind.Relative), Json("""{"altText":{"GIZLI4242":5}}""")), "altText"),
+        ];
+
+        foreach ((string anahtar, Func<Task<HttpResponseMessage>> istek, string alan) in vakalar)
+        {
+            int onceki = gunluk.Kuyruk.Count;
+            HttpResponseMessage yanit = await istek();
+            string metin = await yanit.Content.ReadAsStringAsync();
+            JsonElement govde = await HataAsync(yanit);
+
+            Assert.Equal(alan, govde.GetProperty("field").GetString());
+            Assert.DoesNotContain(anahtar, metin, StringComparison.Ordinal);
+            string[] kayitlar = [.. gunluk.Kuyruk.Skip(onceki)];
+            Assert.Contains(kayitlar, kayit => kayit.Contains("Okunamayan gövde", StringComparison.Ordinal) && kayit.Contains($"alan {alan}", StringComparison.Ordinal));
+            Assert.DoesNotContain(kayitlar, kayit => kayit.Contains(anahtar, StringComparison.Ordinal));
+        }
     }
 
     [Theory(DisplayName = "0029/AC-33: boş gövde ve yarım JSON 422 request.invalid_body, field yok")]
@@ -217,7 +252,7 @@ public sealed class BaglamaHatasiTests(BaglamaOrtami ortam) : IClassFixture<Bagl
             ("fullName nesne", () => ziyaretci.PostAsync(new Uri("/api/leads", UriKind.Relative), Json("{\"fullName\":{\"x\":\"" + Isaret + "\"}}")), "fullName", "POST /api/leads"),
             ("bozuk JSON", () => ziyaretci.PostAsync(new Uri("/api/leads", UriKind.Relative), Json("{\"fullName\":\"" + Isaret)), null, "POST /api/leads"),
             ("sorgu", () => yonetici.DeleteAsync(new Uri($"/api/admin/content/pages/{ortam.SayfaId}?version={Isaret}", UriKind.Relative)), null, "DELETE /api/admin/content/pages/{id:guid}"),
-            ("anahtar yolu (AC-61)", () => SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("{\"" + Isaret + "\":\"x\"}")), null, "PUT /api/admin/branches/{id:guid}"),
+            ("anahtar yolu (AC-61; QA 2 BULGU-2: sözlükte kesilir)", () => SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("{\"" + Isaret + "\":\"x\"}")), "openingHours", "PUT /api/admin/branches/{id:guid}"),
         ];
 
         foreach ((string ad, Func<Task<HttpResponseMessage>> istek, string? alan, string uc) in istekler)

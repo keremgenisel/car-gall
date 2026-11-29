@@ -170,7 +170,7 @@ Domain → (hiçbir şey; yalnızca BuildingBlocks primitive'leri)
 - **Okunamayan gövde `422` `request.invalid_body`'dir.** Minimal API'nin bağlama hatası (bozuk JSON,
   tip uyuşmazlığı, boş gövde, eksik zorunlu sorgu parametresi) **her ortamda** aynı biçimde Host'ta
   çevrilir: `{type, status, errorCode, field?, traceId}`, `application/problem+json`; `title` ve `detail`
-  yok. `field` bağlanamayan değerin JSON yoludur (`specialHours.0.from`), yalnız
+  yok. `field` bağlanamayan değerin JSON yoludur (`specialHours.0.from`); yol gövdenin tipiyle yürünür ve **sözlük anahtarı (istemciden gelir) yazılmaz**, yol ilk sözlük segmentinde kesilir (`openingHours.X` → `openingHours`). Sonuç yalnız
   `^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)*$` ve ≤ 128 karakterse yazılır; istek değeri gövdeye ve
   günlüğe hiçbir yoldan girmez. `415` ve `413` bu koda toplanmaz. Uç bu kodu **alan hatasına çevirmez**:
   her form genel satırında "gönderilen bilgi okunamadı" der (`field` geliştirici ve günlük içindir).

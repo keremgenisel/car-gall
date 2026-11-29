@@ -527,6 +527,12 @@ bir işlev büyür.
     çok **128** karakterse yazılır. Uymuyorsa ya da kök `$` ise `field` **yoktur**. Gelen JSON'un
     anahtarları yolda yer alır. Kalıp, bir anahtarın içine konmuş değeri (ör. `"ISARET-7f3a9c"`)
     yanıta taşımayı engeller (AC-61, AC-62);
+    *(AP-08, Proje Yöneticisi kararı, 2026-11-29; QA 2 BULGU-2:)* "Gelen JSON'un anahtarları yolda yer alır"
+    cümlesi düzeltildi: **sözlük anahtarı istemciden gelir ve `field`'a girmez.** Yol gövdenin TİPİYLE yürünür;
+    yalnız gövde tipinin özellikleri (adı tipten) ve liste indeksleri yazılır. Sözlükte, serbest JSON'da ya da
+    tipte karşılığı olmayan segmentte yol kesilir (`openingHours.ISARET7f3a9c` → `openingHours`, `names.X` →
+    `names`). Kalıp tire içermeyen bir anahtarı (`ISARET7f3a9c`) durdurmuyordu (ölçüldü). Panelin genel
+    hata satırı (D10) değişmez;
   - *(CLARIFY B2:)* **sorgu, rota ve başlık parametresi** bağlama hatalarında `field` **yoktur** ve
     istisna iletisi ayrıştırılmaz (`?version=abc` → `field` yok);
   - eksik gövde, gövde başında bozuk JSON, eksik zorunlu sorgu parametresi ve yolu belirsiz her durumda
@@ -745,8 +751,14 @@ olsun?** (D11)
   anahtar kümesini taşır. Şube değişmez.
 - **AC-31.** İki ortamda da `openingHours.monday` = `"x"` iken `422` döner,
   `field` = `openingHours.monday`.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29; QA 2 BULGU-2:)* `openingHours` sözlüktür; gün adı istemcinin
+  yazdığı anahtardır ve `field` ilk sözlük segmentinde kesilir: beklenen `field` = `openingHours`. D10'a göre
+  hata zaten formun genel satırına düşer; kullanıcı için kayıp yoktur. Host'a alan bilgisi konmaz.
 - **AC-32.** İki ortamda da `openingHours.monday` = `[{"start":9,"end":"18:00"}]` iken
   `field` = `openingHours.monday.0.start`'tır.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29; QA 2 BULGU-2:)* `openingHours` sözlüktür; gün adı istemcinin
+  yazdığı anahtardır ve `field` ilk sözlük segmentinde kesilir: beklenen `field` = `openingHours`. D10'a göre
+  hata zaten formun genel satırına düşer; kullanıcı için kayıp yoktur. Host'a alan bilgisi konmaz.
 - **AC-33.** İki ortamda da, `Content-Type: application/json` ile gönderilen boş gövde ve `{"version":`
   (yarım JSON) `422` `request.invalid_body` döner ve `field` taşımaz.
 - **AC-34.** Mimari test: D2'nin karakter kümesi kodda **tek yerde** tanımlıdır (`BuildingBlocks`).
@@ -878,11 +890,16 @@ olsun?** (D11)
   yok) `422` `request.invalid_body` döner ve gövde `field` taşımaz. Sayfa silinmez.
 - **AC-61.** *(B3)* İki ortamda da şube kaydetme gövdesinde `"openingHours":{"ISARET-7f3a9c":"x"}` iken
   `422` döner. Gövde ve AC-54'ün kurgusuyla yakalanan günlük kayıtları `ISARET-7f3a9c`'yi taşımaz.
+  *(AP-08, QA 2 BULGU-2:)* `field` = `openingHours` (sözlükte kesilir). Tiresiz anahtarlarla da ölçülür:
+  `ISARET7f3a9c` (haftalık saat), `AyseYilmaz05321234567` (şube adı), `GIZLI4242` (araç rengi ve alt metin);
+  `field` kesik ve 2901 kaydı anahtarı taşımaz.
 - **AC-62.** *(B3)* Birim testi: yol çeviricisi
   - `$.specialHours[0].from` → `specialHours.0.from`;
   - `$` → yok;
   - 129 karakterlik bir yol → yok;
   - `$.openingHours['a b']` ve `$.x-y` (kalıba uymayan anahtar) → yok.
+  *(AP-08, QA 2 BULGU-2:)* Çevirici gövde tipiyle çalışır: `$.openingHours['a b']` → `openingHours` (sözlükte
+  kesilir); `$.x-y` → yok (tipte karşılığı olmayan ilk segment); gövde tipi bilinmiyorsa → yok.
 - **AC-63.** *(B5)* Şube kaydetmede tr adı `"Kadıköy Şubesi\t"` kabul edilir ve `"Kadıköy Şubesi"` saklanır.
   `" Kadıköy Şubesi\r\n"` de aynı sonucu verir.
 - **AC-64.** *(B5)* İçerik sayfasında tr başlığı `"Hakkımızda\t"` kabul edilir ve saklanan değer `main`'deki
