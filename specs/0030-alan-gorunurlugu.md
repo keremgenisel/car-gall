@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) |
+| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA CLARIFY turu işlendi (QA 1, 11 bulgu, 0/6/5) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleCatalog` (alan ayarı yazma ucu, sürüm kolonu, okuma anında vitrin kapısı, yansıtmanın sadeleşmesi) · Frontend (panelde "Araç alanları" ekranı) · `docs/architecture.md` § 4 ve § 7 · `docs/deploy.md` |
 | **Bağımlı spec'ler** | `0010b` (**C4** gizleme yansıtmada, **D21** alan defteri, **D28** vitrine taşınabilir tipler, AC-14–17) · `0016a` (**D26** parça haritasının tipli kanalı) · `0016b` (**C1** okuma tarafında ikinci eleme) · `0002` (AC-11–13) · `0001` (AC-11, AC-12, AC-24) · `frontend-003` (AC-55, DEV açık konusu a) · `0029` (**D5** hata sırası, **D8** `request.invalid_body`) · `0020` (**D23** erişim yok ekranı) · `0007` (`concurrency.lost`) · `0024` (AC-55 ilk paket tanımı) |
-| **Karar bekliyor** | yok — D1–D16 Proje Yöneticisi kararı (2026-11-29, dört ek şartla: (a)–(d)); SS1–SS5 sahip kararı (2026-11-29). |
+| **Karar bekliyor** | yok — D1–D16 Proje Yöneticisi kararı (2026-11-29, dört ek şartla: (a)–(d)); SS1–SS5 sahip kararı (2026-11-29); CLARIFY B1–B11 ve D17 Proje Yöneticisi kararı (2026-11-29). |
 
 > **Sahip kararı (2026-11-29):** "başla". Sıra: 0030, sonra personel açılış sayfası, en sonda test bakımı.
 >
@@ -28,6 +28,21 @@
 > - **(d)** ayarı değiştiren testlerin sıra bağımlılığı bu kartta kapanır: D15 → **AC-76**, **AC-77**.
 >
 > Var olan numaralar değişmedi.
+>
+> **CLARIFY (QA 1, 2026-11-29):** 11 bulgu (0/6/5); Proje Yöneticisi kararlarıyla hepsi işlendi:
+> - B1: AC-14 ve yeni AC-78 (`%00` uygulamaya ulaşmaz);
+> - B2: D8.4, AC-35 ve AC-70 benzersiz üye adları;
+> - B3: D17, AC-79 (ayrı Playwright projesi);
+> - B4: AC-4, AC-71 ve AC-72 farkla ölçülür;
+> - B5: D6 sırası, AC-80 ve AC-81;
+> - B6: test tablosu;
+> - B7: D9 ve D14 (`deploy.md` madde numarası);
+> - B8: D7 ve AC-65;
+> - B9: D7 ve AC-82;
+> - B10: AC-68 kurulumu ve yüzeyleri;
+> - B11: AC-83.
+>
+> Var olan numaralar değişmedi; yeni kriterler AC-78–83.
 
 ---
 
@@ -309,15 +324,23 @@ anında üretebilir.
 
 Kapılar şu sırada çalışır ve ilk düşen kapı yanıtı belirler:
 
-1. Rota anahtarı defterde değil → `404 field_setting.not_found`. Bellekte, veritabanından önce. Denetim
-   karakteri taşıyan anahtar da buraya düşer; `500` olmaz.
-2. Gövde bağlanamıyor (tip uyuşmazlığı, bozuk JSON) → `422 request.invalid_body` (`0029` D8).
+1. Gövde bağlanamıyor (tip uyuşmazlığı, bozuk JSON) → `422 request.invalid_body` (`0029` D8). Bu kapı
+   Minimal API'nin bağlama aşamasındadır ve işleyiciden önce çalışır. Bu yüzden ilk sıradadır
+   (CLARIFY B5).
+2. Rota anahtarı defterde değil → `404 field_setting.not_found`. Bellekte, veritabanından önce.
+   - Denetim karakteri taşıyan anahtar da buraya düşer; `500` olmaz.
+   - `field_setting.not_found` `CatalogProblems`'e açık bir `404` satırıyla girer. Satır olmazsa varsayılan
+     kol onu `422` yapar.
+   - **`%00` uygulamaya ulaşmaz:** Kestrel yolu işleyiciye hiç vermeden `400` döner (CLARIFY B1, ölçüldü).
+     Bu yalnız Kestrel'li bir Host'ta ölçülebilir; `TestServer` yalancı yeşil verir (AC-78).
 3. `formState` yok, `null` ya da üç koddan biri değil → `422 field_setting.invalid_form_state`,
    `field: "formState"`.
 4. `publicVisibility` yok, `null` ya da iki koddan biri değil → `422 field_setting.invalid_visibility`,
    `field: "publicVisibility"`.
 5. Kanalsız alan + `visible` → `422 field_setting.public_unsupported` (D3).
-6. Sürüm uyuşmuyor → `409 concurrency.lost`. Bu ilk veritabanı kapısıdır.
+6. Sürüm uyuşmuyor → `409 concurrency.lost`. Bu ilk veritabanı kapısıdır ve değer karşılaştırmasından
+   **önce** gelir: değerler aynı ama sürüm bayatsa da `409` (CLARIFY B9, AC-82).
+7. Değerler kayıtlı olanla aynı → `200`, değişiklik yok (D7).
 
 Ek kurallar:
 - `version` yoksa `0` sayılır ve 6. kapıya düşer. Dealership'in `VersionBody` davranışıyla aynı.
@@ -325,7 +348,8 @@ Ek kurallar:
   kodlarını korur" sınıfındadır.
 
 *Gerekçe:*
-- Bellekte yapılan denetimler veritabanından önce gelir (`0029` D5).
+- Bellekte yapılan denetimler veritabanından önce gelir (`0029` D5). Gövde bağlama çerçevenin doğal
+  sırası olduğu için en önde kalır.
 - Kural gereği red (`422`) eşzamanlılık kaybından (`409`) ayrıdır (`ConcurrencyErrors` belgesi).
 
 *Bedel:* yok.
@@ -334,8 +358,11 @@ Ek kurallar:
 
 - Migration `vehicle_field_settings`'e `version integer NOT NULL DEFAULT 1` ekler; kolon
   `IsConcurrencyToken`.
+- `HasData` üç tohum satırına `Version = 1` yazar. Model anlık görüntüsü ile migration'ın varsayılanı aynı
+  değeri söyler (CLARIFY B8).
 - Gerçek değişiklik sürümü 1 artırır.
 - **Değişiklik yok** (iki değer aynı, sürüm doğru) → `200`, sürüm artmaz, günlük yazılmaz.
+- Değerler aynı ama sürüm bayat → `409`. Sürüm kapısı değer karşılaştırmasından önce gelir (D6.6).
 - Doğru sürümle iki eşzamanlı kayıttan tam biri `200`, öbürü `409` alır. Okuma ile yazma arasında
   yarışan iki istek için de bu geçerlidir (`DbUpdateConcurrencyException` → `concurrency.lost`).
 
@@ -347,8 +374,8 @@ Ek kurallar:
 
 1. **Yansıtma** artık görünürlüğe bakmaz. Vitrine taşınabilir **her** opsiyonel değeri okuma modeline
    yazar:
-   - `LocalizedText` → `OptionalValues`;
-   - `PartMap` → `PaintChangeMap`.
+   - `LocalizedText` → `UnfilteredOptionalValues`;
+   - `PartMap` → `UnfilteredPaintChangeMap`.
 
    `publicOptionalFieldKeys` parametresi ve `ListingReadContext.PublicFieldKeys` kalkar. Taşınamaz tipler
    (tramer dahil) okuma modeline yine **inmez** (D28 değişmez).
@@ -357,9 +384,24 @@ Ek kurallar:
    geçerlidir; tek küme, tek sorgu. Ayar satırı olmayan anahtar gizli sayılır.
 3. Karşılaştırma, favoriler ve SEO başlığı detay sorgusundan okur; kapı onlara da uygulanır.
    - Liste kartı opsiyonel değer taşımaz.
-4. **Mimari kapı:** `ShowcaseListing.OptionalValues` ve `ShowcaseListing.PaintChangeMap` yalnız iki yerde
-   okunabilir: yansıtma (`Application/Projection/`) ve `ShowcaseListingDetailQueries.cs`. Yeni bir okuyucu
-   kapıyı atlayamaz (AC-35).
+4. **Mimari kapı (CLARIFY B2).** Okuma modelinin iki üyesi benzersiz adlara taşınır:
+   `UnfilteredOptionalValues` ve `UnfilteredPaintChangeMap`. Ad hem kapının arayabileceği tek bir dizedir,
+   hem de okuyana "süzülmemiş" der. `OptionalValues`/`PaintChangeMap` adları yazma modelinde ve DTO'larda
+   da geçtiği için aranamazdı.
+
+   Bu adlar yalnız şu üç yerde geçebilir:
+   - `Application/Projection/`;
+   - `Application/Detail/ShowcaseListingDetailQueries.cs`;
+   - `Infrastructure/Configurations/ShowcaseListingConfiguration.cs`.
+
+   Kapı ham SQL'i de tarar: `showcase_listing_optional_values` tablo adı izin listesi dışında geçmez.
+
+   `paint_change_map` hem okuma modeli kolonunun hem alan anahtarının adı. Bu yüzden SQL araması yalnız
+   tablo bağlamında yapılır (`showcase_listings` ile aynı ifadede). Nasıl yapılacağı **plan kararıdır**:
+   - düz `grep` alan anahtarını yakalar ve yanlış pozitif verir;
+   - kapının kendi yorumunda yöntem yazılır.
+
+   Migration dosyaları muaftır. Yeni bir okuyucu kapıyı atlayamaz (AC-35, AC-70).
 5. Gösteri tohumu (`ShowcaseSeeder.cs:92`) değer üretirken görünürlüğe bakmaz, yalnız alanın açık
    olmasına bakar.
 
@@ -380,7 +422,7 @@ Ek kurallar:
 - `0010b` **C4** ve `0016a` **D26**'nın "gizli alanın değeri okuma modeline hiç inmez" ilkesi değişir.
   Okuma modeli (iç tablo, public değil) gizli alanın değerini taşır.
 - Public yanıt taşımaz. Yasak Listesi 41 korunur: gizleme Catalog'un sorgu tarafında, frontend'de değil.
-- Bilerek değişen iki test aşağıdaki tabloda.
+- Bilerek değişen testler aşağıdaki tabloda: iki davranış değişikliği, üç imza ya da kurulum değişikliği.
 - Karar Defteri'ne girer (D14).
 
 *Geçiş:* bugün okuma modelinde değeri eksik kalmış satır yalnız bir yoldan oluşabilir: parça haritası
@@ -397,8 +439,10 @@ veritabanında gizlenmişken yansıtılmış ilan. Panelde böyle bir yol yoktu.
 - ETag yok.
 - Liste ucu değişmez: opsiyonel değer taşımıyor.
 - Açık duran sayfa canlı güncellenmez. Yenileme ya da gezinme yeni değeri getirir (X7).
-- `docs/deploy.md`'ye 7. madde: ters vekil ya da CDN bu iki vitrin yolunu kenarda önbelleğe almaz. Madde 5
-  ile aynı biçim.
+- `docs/deploy.md`'ye yeni madde 7: ters vekil ya da CDN bu iki vitrin yolunu kenarda önbelleğe almaz.
+  - Madde 5 ile aynı biçim.
+  - Duman testinden **önce** gelir; duman testi 8'e kayar (CLARIFY B7).
+  - Duman testine atıf yapan başka belge varsa numara güncellenir.
 
 *Gerekçe:*
 - Uygulamada önbellek katmanı yok; değişikliği geciktirebilecek tek şey öndeki bir kenar önbelleği.
@@ -487,7 +531,8 @@ Ekran durumları:
   - yazma ucu satırı (D4).
 - **§ 7 Karar Defteri:** "Okuma modeli tüm taşınabilir opsiyonel değerleri taşır; görünürlük detay
   sorgusunda uygulanır (`0030` D8; `0010b` C4'ten ayrılış)."
-- **`deploy.md`:** madde 7 (D9).
+- **`deploy.md`:** yeni madde 7 (D9), duman testi madde 8.
+- **`testing.md` § 3:** ortak ayarı değiştiren e2e'lerin ayrı projesi (D17).
 - **`conventions.md` § 5:** üç yeni hata kodu.
 
 **D15 — Testlerde ayar kurulumu.**
@@ -512,7 +557,8 @@ beklentisi kayar.
 **D16 — "Eksik bilgi" sayılır (şart c, SS5).**
 
 - Panel araç listesinin özeti (`VehicleAdminSummaryDto`) `missingRequiredInfoCount` taşır. Sayılan araç
-  kümesi `translationIncompleteCount` ile aynıdır ve sayfadan bağımsızdır (`0010b` AC-23 deseni).
+  kümesi `translationIncompleteCount` ile aynıdır: `includeArchived` bayrağına uyar ve sayfadan
+  bağımsızdır (`0010b` AC-23 deseni).
 - Hesap var olan tek kuraldan (`PublishEligibility.MissingRequiredFields`) gelir; araç başına rozet
   (`hasMissingRequiredInfo`) ile sayı aynı kümeden çıkar.
 - Liste ekranı sayıyı, çeviri eksik sayısının yanında ICU çoğullu bir satırla gösterir. Sayı 0 iken satır
@@ -523,6 +569,28 @@ beklentisi kayar.
 aracı etkilediğini göremez.
 
 *Bedel:* panel sözleşmesine bir alan, panel kataloğuna bir anahtar.
+
+**D17 — Ortak ayarı değiştiren e2e'ler ayrı Playwright projesinde (CLARIFY B3, B11).**
+
+- AC-61, AC-62 ve AC-75 tüm yığının paylaştığı ayarı değiştirir. Öbür e2e'lerle paralel koşarlarsa onların
+  gördüğü vitrini değiştirirler.
+- Bu yüzden `playwright.config.ts`'e yeni bir proje eklenir (adı plan kararı, ör. `ortak-ayar`):
+  - yalnız masaüstü cihazı;
+  - `workers: 1`;
+  - `dependencies` ile öbür projelerin **hepsinden sonra** koşar.
+- Öbür projeler bu dosyaları `testIgnore` ile dışarıda bırakır.
+- Projedeki her dosya ayarı `afterAll`/`finally` içinde **uçtan** tohuma döndürür: tramer Opsiyonel +
+  Gizli, parça haritası Opsiyonel + Görünür. Tohuma dönüş, okunan güncel sürümle yapılır.
+- **Kapı (B11):** `frontend/e2e/` altında alan ayarı yazan (`field-settings` ucuna `PUT` gönderen ya da
+  `vehicle_field_settings`'e SQL yazan) her dosya bu projenin `testMatch`'inde olmalıdır. Kapının yeri
+  plan kararıdır: Architecture.Tests'te açık yol okuması ya da bir Node betiği.
+- `docs/testing.md` § 3'e kural olarak yazılır: "ortak ayarı değiştiren e2e ayrı projede, en sonda, tek
+  işçiyle".
+
+*Gerekçe:* D15'in Host'taki yalıtımının e2e eşi. Paralel koşan e2e ortak durumu bozarsa hata başka bir
+testte görünür ve kaynağı bulunamaz (`e2e-ardisik-kosu-kilitler` dersi).
+
+*Bedel:* e2e koşusu bu üç test kadar uzar; masaüstü dışında koşmazlar.
 
 ---
 
@@ -589,6 +657,10 @@ Bilgi hiçbir durumda silinmez.
 | `SeedYazmaModeliTests.cs:100-122` `0016a/AC-34` | Tohum üç haritalı ilan üretiyor | **Değişmez** (harita tohumda Görünür) | D8.5 | — |
 | `SemaKurulumTests.cs:132` | Herkese açık uç `2xx` | **Değişmez** | — | — |
 | Vitest: `HomePage`, `HomeCatalog`, `ShowcaseListPage`, `ListeEksenleri`, `MarkaEkseni`, `ComparePage`, `AnaSayfaMetinleri`, `BultenBolumu` (`fieldSettings` taklidi) | Herkese açık yanıtı taklit ediyor | **Değişmez** (şekil aynı) | D4 | — |
+| `ProjectionTests.cs:33, 70, 82, 96, 111` | `ShowcaseListingProjector.Project(…, PublicAlanYok)` altı parametreyle çağrılıyor | Çağrı imzası değişir: `publicOptionalFieldKeys` parametresi kalkar. Assert'ler aynı. | D8.1 | — |
+| `TopluEylemTests.cs:372` `0012c/D56` | `ListingReadContext` altı argümanla kuruluyor (ilk ikisi zorunlu ve public alan kümeleri) | Kurucu değişir: public alan kümesi (ikinci argüman) kalkar. Assert aynı. | D8.1 | — |
+| `VehicleListPage.test.tsx:239` `0010b/AC-23` | Özet taklidi `{totalCount, translationIncompleteCount}` | Taklide `missingRequiredInfoCount` eklenir (tip zorunlu). Assert aynı. | D16 | — |
+| `YonetimListesiTests.cs:238, 245` `0010b/AC-23` · `YonetimListesiArsivTests.cs:75` | Özetin `TotalCount` ve `TranslationIncompleteCount` değerleri | **Değişmez**: yeni alan bu assert'lere dokunmaz. | D16 | — |
 | `AdminApp.test.tsx` | Yönetici menüsü | Yeni bağlantı **eklenir**; mevcut assert'ler menüyü tam liste olarak saymıyor (doğrulandı) | D11 | `admin.spec.ts` menüyü saymıyor |
 
 ---
@@ -606,8 +678,9 @@ Bilgi hiçbir durumda silinmez.
 - **AC-3. [H]** Tohum kurulumunda tramer `{kind:"Amount", formState:"optional",
   publicVisibility:"hidden", canBePublic:false, version:1}`, parça haritası
   `{kind:"PartMap", formState:"optional", publicVisibility:"visible", canBePublic:true, version:1}` taşır.
-- **AC-4. [H]** Parça haritası olan iki araç ve tramer değeri olan bir **arşivlenmiş** araç varken
-  `vehiclesWithValue` parça haritası için `2`, tramer için `1` olur.
+- **AC-4. [H]** Önce `vehiclesWithValue` okunur. Ardından parça haritası olan iki araç ve tramer değeri
+  olan bir **arşivlenmiş** araç eklenir. Yeni değer parça haritası için **önceki + 2**, tramer için
+  **önceki + 1** olur. Ölçüm farkladır, mutlak sayı değil (CLARIFY B4).
 - **AC-5. [H]** Satış danışmanı ve içerik editörü oturumuyla iki uç da `403` döner. Oturumsuz istek `401`
   döner.
 - **AC-6. [H]** Satış danışmanının `PUT` denemesinden sonra ayar satırı ve sürümü değişmemiştir.
@@ -633,8 +706,9 @@ Bilgi hiçbir durumda silinmez.
   `errorCode:"field_setting.not_found"` döner ve `body_type` satırı değişmez.
 - **AC-13. [H]** `PUT …/field-settings/warranty_status` (defterde yok) `404 field_setting.not_found`
   döner.
-- **AC-14. [H]** Rota anahtarı `%00` ya da `%E2%80%8B` taşıyan istek `404 field_setting.not_found`
-  döner, `500` dönmez. Production ve Development'ta ayrı ayrı ölçülür.
+- **AC-14. [H]** Rota anahtarı `%0A`, `%1F` ya da `%E2%80%8B` taşıyan istek `404 field_setting.not_found`
+  döner, `500` dönmez. Production ve Development'ta ayrı ayrı ölçülür. `%00` bu kriterde **yoktur**:
+  Kestrel `400` döner ve istek uygulamaya ulaşmaz. Ölçüsü AC-78'de (CLARIFY B1).
 - **AC-15. [H]** Defterde olmayan anahtarla gelen istek veritabanına gitmeden düşer. Sayan bir sorgu
   dinleyicisiyle ölçülür: `vehicle_field_settings` için sorgu sayısı 0.
 - **AC-16. [H]** `formState:"Closed"` (büyük harf), `"kapali"`, `null` ve anahtarın hiç olmaması ayrı ayrı
@@ -684,10 +758,14 @@ Bilgi hiçbir durumda silinmez.
   Görünür yapıldığında, yeniden yansıtmadan, aynı metinle geri gelir.
 - **AC-34. [U]** Ayar tablosunda satırı olmayan bir anahtarın okuma modelindeki değeri detay yanıtında
   bulunmaz.
-- **AC-35. [A]** `src/` altında `.OptionalValues` ya da `.PaintChangeMap` erişimi (`ShowcaseListing`
-  okuma modeli üyeleri) yalnız iki yerde bulunur: `Application/Projection/` ve
-  `ShowcaseListingDetailQueries.cs`. Yorum satırları sayılmaz. Negatif kanıt: bu iki üyeyi okuyan bir
-  liste sorgusu eklenince test kırmızı verir.
+- **AC-35. [A]** `src/` altında `UnfilteredOptionalValues` ve `UnfilteredPaintChangeMap` adları yalnız D8.4'ün üç
+  yerinde geçer:
+  - `Application/Projection/`;
+  - `ShowcaseListingDetailQueries.cs`;
+  - `ShowcaseListingConfiguration.cs`.
+
+  Ham SQL'de `showcase_listing_optional_values` tablo adı ve tablo bağlamındaki `paint_change_map`
+  kolonu da yalnız bu yerlerde ve migration'larda geçer. Yorum satırları sayılmaz.
 - **AC-36. [H]** Parça haritası Kapalı, Gizli ve Görünür hâllerinde herkese açık `field-settings`
   `body_type` için `isFilterable:true` döndürmeye devam eder ve `?bodyType=sedan` liste sonucu üç
   hâlde aynıdır.
@@ -762,6 +840,10 @@ Bilgi hiçbir durumda silinmez.
   dizeleri 0 kez geçer.
 - **AC-65. [A]** Yeni migration yalnız VehicleCatalog şemasına dokunur ve `version` kolonunu
   `DEFAULT 1` ile ekler. Var olan üç satır migration sonrası `version = 1` taşır.
+  - Bu ölçüm **main'in şemasından** migrate edilmiş bir veritabanında yapılır: önce main'in migration'ları
+    uygulanır, sonra yenisi. Sıfırdan kurulan veritabanı yetmez, çünkü orada değeri `HasData` yazar
+    (CLARIFY B8).
+  - `HasData` satırları da `Version = 1` taşır.
 - **AC-66. [V]** Panel kataloğunda D13'ün anahtarları tr/en/ar üçünde de vardır; eksik anahtar
   kontrolü yeşildir.
 - **AC-67. [A]** Vitrin kanalı kararı tek fonksiyondadır. `VitrinTipKapisiTests` ve yazma ucu aynı
@@ -770,33 +852,43 @@ Bilgi hiçbir durumda silinmez.
 
 ### Ek şartlar (Proje Yöneticisi, 2026-11-29)
 
-- **AC-68. [H]** **(a) Gizlilik, işaret değeriyle.** Kurulum:
-  - `LocalizedText` tipli bir test alanına `MRK0030GIZLI` işaret metni yazılır;
-  - tramer tutarına `987654` yazılır;
-  - ilan yayında, favoriye ve karşılaştırmaya alınabilir.
+- **AC-68. [H]** **(a) Gizlilik, işaret değeriyle.**
 
-  Test alanı (i) Opsiyonel + Gizli ve (ii) Kapalı + Görünür hâllerinde iki işaret şu yüzeylerin hiçbirinde
-  geçmez:
+  Kurulum yolu (CLARIFY B10):
+  - Değerler **yazma modeline** yazılır: araç düzenleme komutu ya da `Vehicle.SetOptionalFieldValue`.
+  - İlan projektörden geçerek yansıtılır. Okuma modeline doğrudan yazmak **yasaktır**; öyle kurulan bir
+    test yansıtmanın sızdırdığını ölçemez.
+  - Defterde `LocalizedText` tipli gerçek bir alan yok. Bu yüzden işaretler iki gerçek alanla kurulur:
+    - parça haritası: `right_rear_door` = `replaced`, öbür 12 parça `original`; işaretler
+      `right_rear_door` ve `paintChangeMap` dizeleri;
+    - tramer tutarı: `987654`.
+  - İlan yayında, favoriye ve karşılaştırmaya alınabilir.
+
+  Parça haritası (i) Opsiyonel + Gizli ve (ii) Kapalı + Görünür hâllerinde işaretler şu yüzeylerin
+  hiçbirinde geçmez:
   - detay JSON'u;
-  - liste JSON'u;
+  - liste JSON'u, `GET /api/catalog/featured-listings` JSON'u ve `GET /api/catalog/showcase-brands`
+    JSON'u;
   - ilan detayı, liste, ana sayfa, karşılaştırma (`?listing=` ile o ilan) ve favoriler belgelerinin
     sunucu HTML'i: başlık, açıklama, OG etiketleri, JSON-LD ve belgeye gömülü her `<script>`/`<meta>`;
   - sitemap dizini ve dil başına sitemap'ler.
 
-  Ölçüm her yanıtın ham gövdesinde ordinal dize aramasıdır. Pozitif kontrol: test alanı Opsiyonel +
-  Görünür iken `MRK0030GIZLI` detay JSON'unda geçer (ölçüm işareti görebiliyor). Tramer işareti üç hâlde de
-  hiçbir yüzeyde geçmez.
+  Ölçüm her yanıtın ham gövdesinde ordinal dize aramasıdır. Pozitif kontrol: parça haritası Opsiyonel +
+  Görünür iken `right_rear_door` detay JSON'unda geçer (ölçüm işareti görebiliyor). Tramer işareti üç hâlde
+  de hiçbir yüzeyde geçmez.
 - **AC-69. [H]** AC-68'in negatif kanıtı: detay sorgusundaki görünürlük süzmesi (D8.2) geçici olarak
   kaldırılınca AC-68 (i) kırmızı verir. Sabotaj ve kırmızı çıktı PR'da.
 - **AC-70. [A]** **(b)** AC-35'in negatif kanıtı: `src/` altında üçüncü bir dosyaya (ör.
-  `ShowcaseListingQueries.cs`) `ShowcaseListing.OptionalValues` okuyan geçici bir satır eklenince AC-35
-  kırmızı verir ve o dosyayı adıyla söyler. Aynı satır yorum içindeyken kapı yeşil kalır. Sabotaj, çıktı
+  `ShowcaseListingQueries.cs`) `UnfilteredOptionalValues` okuyan geçici bir satır eklenince AC-35 kırmızı
+  verir ve o dosyayı adıyla söyler. Aynı ölçüm `showcase_listing_optional_values` geçen geçici bir ham SQL
+  satırıyla da yapılır. Aynı satır yorum içindeyken kapı yeşil kalır. Sabotaj, çıktı
   ve geri alındıktan sonraki yeşil koşu PR'da.
 - **AC-71. [H]** **(c)** Parça haritası uçtan Zorunlu yapıldığında, haritası olmayan iki araç (biri
-  yayında) panel listesinde `hasMissingRequiredInfo:true` taşır. Özetin `missingRequiredInfoCount`
-  değeri `2`'dir ve sayfa boyutu 1 iken de `2`'dir.
+  yayında) panel listesinde `hasMissingRequiredInfo:true` taşır. Özetin `missingRequiredInfoCount` değeri
+  değişiklikten önce okunan değerin **+ 2** fazlasıdır ve sayfa boyutu 1 iken de aynıdır. Ölçüm farkladır
+  (CLARIFY B4).
 - **AC-72. [H]** AC-71'den sonra alan uçtan Opsiyonel yapıldığında iki araç `hasMissingRequiredInfo:false`
-  taşır ve `missingRequiredInfoCount` `0` olur. Araçların hiçbiri kaydedilmez.
+  taşır ve `missingRequiredInfoCount` AC-71'den önce okunan değere döner. Araçların hiçbiri kaydedilmez.
 - **AC-73. [H]** AC-71'in hâlinde yayındaki ilanın detay JSON'u, liste JSON'u ve detay belgesinin sunucu
   HTML'i ayar Opsiyonel iken alınan yanıtlarla bayt bayt aynıdır. `missing`, `required` ve `eksik`
   dizeleri bu yanıtlarda geçmez.
@@ -815,6 +907,29 @@ Bilgi hiçbir durumda silinmez.
   denetimi (D3 fonksiyonu) çağrılır; denetim yeşildir. Negatif kanıt: senaryonun tohuma dönüşü
   kaldırılınca denetim `frontend_003_not`'u adıyla söyleyerek kırmızı verir. PR, `vitrin-veritabani`
   koleksiyonunun tam koşusunu da bir kez daha raporlar.
+
+### CLARIFY (QA 1, 2026-11-29)
+
+- **AC-78. [E]** **(B1)** Kestrel'li gerçek Host'ta (e2e yığını; `TestServer` değil)
+  `PUT /api/admin/catalog/field-settings/a%00b` Yönetici oturumuyla `400` döner. Uygulama günlüğünde bu
+  istek için işleyici kaydı ve `500` yoktur. Ayar satırları değişmez.
+- **AC-79. [A]** **(B3)** `playwright.config.ts`'te D17'nin projesi vardır:
+  - yalnız masaüstü cihazı;
+  - `workers: 1`;
+  - `dependencies` öbür projelerin hepsini sayar.
+
+  AC-61, AC-62 ve AC-75'in dosyaları bu projenin `testMatch`'indedir ve öbür projelerin `testIgnore`'unda.
+  Her dosyanın `afterAll`'ı ayarı uçtan tohuma döndürür. Ölçü: AC-61'in dosyası `afterAll`'dan önce
+  bilerek patlatılır; sonraki koşuda uç tohum değerlerini döner.
+- **AC-80. [H]** **(B5)** Defterde olmayan anahtar (`warranty_status`) ve bozuk gövde (`{` ya da
+  `formState:42`) birlikte geldiğinde yanıt `422 errorCode:"request.invalid_body"`'dir, `404` değil.
+- **AC-81. [U]** **(B5)** `CatalogProblems` `field_setting.not_found` için `404` döndürür. Birim testi kodu
+  doğrudan eşler; varsayılan kol (`422`) bu kodu almaz.
+- **AC-82. [H]** **(B9)** Parça haritası `version:1` ile kaydedildikten sonra (sürüm 2) kayıtlı değerlerin
+  **aynısı** `version:1` ile gönderilir: `409 concurrency.lost` döner, `200` değil.
+- **AC-83. [A]** **(B11)** `frontend/e2e/` altında alan ayarı yazan (`field-settings` ucuna `PUT` ya da
+  `vehicle_field_settings`'e SQL) her dosya D17'nin projesinin `testMatch`'inde olmalıdır. Kapı dosyayı
+  adıyla söyler. Negatif kanıt: yeni bir dosyaya `PUT` eklenip projeye alınmadığında kırmızı verir.
 
 ---
 
@@ -839,8 +954,10 @@ Bilgi hiçbir durumda silinmez.
 - [ ] **Negatif kanıtlar** PR'da (önce `git diff` ile sabotajın uygulandığı doğrulanır,
       `negatif-kanit-sabotaj-uygulanmadi`):
       - AC-69: detay süzmesi kaldırılınca kırmızı;
-      - AC-70: üçüncü bir okuyucu eklenince kırmızı;
+      - AC-70: üçüncü bir okuyucu (yeni ad ve ham SQL) eklenince kırmızı;
+      - AC-83: projeye alınmayan ayar yazan e2e eklenince kırmızı;
       - AC-77: tohuma dönüş kaldırılınca kırmızı.
+- [ ] `docs/testing.md` § 3'e D17'nin kuralı yazıldı; `deploy.md`'de duman testi madde 8 (CLARIFY B3, B7).
 - [ ] **D8 geçiş sayımı** (salt okunur, geliştirme yığınında ve PR'da raporlanır): araçta parça haritası
       değeri var ama yayındaki okuma modeli satırında `paint_change_map IS NULL` olan ilan sayısı.
       Beklenen 0. Sıfır değilse tek seferlik yeniden yansıtma Proje Yöneticisi kararıdır.
