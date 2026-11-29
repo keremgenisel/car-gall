@@ -2,14 +2,32 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak |
+| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleCatalog` (alan ayarı yazma ucu, sürüm kolonu, okuma anında vitrin kapısı, yansıtmanın sadeleşmesi) · Frontend (panelde "Araç alanları" ekranı) · `docs/architecture.md` § 4 ve § 7 · `docs/deploy.md` |
 | **Bağımlı spec'ler** | `0010b` (**C4** gizleme yansıtmada, **D21** alan defteri, **D28** vitrine taşınabilir tipler, AC-14–17) · `0016a` (**D26** parça haritasının tipli kanalı) · `0016b` (**C1** okuma tarafında ikinci eleme) · `0002` (AC-11–13) · `0001` (AC-11, AC-12, AC-24) · `frontend-003` (AC-55, DEV açık konusu a) · `0029` (**D5** hata sırası, **D8** `request.invalid_body`) · `0020` (**D23** erişim yok ekranı) · `0007` (`concurrency.lost`) · `0024` (AC-55 ilk paket tanımı) |
-| **Karar bekliyor** | **Proje Yöneticisi:** D1–D15 onayı. **Sahip:** SS1–SS5 (§ Sahibe sorular). |
+| **Karar bekliyor** | yok — D1–D16 Proje Yöneticisi kararı (2026-11-29, dört ek şartla: (a)–(d)); SS1–SS5 sahip kararı (2026-11-29). |
 
 > **Sahip kararı (2026-11-29):** "başla". Sıra: 0030, sonra personel açılış sayfası, en sonda test bakımı.
+>
+> **Sahibin cevapları (2026-11-29):** SS1–SS5 hepsi önerilen seçenek (a):
+> - SS1: yalnız iki alan;
+> - SS2: tramer vitrinde gösterilmez;
+> - SS3: kapalı alanın verisi düzenleme ekranında görünmez;
+> - SS4: yalnız Yönetici;
+> - SS5: yayında kalır, "eksik bilgi" işareti.
+>
+> **Proje Yöneticisi kararı (2026-11-29):** D1–D15 onaylandı. D8'in ayrılışı (okuma anında süzme,
+> yeniden yansıtma yok) kabul edildi. Dört ek şart işlendi ve her biri bir kritere döndü:
+> - **(a)** gizli ya da kapalı alanın değeri hiçbir public yüzeyde yer almaz; işaret değeriyle ölçülür ve
+>   negatif kanıt istenir: D8 → **AC-68**, **AC-69**;
+> - **(b)** AC-35 mimari kapısının negatif kanıtı: **AC-70**;
+> - **(c)** "eksik bilgi" işareti panelde görünür ve sayılır, zorunluluk kalkınca kalkar, vitrinde hiç
+>   görünmez: yeni **D16** → **AC-71**–**AC-75**;
+> - **(d)** ayarı değiştiren testlerin sıra bağımlılığı bu kartta kapanır: D15 → **AC-76**, **AC-77**.
+>
+> Var olan numaralar değişmedi.
 
 ---
 
@@ -457,7 +475,7 @@ Ekran durumları:
 **D13 — Çeviriler.**
 
 - Panel kataloğuna (tr/en/ar) eklenir: ekran başlığı, menü, iki `legend`, beş seçenek, üç açıklama,
-  bilgi satırı (ICU çoğul), zorunlu notu, kaydet, kaydedildi, 409 metni, yeniden yükle ve üç `422` kodu.
+  bilgi satırı (ICU çoğul), zorunlu notu, araç listesinin eksik bilgi sayı satırı (D16), kaydet, kaydedildi, 409 metni, yeniden yükle ve üç `422` kodu.
 - Vitrin kataloğu değişmez.
 
 **D14 — Belgeler.**
@@ -481,10 +499,30 @@ Ekran durumları:
   - üç tohum satırını (tramer dahil) form durumu, görünürlük ve `version = 1` ile geri kurar.
 - Panel uçlarını ölçen yeni Host testleri ayarı **uçtan** değiştirir.
 
+**Şart (d) — yalıtım:** ayarı değiştiren her test kendi sonunda tohuma döner: `finally` içinde
+`ResetSettingsAsync`, assert patlasa da çalışır. Bunun tek alternatifi kendi veritabanını kuran yalıtılmış
+bir kurulumdur. `KarsilastirmaAlanAyariTests`'in eklediği `frontend_003_not` satırı test sonunda
+silinir. Ters sıranın ölçüsü AC-77'dedir.
+
 *Gerekçe:* Context'teki ölçülmemiş tehlike. Yeni sürüm kolonu da sıfırlanmazsa sonraki testin `version`
 beklentisi kayar.
 
 *Bedel:* yok.
+
+**D16 — "Eksik bilgi" sayılır (şart c, SS5).**
+
+- Panel araç listesinin özeti (`VehicleAdminSummaryDto`) `missingRequiredInfoCount` taşır. Sayılan araç
+  kümesi `translationIncompleteCount` ile aynıdır ve sayfadan bağımsızdır (`0010b` AC-23 deseni).
+- Hesap var olan tek kuraldan (`PublishEligibility.MissingRequiredFields`) gelir; araç başına rozet
+  (`hasMissingRequiredInfo`) ile sayı aynı kümeden çıkar.
+- Liste ekranı sayıyı, çeviri eksik sayısının yanında ICU çoğullu bir satırla gösterir. Sayı 0 iken satır
+  basılmaz.
+- Vitrin bu işareti hiçbir yüzeyde taşımaz. Public sözleşmelerde böyle bir alan yok ve eklenmez.
+
+*Gerekçe:* SS5 "yayında kalır, işaret alır" dedi. Sayı olmadan yönetici bir alanı zorunlu yapmanın kaç
+aracı etkilediğini göremez.
+
+*Bedel:* panel sözleşmesine bir alan, panel kataloğuna bir anahtar.
 
 ---
 
@@ -541,9 +579,9 @@ Bilgi hiçbir durumda silinmez.
 | `ParcaHaritasiTests.cs:410-432` `Yansitir_YalnizPublicIken_TipliKanala` | Gizliyken yeniden yansıtılan satırda harita `null` (okuma modeli) | Gizliyken okuma modelinde harita **VAR**, detay yanıtında **YOK**. Test adı ve assert değişir. | D8 (`0016a` D26'dan ayrılış) | yok (`parca-haritasi.spec.ts` ayarı değiştirmiyor) |
 | `DetayTests.cs:103-114` `0002/AC-11` `Gosterilir_AcikVePublicOpsiyonelAlan` | Okuma modeline ayar satırı olmayan `warranty_status` yazılıyor, detay gösteriyor | Kurulum `warranty_status` için **Opsiyonel + Görünür** bir ayar satırı da ekler. Assert aynı. | D8.2: ayar satırı olmayan anahtar gizli sayılır | yok |
 | `DetayTests.cs:116-126` `0002/AC-13` | Yorum: "Gizli alanın değeri okuma modeline HİÇ yazılmaz (C4)" | Assert aynı; yorum D8'e göre düzeltilir | D8 | yok |
-| `KarsilastirmaAlanAyariTests.cs:27-52` `frontend-003/AC-55 (a)` | Kapatıp **yeniden yansıtınca** YOK | Assert aynı. Ara bir assert eklenir: kapattıktan sonra yansıtmadan da YOK, açtıktan sonra yansıtmadan da VAR. Başlıktaki "yeniden yansıtılınca" düşer. | D8 (frontend-003 DEV açık konusu a kapanır) | `favoriler.spec.ts`/karşılaştırma e2e ayar değiştirmiyor; değişmez |
+| `KarsilastirmaAlanAyariTests.cs:27-52` `frontend-003/AC-55 (a)` | Kapatıp **yeniden yansıtınca** YOK | Assert aynı. Ara bir assert eklenir: kapattıktan sonra yansıtmadan da YOK, açtıktan sonra yansıtmadan da VAR. Başlıktaki "yeniden yansıtılınca" düşer. Test sonunda `finally` içinde `frontend_003_not` silinir ve tohuma dönülür. | D8 (frontend-003 DEV açık konusu a kapanır), D15 (d) | `favoriler.spec.ts`/karşılaştırma e2e ayar değiştirmiyor; değişmez |
 | `VitrinGaleriVeHaritaTests.cs:258-313` `0016b/AC-16`, `AC-17`, `AC-19` | Yansıtmadan önce ve sonra iki eleme ölçülüyor; AC-19 açınca yeniden yansıtıyor | **Değişmez**, hepsi yeşil kalır. AC-19'un yeniden yansıtması artık gereksiz ama zararsız. | — | yok |
-| `ShowcaseDatabase.cs:53-76` `ResetAsync` | İki satırı geri kuruyor | Tohum kümesine eşitler (D15) | D15 | — |
+| `ShowcaseDatabase.cs:53-76` `ResetAsync` | İki satırı geri kuruyor | Tohum kümesine eşitler; ayrıca `ResetSettingsAsync` olarak testlerin `finally` bloğundan çağrılır (D15, AC-76) | D15 | — |
 | `FieldSettingsEndpointTests.cs:13-92` `0001/AC-11, 24, 12` | Herkese açık uç; AC-12 kasa tipini veritabanında gizliyor | **Değişmez.** Yanıt şekli aynı; `Cache-Control` assert etmiyor. | D2, D4 | `daraltma.spec.ts:119`, `evidence.spec.ts:26` yanıtı taklit ediyor; değişmez |
 | `DetayEndpointTests.cs:75-91` `0002/AC-12, 13` | Tramer detayda yok | **Değişmez** (tramer okuma modeline yine inmez) | D8.1 | `detay.spec.ts` değişmez |
 | `YonetimListesiTests.cs:252-350` `0010b/AC-16, 14, 17` · `AracDuzenlemeTests.cs:278-430` `0010b/AC-13, 15, 17` · `ParcaHaritasiTests.cs:34-75, 80-99, 265-282, 324-361` | Ayar veritabanında değiştiriliyor; panel formu, eksik bilgi, kapalı alan reddi | **Değişmez** (D15: kurulum olarak kalır) | — | `arac-duzenleme.spec.ts` ayar değiştirmiyor |
@@ -730,6 +768,54 @@ Bilgi hiçbir durumda silinmez.
   fonksiyonu çağırır; `VitrinTipKapisiTests` dosyasında `FieldValueKind.LocalizedText or` deseni
   geçmez.
 
+### Ek şartlar (Proje Yöneticisi, 2026-11-29)
+
+- **AC-68. [H]** **(a) Gizlilik, işaret değeriyle.** Kurulum:
+  - `LocalizedText` tipli bir test alanına `MRK0030GIZLI` işaret metni yazılır;
+  - tramer tutarına `987654` yazılır;
+  - ilan yayında, favoriye ve karşılaştırmaya alınabilir.
+
+  Test alanı (i) Opsiyonel + Gizli ve (ii) Kapalı + Görünür hâllerinde iki işaret şu yüzeylerin hiçbirinde
+  geçmez:
+  - detay JSON'u;
+  - liste JSON'u;
+  - ilan detayı, liste, ana sayfa, karşılaştırma (`?listing=` ile o ilan) ve favoriler belgelerinin
+    sunucu HTML'i: başlık, açıklama, OG etiketleri, JSON-LD ve belgeye gömülü her `<script>`/`<meta>`;
+  - sitemap dizini ve dil başına sitemap'ler.
+
+  Ölçüm her yanıtın ham gövdesinde ordinal dize aramasıdır. Pozitif kontrol: test alanı Opsiyonel +
+  Görünür iken `MRK0030GIZLI` detay JSON'unda geçer (ölçüm işareti görebiliyor). Tramer işareti üç hâlde de
+  hiçbir yüzeyde geçmez.
+- **AC-69. [H]** AC-68'in negatif kanıtı: detay sorgusundaki görünürlük süzmesi (D8.2) geçici olarak
+  kaldırılınca AC-68 (i) kırmızı verir. Sabotaj ve kırmızı çıktı PR'da.
+- **AC-70. [A]** **(b)** AC-35'in negatif kanıtı: `src/` altında üçüncü bir dosyaya (ör.
+  `ShowcaseListingQueries.cs`) `ShowcaseListing.OptionalValues` okuyan geçici bir satır eklenince AC-35
+  kırmızı verir ve o dosyayı adıyla söyler. Aynı satır yorum içindeyken kapı yeşil kalır. Sabotaj, çıktı
+  ve geri alındıktan sonraki yeşil koşu PR'da.
+- **AC-71. [H]** **(c)** Parça haritası uçtan Zorunlu yapıldığında, haritası olmayan iki araç (biri
+  yayında) panel listesinde `hasMissingRequiredInfo:true` taşır. Özetin `missingRequiredInfoCount`
+  değeri `2`'dir ve sayfa boyutu 1 iken de `2`'dir.
+- **AC-72. [H]** AC-71'den sonra alan uçtan Opsiyonel yapıldığında iki araç `hasMissingRequiredInfo:false`
+  taşır ve `missingRequiredInfoCount` `0` olur. Araçların hiçbiri kaydedilmez.
+- **AC-73. [H]** AC-71'in hâlinde yayındaki ilanın detay JSON'u, liste JSON'u ve detay belgesinin sunucu
+  HTML'i ayar Opsiyonel iken alınan yanıtlarla bayt bayt aynıdır. `missing`, `required` ve `eksik`
+  dizeleri bu yanıtlarda geçmez.
+- **AC-74. [V]** Panel listesi `missingRequiredInfoCount` 0, 1 ve 2 için tr/en/ar'da ICU çoğullu sayı
+  satırını basar; 0 iken satır yoktur.
+- **AC-75. [E]** Gerçek yığında Yönetici parça haritasını panelden Zorunlu yapar:
+  - araç listesinde haritasız aracın satırında "eksik bilgi" rozeti ve sayı satırı görünür;
+  - aynı aracın vitrin detay sayfasında "eksik" metni yoktur ve sayfa `200` açılır;
+  - alan panelden Opsiyonel yapılınca rozet ve sayı satırı kalkar;
+  - test sonunda ayar tohuma döner.
+- **AC-76. [A]** **(d)** `tests/` altında `VehicleFieldSettings`'e ya da `vehicle_field_settings`'e yazan
+  her test dosyası tohuma dönüşü bir `finally` bloğunda çağırır (`ResetSettingsAsync`) ya da kendi
+  veritabanını kurar. Kapı dosyayı adıyla söyler. `ShowcaseDatabase.cs` muaftır.
+- **AC-77. [U]** **(d) Ters sıra.** Aynı ortak veritabanında, tek bir test içinde, önce
+  `KarsilastirmaAlanAyariTests`'in senaryosu (tohuma dönüşüyle) koşar, ardından `VitrinTipKapisiTests`'in
+  denetimi (D3 fonksiyonu) çağrılır; denetim yeşildir. Negatif kanıt: senaryonun tohuma dönüşü
+  kaldırılınca denetim `frontend_003_not`'u adıyla söyleyerek kırmızı verir. PR, `vitrin-veritabani`
+  koleksiyonunun tam koşusunu da bir kez daha raporlar.
+
 ---
 
 ## Definition of Done
@@ -750,6 +836,11 @@ Bilgi hiçbir durumda silinmez.
 - [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
 - [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç) ve spec `specs/done/` klasörüne
       taşındı; ardından `tests/Architecture.Tests`in TAMAMI koşturuldu.
+- [ ] **Negatif kanıtlar** PR'da (önce `git diff` ile sabotajın uygulandığı doğrulanır,
+      `negatif-kanit-sabotaj-uygulanmadi`):
+      - AC-69: detay süzmesi kaldırılınca kırmızı;
+      - AC-70: üçüncü bir okuyucu eklenince kırmızı;
+      - AC-77: tohuma dönüş kaldırılınca kırmızı.
 - [ ] **D8 geçiş sayımı** (salt okunur, geliştirme yığınında ve PR'da raporlanır): araçta parça haritası
       değeri var ama yayındaki okuma modeli satırında `paint_change_map IS NULL` olan ilan sayısı.
       Beklenen 0. Sıfır değilse tek seferlik yeniden yansıtma Proje Yöneticisi kararıdır.
