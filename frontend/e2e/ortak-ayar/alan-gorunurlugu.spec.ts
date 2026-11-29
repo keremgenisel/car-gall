@@ -69,12 +69,13 @@ test('0030/AC-61: Yönetici parça haritasını panelden Gizli yapar, vitrin det
 test('0030/AC-62: panel dili ar iken ekran sağdan sola; kartın direction değeri rtl ve radyo düğmesi etiketin satır başı tarafında (Range)', async ({
   page,
 }) => {
-  // Panel dili personelin tercih ettiği dildir; yalnız oturum OKUMASI Arapçaya çevrilir. Kayıtlar gerçek
-  // oturumla gider.
-  await page.route('**/api/admin/me', async (route) => {
+  // Panel dili sunucudan gelir: Host `/admin` belgesinin `<html lang dir>`'ini personelin tercih ettiği
+  // dille basar (`adminLocale.ts`). Yalnız bu belge etiketi Arapçaya çevrilir; yön ve yerleşim gerçek
+  // CSS'ten, kayıt ve okumalar gerçek oturumla gider.
+  await page.route('**/admin/field-settings', async (route) => {
     const yanit = await route.fetch()
-    const govde = (await yanit.json()) as Record<string, unknown>
-    await route.fulfill({ response: yanit, json: { ...govde, preferredLocale: 'ar' } })
+    const belge = (await yanit.text()).replace(/<html[^>]*>/, '<html lang="ar" dir="rtl">')
+    await route.fulfill({ response: yanit, body: belge })
   })
 
   await page.goto('/admin/field-settings')
