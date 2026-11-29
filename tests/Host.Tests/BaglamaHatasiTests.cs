@@ -1,0 +1,416 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CarGallery.BuildingBlocks;
+using CarGallery.Modules.Identity.Contracts;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Testcontainers.PostgreSql;
+
+namespace CarGallery.Host.Tests;
+
+/// <summary>
+/// `0029` **D8** · **D9** — bağlama hatalarının tek çevirisi, GERÇEK zincirde ve İKİ ortamda: aynı
+/// veritabanına bağlı bir Production ve bir Development Host'u. Testler kendi <c>ThrowOnBadRequest</c>
+/// değerini KURMAZ (D9): değer Host'tan gelir. Günlükler her Host'ta bütün kategorilerde <c>Trace</c>'ten
+/// yakalanır (AC-54).
+/// </summary>
+public sealed class BaglamaHatasiTests(BaglamaOrtami ortam) : IClassFixture<BaglamaOrtami>
+{
+    private const string Isaret = "ISARET-7f3a9c";
+
+    public static TheoryData<string> Ortamlar => ["Production", "Development"];
+
+    private static StringContent Json(string metin) => new(metin, Encoding.UTF8, "application/json");
+
+    private static async Task<JsonElement> HataAsync(HttpResponseMessage yanit)
+    {
+        string metin = await yanit.Content.ReadAsStringAsync();
+        Assert.True(yanit.StatusCode == HttpStatusCode.UnprocessableEntity, $"{(int)yanit.StatusCode}: {metin}");
+        Assert.Equal("application/problem+json", yanit.Content.Headers.ContentType?.MediaType);
+        JsonElement govde = JsonDocument.Parse(metin).RootElement;
+        Assert.Equal("request.invalid_body", govde.GetProperty("errorCode").GetString());
+        Assert.Equal(422, govde.GetProperty("status").GetInt32());
+        // AC-36 — istisna metni, tip adları ve JSON yolu yanıtta yok.
+        foreach (string yasak in new[] { "JsonException", "BadHttpRequestException", "System.", "$.", "Failed to read", "Implicit body" })
+        {
+            Assert.DoesNotContain(yasak, metin, StringComparison.Ordinal);
+        }
+
+        return govde;
+    }
+
+    private static string[] Anahtarlar(JsonElement govde) => [.. govde.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal)];
+
+    private async Task<HttpResponseMessage> SubeKaydetAsync(string ortamAdi, Action<JsonObject> degistir)
+    {
+        HttpClient yonetici = ortam.Yonetici(ortamAdi);
+        JsonObject govde = JsonNode.Parse(await yonetici.GetStringAsync($"{BaglamaOrtami.Subeler}/{ortam.SubeId}"))!.AsObject();
+        degistir(govde);
+        return await yonetici.PutAsync(new Uri($"{BaglamaOrtami.Subeler}/{ortam.SubeId}", UriKind.Relative), Json(govde.ToJsonString()));
+    }
+
+    [Theory(DisplayName = "0029/AC-30, 0027/D14: specialHours.0.from sayı iken 422 request.invalid_body; gövde tam {type, status, errorCode, field, traceId}, field specialHours.0.from; şube değişmez")]
+    [MemberData(nameof(Ortamlar))]
+    public async Task OzelGunTipi(string ortamAdi)
+    {
+        string once = await ortam.Yonetici(ortamAdi).GetStringAsync($"{BaglamaOrtami.Subeler}/{ortam.SubeId}");
+
+        JsonElement govde = await HataAsync(await SubeKaydetAsync(ortamAdi, g => g["specialHours"] = JsonNode.Parse("""[{"from":123,"intervals":[]}]""")));
+
+        Assert.Equal(["errorCode", "field", "status", "traceId", "type"], Anahtarlar(govde));
+        Assert.Equal("about:blank", govde.GetProperty("type").GetString());
+        Assert.Equal("specialHours.0.from", govde.GetProperty("field").GetString());
+        Assert.False(string.IsNullOrEmpty(govde.GetProperty("traceId").GetString()));
+        Assert.Equal(once, await ortam.Yonetici(ortamAdi).GetStringAsync($"{BaglamaOrtami.Subeler}/{ortam.SubeId}"));
+    }
+
+    [Theory(DisplayName = "0029/AC-31, AC-32: openingHours.monday metin iken field openingHours.monday; start sayı iken openingHours.monday.0.start")]
+    [MemberData(nameof(Ortamlar))]
+    public async Task HaftalikTipi(string ortamAdi)
+    {
+        Assert.Equal("openingHours.monday", (await HataAsync(await SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("""{"monday":"x"}""")))).GetProperty("field").GetString());
+        Assert.Equal(
+            "openingHours.monday.0.start",
+            (await HataAsync(await SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("""{"monday":[{"start":9,"end":"18:00"}]}""")))).GetProperty("field").GetString());
+    }
+
+    [Theory(DisplayName = "0029/AC-33: boş gövde ve yarım JSON 422 request.invalid_body, field yok")]
+    [MemberData(nameof(Ortamlar))]
+    public async Task BosVeYarimGovde(string ortamAdi)
+    {
+        HttpClient yonetici = ortam.Yonetici(ortamAdi);
+        foreach (string metin in new[] { string.Empty, """{"version":""" })
+        {
+            JsonElement govde = await HataAsync(await yonetici.PutAsync(new Uri($"{BaglamaOrtami.Subeler}/{ortam.SubeId}", UriKind.Relative), Json(metin)));
+            Assert.False(govde.TryGetProperty("field", out _), metin);
+        }
+    }
+
+    [Theory(DisplayName = "0029/AC-35, AC-60: DELETE içerik sayfası ?version=abc ve version'sız 422 request.invalid_body, field yok; sayfa silinmez")]
+    [MemberData(nameof(Ortamlar))]
+    public async Task SorguParametresi(string ortamAdi)
+    {
+        HttpClient yonetici = ortam.Yonetici(ortamAdi);
+        foreach (string adres in new[] { $"/api/admin/content/pages/{ortam.SayfaId}?version=abc", $"/api/admin/content/pages/{ortam.SayfaId}" })
+        {
+            JsonElement govde = await HataAsync(await yonetici.DeleteAsync(new Uri(adres, UriKind.Relative)));
+            Assert.False(govde.TryGetProperty("field", out _), adres);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await yonetici.GetAsync(new Uri($"/api/admin/content/pages/{ortam.SayfaId}", UriKind.Relative))).StatusCode);
+    }
+
+    [Theory(DisplayName = "0029/AC-54 (AP-08): uygulamanın kendi filtresiyle, operatör Microsoft.AspNetCore'u Information'a çekse de istek günlüğü (Hosting.Diagnostics) yazılmaz ve sorgudaki işaret hiçbir kayda girmez; tam kategori yapılandırmada bilerek açılırsa da kod kuralı kazanır")]
+    [InlineData("Microsoft.AspNetCore")]
+    [InlineData("Microsoft.AspNetCore.Hosting.Diagnostics")]
+    public async Task IstekGunlugu_UygulamaFiltresi(string kategori)
+    {
+        (HttpClient istemci, BaglamaOrtami.Gunluk gunluk) = ortam.OperatorHostu(kategori);
+
+        HttpResponseMessage yanit = await istemci.GetAsync(new Uri($"/api/catalog/showcase-listings?locale=tr&bodyType={Isaret}", UriKind.Relative));
+
+        Assert.True(yanit.IsSuccessStatusCode || (int)yanit.StatusCode == 422, ((int)yanit.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        // Yakalama çalışıyor: aynı istek boyunca başka Information kayıtları var (ölçü boş bir kümede değil).
+        Assert.Contains(gunluk.Kuyruk, kayit => kayit.StartsWith("Information", StringComparison.Ordinal));
+        Assert.DoesNotContain(gunluk.Kuyruk, BaglamaOrtami.IstekGunluguMu);
+        Assert.DoesNotContain(gunluk.Kuyruk, kayit => kayit.Contains(Isaret, StringComparison.Ordinal));
+    }
+
+    [Theory(DisplayName = "0029/AC-37 (415, 404): text/plain şube kaydetmesi 415, /api/admin/branches/abc 404; ikisi de request.invalid_body taşımaz")]
+    [MemberData(nameof(Ortamlar))]
+    public async Task DegismeyenKodlar(string ortamAdi)
+    {
+        HttpClient yonetici = ortam.Yonetici(ortamAdi);
+        HttpResponseMessage duz = await yonetici.PutAsync(new Uri($"{BaglamaOrtami.Subeler}/{ortam.SubeId}", UriKind.Relative), new StringContent("{}", Encoding.UTF8, "text/plain"));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, duz.StatusCode);
+        Assert.DoesNotContain("request.invalid_body", await duz.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        HttpResponseMessage yok = await yonetici.PutAsync(new Uri($"{BaglamaOrtami.Subeler}/abc", UriKind.Relative), Json("{}"));
+        Assert.Equal(HttpStatusCode.NotFound, yok.StatusCode);
+        Assert.DoesNotContain("request.invalid_body", await yok.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// P0 — `413` yalnız Kestrel'de oluşur (TestServer gövde sınırı uygulamaz). Kestrel'li Host düz HTTP'dedir
+    /// ve panelin oturum çerezi orada taşınmaz; bu yüzden ölçü anonim JSON ucu `POST /api/leads`'tedir.
+    /// Mekanizma aynıdır: çerçevenin gövde sınırı, uçtan ve modülden bağımsız.
+    /// </summary>
+    [Fact(DisplayName = "0029/AC-37 (413, P0): Kestrel'li Host'ta gövde sınırını aşan JSON gövdesi 413, request.invalid_body taşımaz")]
+    public async Task GovdeSiniri()
+    {
+        HttpClient kestrel = ortam.KestrelZiyaretci();
+        string buyuk = """{"fullName":"__"}""".Replace("__", new string('a', 10_000), StringComparison.Ordinal);
+
+        HttpResponseMessage yanit = await kestrel.PostAsync(new Uri("/api/leads", UriKind.Relative), Json(buyuk));
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, yanit.StatusCode);
+        Assert.DoesNotContain("request.invalid_body", await yanit.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "0029/AC-38: POST /api/leads locale sayı iken 422 request.invalid_body, field locale")]
+    [MemberData(nameof(Ortamlar))]
+    public async Task TalepFormu(string ortamAdi)
+    {
+        HttpResponseMessage yanit = await ortam.Ziyaretci(ortamAdi).PostAsync(new Uri("/api/leads", UriKind.Relative), Json("""{"locale":5}"""));
+
+        Assert.Equal("locale", (await HataAsync(yanit)).GetProperty("field").GetString());
+    }
+
+    [Theory(DisplayName = "0029/AC-39, D9: RouteHandlerOptions.ThrowOnBadRequest Host'un hizmet sağlayıcısında true (Production'da da)")]
+    [MemberData(nameof(Ortamlar))]
+    public void SecenekHosttan(string ortamAdi)
+    {
+        Assert.True(ortam.Hizmetler(ortamAdi).GetRequiredService<IOptions<RouteHandlerOptions>>().Value.ThrowOnBadRequest);
+    }
+
+    [Theory(DisplayName = "0029/AC-53, AC-54, AC-61: işaretli dört istek ve anahtar yolu — 422 request.invalid_body; gövde tam {type, status, errorCode, field?, traceId}, işaret/title/detail yok; Trace düzeyinde hiçbir günlük kaydı (ileti, kapsam, istisna mesajı) işareti taşımaz; her istek için uç ve alanı taşıyan bir kayıt var")]
+    [MemberData(nameof(Ortamlar))]
+    public async Task DegerSizmaz(string ortamAdi)
+    {
+        HttpClient yonetici = ortam.Yonetici(ortamAdi);
+        HttpClient ziyaretci = ortam.Ziyaretci(ortamAdi);
+        BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu(ortamAdi);
+        gunluk.Kuyruk.Clear();
+
+        (string Ad, Func<Task<HttpResponseMessage>> Istek, string? Alan, string Uc)[] istekler =
+        [
+            ("specialHours metin", () => SubeKaydetAsync(ortamAdi, g => g["specialHours"] = Isaret), "specialHours", "PUT /api/admin/branches/{id:guid}"),
+            ("fullName nesne", () => ziyaretci.PostAsync(new Uri("/api/leads", UriKind.Relative), Json("{\"fullName\":{\"x\":\"" + Isaret + "\"}}")), "fullName", "POST /api/leads"),
+            ("bozuk JSON", () => ziyaretci.PostAsync(new Uri("/api/leads", UriKind.Relative), Json("{\"fullName\":\"" + Isaret)), null, "POST /api/leads"),
+            ("sorgu", () => yonetici.DeleteAsync(new Uri($"/api/admin/content/pages/{ortam.SayfaId}?version={Isaret}", UriKind.Relative)), null, "DELETE /api/admin/content/pages/{id:guid}"),
+            ("anahtar yolu (AC-61)", () => SubeKaydetAsync(ortamAdi, g => g["openingHours"] = JsonNode.Parse("{\"" + Isaret + "\":\"x\"}")), null, "PUT /api/admin/branches/{id:guid}"),
+        ];
+
+        foreach ((string ad, Func<Task<HttpResponseMessage>> istek, string? alan, string uc) in istekler)
+        {
+            int onceki = gunluk.Kuyruk.Count;
+            HttpResponseMessage yanit = await istek();
+            string metin = await yanit.Content.ReadAsStringAsync();
+            JsonElement govde = await HataAsync(yanit);
+
+            Assert.DoesNotContain(Isaret, metin, StringComparison.Ordinal);
+            Assert.False(govde.TryGetProperty("title", out _), ad);
+            Assert.False(govde.TryGetProperty("detail", out _), ad);
+            Assert.Equal(alan is null ? ["errorCode", "status", "traceId", "type"] : ["errorCode", "field", "status", "traceId", "type"], Anahtarlar(govde));
+            Assert.Equal(alan, govde.TryGetProperty("field", out JsonElement f) ? f.GetString() : null);
+
+            string[] yeni = [.. gunluk.Kuyruk.Skip(onceki)];
+            Assert.True(
+                yeni.Any(kayit => kayit.Contains(uc, StringComparison.Ordinal) && kayit.Contains($"alan {alan ?? "-"}", StringComparison.Ordinal)),
+                $"{ad}: {string.Join(" || ", yeni.Where(kayit => kayit.Contains("Okunamayan", StringComparison.Ordinal)))}");
+        }
+
+        Assert.True(gunluk.Kuyruk.Count > 0);
+        Assert.Contains(gunluk.Kuyruk, kayit => kayit.StartsWith("Debug", StringComparison.Ordinal) || kayit.StartsWith("Trace", StringComparison.Ordinal));
+        // AP-08 (PM kararı): Trace, bütün kategoriler; `Microsoft.AspNetCore.Hosting.Diagnostics` yalnız
+        // uygulamanın kendi filtresiyle ölçülür (`IstekGunlugu_UygulamaFiltresi`).
+        string[] sizan = [.. gunluk.Kuyruk.Where(kayit => kayit.Contains(Isaret, StringComparison.Ordinal) && !BaglamaOrtami.IstekGunluguMu(kayit))];
+        Assert.True(sizan.Length == 0, string.Join("\n####\n", sizan.Select(k => k.Length > 500 ? k[..500] : k)));
+    }
+}
+
+/// <summary>
+/// `0029` — iki ortamın ortak kurulumu: bir PostgreSQL, aynı veritabanına bağlı Production ve Development
+/// Host'u, paylaşılan sabit saat (ikinci adım kodu her girişte ileri giden bir anda; `0027` dersi) ve
+/// her Host'ta bir Yönetici istemcisi. Bir şube ve bir içerik sayfası açılır.
+/// </summary>
+public sealed class BaglamaOrtami : IAsyncLifetime
+{
+    internal const string Subeler = $"{AdminSurface.RoutePrefix}/branches";
+    private const string CalisanParola = "calisan-parolasi-1";
+
+    private readonly PostgreSqlContainer container = new PostgreSqlBuilder("postgres:17-alpine").WithDatabase("cargallery").Build();
+    private readonly AyarliSaat saat = new();
+    private readonly Dictionary<string, (WebApplicationFactory<Program> Fabrika, Gunluk Gunluk, HttpClient Yonetici)> hostlar = new(StringComparer.Ordinal);
+    private readonly List<IDisposable> atilacak = [];
+    private string sir = string.Empty;
+    private DateTimeOffset girisAni = new(2031, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    internal Guid SubeId { get; private set; }
+
+    internal Guid SayfaId { get; private set; }
+
+    public async Task InitializeAsync()
+    {
+        await container.StartAsync();
+        await TestSchema.ApplyAsync(container.GetConnectionString());
+
+        WebApplicationFactory<Program> uretim = Fabrika("Production");
+        HttpClient kurulum = Istemci(uretim);
+        saat.Simdi = Ileri();
+        Assert.Equal(HttpStatusCode.OK, (await kurulum.PostAsJsonAsync("/api/identity/sessions", new { loginId = IdentityTestSettings.SeedAdminLoginId, password = IdentityTestSettings.SeedAdminPassword })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await kurulum.PostAsJsonAsync($"{AdminSurface.RoutePrefix}/me/password", new { currentPassword = IdentityTestSettings.SeedAdminPassword, newPassword = CalisanParola })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await kurulum.PostAsJsonAsync("/api/identity/sessions", new { loginId = IdentityTestSettings.SeedAdminLoginId, password = CalisanParola })).StatusCode);
+        sir = await IkinciAdim.KurAsync(kurulum, saat.UtcNow);
+
+        foreach (string ortam in new[] { "Production", "Development" })
+        {
+            WebApplicationFactory<Program> fabrika = ortam == "Production" ? uretim : Fabrika(ortam);
+            hostlar[ortam] = (fabrika, Gunlukler[fabrika], await GirAsync(fabrika));
+        }
+
+        HttpClient yonetici = Yonetici("Production");
+        HttpResponseMessage sube = await yonetici.PostAsJsonAsync(Subeler, new JsonObject
+        {
+            ["names"] = new JsonObject { ["tr"] = "Bağlama Şubesi" },
+            ["addresses"] = new JsonObject { ["tr"] = "Bağdat Caddesi 1" },
+            ["phone"] = "+902165554433",
+            ["timeZone"] = "Europe/Istanbul",
+            ["slug"] = "baglama-subesi",
+        });
+        Assert.Equal(HttpStatusCode.Created, sube.StatusCode);
+        SubeId = JsonDocument.Parse(await sube.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        HttpResponseMessage sayfa = await yonetici.PostAsJsonAsync("/api/admin/content/pages", new { locales = new[] { new { locale = "tr", title = "Bağlama", body = "x", slug = "baglama" } } });
+        Assert.True(sayfa.IsSuccessStatusCode, await sayfa.Content.ReadAsStringAsync());
+        SayfaId = JsonDocument.Parse(await sayfa.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+    }
+
+    public async Task DisposeAsync()
+    {
+        foreach (IDisposable nesne in atilacak)
+        {
+            nesne.Dispose();
+        }
+
+        await container.DisposeAsync();
+    }
+
+    internal HttpClient Yonetici(string ortam) => hostlar[ortam].Yonetici;
+
+    internal HttpClient Ziyaretci(string ortam) => Istemci(hostlar[ortam].Fabrika);
+
+    internal Gunluk Gunlugu(string ortam) => hostlar[ortam].Gunluk;
+
+    internal IServiceProvider Hizmetler(string ortam) => hostlar[ortam].Fabrika.Services;
+
+    /// <summary>`Microsoft.AspNetCore.Hosting.Diagnostics` kaydı (istek başlangıcı/bitişi): URL'yi sorgu dizesiyle yazar.</summary>
+    internal static bool IstekGunluguMu(string kayit) =>
+        kayit.Split(' ', 3) is [_, "Microsoft.AspNetCore.Hosting.Diagnostics", _];
+
+    /// <summary>
+    /// AC-54 (AP-08) — operatörün yapılandırması: verilen kategori Information'a çekilir ve günlük UYGULAMANIN
+    /// kendi filtreleriyle yakalanır (yakalayıcıya özgü kural yok). Ziyaretçi istemcisi döner.
+    /// </summary>
+    internal (HttpClient Istemci, Gunluk Gunluk) OperatorHostu(string kategori)
+    {
+        WebApplicationFactory<Program> fabrika = Fabrika("Production", ek: builder => builder.UseSetting($"Logging:LogLevel:{kategori}", "Information"), tumKategoriler: false);
+        return (Istemci(fabrika), Gunlukler[fabrika]);
+    }
+
+    /// <summary>AC-37 (P0) — `413` yalnız Kestrel'de: gövde sınırı küçük, gerçek bir sunucu (düz HTTP).</summary>
+    internal HttpClient KestrelZiyaretci() => Fabrika("Production", kestrel: true).CreateClient();
+
+    private readonly Dictionary<WebApplicationFactory<Program>, Gunluk> Gunlukler = [];
+
+    private WebApplicationFactory<Program> Fabrika(string ortam, bool kestrel = false, Action<IWebHostBuilder>? ek = null, bool tumKategoriler = true)
+    {
+        Gunluk gunluk = new();
+        WebApplicationFactory<Program> fabrika = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment(ortam);
+            builder.UseWebRoot(Path.Combine(AppContext.BaseDirectory, "TestWebRoot"));
+            builder.UseSetting("ConnectionStrings:VehicleCatalog", container.GetConnectionString());
+            IdentityTestSettings.Apply(builder);
+            NotificationsTestSettings.Apply(builder);
+            MediaTestSettings.Apply(builder);
+            ek?.Invoke(builder);
+
+            // AC-54 — yakalayıcıya özgü Trace kuralı uygulamanın kategori kurallarını ezer (bütün kategoriler).
+            // Operatör senaryosunda bu kural YOK: uygulamanın kendi filtreleri ölçülür.
+            builder.ConfigureLogging(logging =>
+            {
+                logging.AddProvider(gunluk);
+                if (tumKategoriler)
+                {
+                    logging.SetMinimumLevel(LogLevel.Trace).AddFilter<Gunluk>(null, LogLevel.Trace);
+                }
+            });
+            if (kestrel)
+            {
+                builder.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2_000);
+            }
+
+            builder.ConfigureTestServices(services => services.AddSingleton<IClock>(saat));
+        });
+
+        if (kestrel)
+        {
+            fabrika.UseKestrel(0);
+            fabrika.StartServer();
+        }
+
+        Gunlukler[fabrika] = gunluk;
+        atilacak.Add(fabrika);
+        return fabrika;
+    }
+
+    private async Task<HttpClient> GirAsync(WebApplicationFactory<Program> fabrika)
+    {
+        DateTimeOffset giris = Ileri();
+        saat.Simdi = giris;
+        HttpClient yonetici = Istemci(fabrika);
+        await IkinciAdim.GirAsync(yonetici, IdentityTestSettings.SeedAdminLoginId, CalisanParola, sir, giris);
+        return yonetici;
+    }
+
+    private DateTimeOffset Ileri()
+    {
+        DateTimeOffset an = girisAni;
+        girisAni = girisAni.AddSeconds(90);
+        return an;
+    }
+
+    private static HttpClient Istemci(WebApplicationFactory<Program> fabrika) => fabrika.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        AllowAutoRedirect = false,
+        BaseAddress = new Uri("https://localhost"),
+    });
+
+    private sealed class AyarliSaat : IClock
+    {
+        internal DateTimeOffset Simdi { get; set; } = DateTimeOffset.UtcNow;
+
+        public DateTimeOffset UtcNow => Simdi;
+    }
+
+    /// <summary>AC-54 — her kaydın düzeyi, kategorisi, iletisi, kapsamları ve iliştirilmiş istisnanın mesajı.</summary>
+    internal sealed class Gunluk : ILoggerProvider, ISupportExternalScope
+    {
+        private IExternalScopeProvider kapsamlar = new LoggerExternalScopeProvider();
+
+        internal ConcurrentQueue<string> Kuyruk { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => new Yazici(this, categoryName);
+
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => kapsamlar = scopeProvider;
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Yazici(Gunluk gunluk, string kategori) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => gunluk.kapsamlar.Push(state);
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                StringBuilder metin = new($"{logLevel} {kategori} {formatter(state, exception)} {state} {exception}");
+                gunluk.kapsamlar.ForEachScope((kapsam, yazilan) => yazilan.Append(" | ").Append(kapsam), metin);
+                gunluk.Kuyruk.Enqueue(metin.ToString());
+            }
+        }
+    }
+}

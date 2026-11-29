@@ -76,6 +76,7 @@ Bütün değerler ortam değişkenidir. `__` iki nokta yerine geçer
 | `Currency__Code`, `Currency__MinorUnitExponent` | `TRY`, `2` (KWD için `KWD`, `3`) |
 | `Theme__…` | Varsayılan palet (ADR `0005`; ya tam ya hiç) |
 | `GoogleMaps__EmbedApiKey` | *(yok)* — iletişim sayfasının tıkla-yükle haritası için Maps Embed API anahtarı (`0028` D7). Yoksa ya da boşsa harita kutusu basılmaz, her şubede yalnız "Google Haritalar'da aç" bağlantısı görünür. Kurulum ve kısıtlar § 5'te |
+| `Logging__LogLevel__…` | `Microsoft.AspNetCore` için `Warning` (`appsettings.json`). **Çerçevenin istek günlüğü** (`Microsoft.AspNetCore.Hosting.Diagnostics`, "Request starting/finished") isteğin URL'sini **sorgu dizesiyle** yazar; talep formu anonimdir ve sorgu parametresindeki bir değer günlüğe girerdi. Bu yüzden uygulama o kategoriyi kodda `Warning`'e sabitler (`0029` AC-54): yapılandırmayla, tam kategori adıyla da, açılamaz (ölçüldü). İstek kaydı gerekiyorsa ters vekilin erişim günlüğü kullanılır ve sorgu dizesinin saklama süresi kısa tutulur (§ 5 "Erişim günlüğü") |
 | `Identity__TwoFactor__Issuer` | `CarGallery` — personelin kimlik doğrulayıcı uygulamasında görünen ad; galerinin adı verilir |
 | `Media__Storage__ForcePathStyle` | `true` (MinIO/R2 için doğru); sanal-host adresleme isteyen sağlayıcıda `false` |
 | `Notifications__Newsletter__SendDayOfWeek`, `…__SendTimeUtc` | `Monday`, `07:00` — bültenin haftalık gönderim anı, **UTC** (yerel saat yaz saatinde kayar). Panelden değiştirilmez (`0018` D2, D13) |

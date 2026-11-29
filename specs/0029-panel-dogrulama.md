@@ -825,6 +825,11 @@ olsun?** (D11)
   dizesini taşımaz. Ölçülen kayıtlar: bütün kategoriler, en düşük düzey `Trace`, ileti, kapsam
   değerleri ve iliştirilmiş istisnanın mesajı. Her istek için uç ve `field`'ı taşıyan en az bir kayıt
   vardır.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* Trace, bütün kategoriler; `Microsoft.AspNetCore.Hosting.Diagnostics`
+  yalnız uygulamanın kendi filtresiyle ölçülür. Çerçevenin istek günlüğü ("Request starting/finished") URL'yi
+  sorgu dizesiyle yazar. Host bu kategoriyi kodda Warning'e sabitler. Ayrı bir test, uygulamanın kendi
+  filtreleriyle operatör `Microsoft.AspNetCore`'u (ve tam kategoriyi) Information'a çektiğinde istek günlüğünün
+  yazılmadığını ve sorgudaki işaretin hiçbir kayda girmediğini ölçer.
 - **AC-55.** *(b)* Birim testi (vitest): ar bir metin, içinde RLM, LRM, ALM, ZWJ, ZWNJ, LRI, RLI, FSI, PDI ve
   NBSP ile, tek satırlık ve çok satırlık bir alana yapıştırılır. Alanın değeri girdiyle **kod birimi
   kod birimi aynıdır** ve UTF-8 baytları da aynıdır. Aynı metnin ortasına bir U+0000 eklenince sonuç
