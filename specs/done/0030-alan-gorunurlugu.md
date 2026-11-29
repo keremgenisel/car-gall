@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA CLARIFY turu işlendi (QA 1, 11 bulgu, 0/6/5) |
+| **Durum** | Tamamlandı (2026-11-29) — kararlar ve kriterler #150 → `bf94430`, uygulama #152 → `56a248f` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleCatalog` (alan ayarı yazma ucu, sürüm kolonu, okuma anında vitrin kapısı, yansıtmanın sadeleşmesi) · Frontend (panelde "Araç alanları" ekranı) · `docs/architecture.md` § 4 ve § 7 · `docs/deploy.md` |
@@ -1073,34 +1073,34 @@ Bilgi hiçbir durumda silinmez.
 
 ## Definition of Done
 
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
-- [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0030-ac<n>.png`):
-      ekran, devre dışı tramer, Kapalı hâli, 409, okuma hatası ve `ar` görüntüsü (AC-62).
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil. Host testleri ortamı açıkça kurar (`0029` D9).
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil; AC-35 ve AC-67 dahil.
-- [ ] <!-- DoD:T5 --> Yeni migration (`version` kolonu) yalnız VehicleCatalog şemasına dokunuyor (AC-65).
-- [ ] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
-- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok** (form durumu ve görünürlük `architecture.md` § 4'te tanımlı).
-- [ ] <!-- DoD:T8 --> `docs/architecture.md` § 4 ve § 7 Karar Defteri güncellendi (D14).
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
-      testleri okudu ve bulgularını verdi (`docs/roles/qa.md`).
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç) ve spec `specs/done/` klasörüne
-      taşındı; ardından `tests/Architecture.Tests`in TAMAMI koşturuldu.
-- [ ] **Negatif kanıtlar** PR'da (önce `git diff` ile sabotajın uygulandığı doğrulanır,
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi. — 83/83; kriter → test tablosu #152 gövdesinde. AP-08 notları: AC-35 (tanımlayan dosya), AC-62, AC-71.
+- [x] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0030-ac<n>.png`):
+      ekran, devre dışı tramer, Kapalı hâli, 409, okuma hatası ve `ar` görüntüsü (AC-62). — `docs/evidence/0030-*.png`.
+- [x] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil. Host testleri ortamı açıkça kurar (`0029` D9). — Host 958, VehicleCatalog 577; Arapça Yönetici panel belgesi Host testi (`Basar_PanelBelgesi_PersonelinDiliyle`).
+- [x] <!-- DoD:T4 --> Mimari testler yeşil; AC-35 ve AC-67 dahil. — Architecture 130/130 (kapanış commit'inde yeniden koşuldu); Roslyn tabanlı AC-35, AC-76, AC-83 ve yeni `VitrinKanaliKapisiTests`.
+- [x] <!-- DoD:T5 --> Yeni migration (`version` kolonu) yalnız VehicleCatalog şemasına dokunuyor (AC-65). — `AlanSurumuGocuTests` main şemasından migrate eder; `HasData` `Version = 1`.
+- [x] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil. — üç küme; anahtar kapısı yeşil.
+- [x] <!-- DoD:T7 --> Yeni domain terimi **yok** (form durumu ve görünürlük `architecture.md` § 4'te tanımlı). — terim yok.
+- [x] <!-- DoD:T8 --> `docs/architecture.md` § 4 ve § 7 Karar Defteri güncellendi (D14). — `architecture.md` § 4 ve § 7, `deploy.md` madde 7, `testing.md` § 3.
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). — `4d8f402`, run `46285204168` deneme 1: beş iş yeşil; `ortak-ayar`'ın 4 testi gerçekten koştu (✓ 647–650).
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+      testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). — QA 2, head `ef07164`: 4 gerçek bulgu (0/1/3) + 4 gürültü; dördü de kapı açığıydı, `4d8f402`'de düzeltildi.
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. — karşılanmayan kriter yok; tablo dışı değişen testler kurulum ya da ad değişikliği (Context tablosu).
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-11-29, `56a248f`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç) ve spec `specs/done/` klasörüne
+      taşındı; ardından `tests/Architecture.Tests`in TAMAMI koşturuldu. — bu kapanış.
+- [x] **Negatif kanıtlar** PR'da (önce `git diff` ile sabotajın uygulandığı doğrulanır,
       `negatif-kanit-sabotaj-uygulanmadi`):
       - AC-69: detay süzmesi kaldırılınca kırmızı;
       - AC-70: üçüncü bir okuyucu (yeni ad ve ham SQL) eklenince kırmızı;
       - AC-83: projeye alınmayan ayar yazan e2e eklenince kırmızı;
-      - AC-77: tohuma dönüş kaldırılınca kırmızı.
-- [ ] `docs/testing.md` § 3'e D17'nin kuralı yazıldı; `deploy.md`'de duman testi madde 8 (CLARIFY B3, B7).
-- [ ] **D8 geçiş sayımı** (salt okunur, geliştirme yığınında ve PR'da raporlanır): araçta parça haritası
+      - AC-77: tohuma dönüş kaldırılınca kırmızı. — #152 gövdesi § Negatif kanıtlar ve § QA 2 turu (13 ek sabotaj).
+- [x] `docs/testing.md` § 3'e D17'nin kuralı yazıldı; `deploy.md`'de duman testi madde 8 (CLARIFY B3, B7). — yazıldı.
+- [x] **D8 geçiş sayımı** (salt okunur, geliştirme yığınında ve PR'da raporlanır): araçta parça haritası
       değeri var ama yayındaki okuma modeli satırında `paint_change_map IS NULL` olan ilan sayısı.
-      Beklenen 0. Sıfır değilse tek seferlik yeniden yansıtma Proje Yöneticisi kararıdır.
-- [ ] **AC-31 main/head ölçümü** PR'da: main'de kırmızı (harita `null`), head'de yeşil.
-- [ ] `docs/deploy.md` madde 7 ve `docs/conventions.md` § 5 hata kodları eklendi (D9, D14).
+      Beklenen 0. Sıfır değilse tek seferlik yeniden yansıtma Proje Yöneticisi kararıdır. — 5132 ve 5080'de 0 (salt okunur); yeniden yansıtma gerekmedi.
+- [x] **AC-31 main/head ölçümü** PR'da: main'de kırmızı (harita `null`), head'de yeşil. — main `bf94430` kırmızı, head yeşil.
+- [x] `docs/deploy.md` madde 7 ve `docs/conventions.md` § 5 hata kodları eklendi (D9, D14). — eklendi.
 
 ---
 
@@ -1108,13 +1108,24 @@ Bilgi hiçbir durumda silinmez.
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e 56a248f^:specs/0030-alan-gorunurlugu.md` → var; #150 → `bf94430`. |
+| **Kriter sayısı: önce → bugün** | 83 → 83 | Spec PR'ında 67 → 77 (PM şartları a–d) → 83 (CLARIFY); uygulamada sayı değişmedi. |
+| **Spec revizyon sayısı** | 2 | CLARIFY turu (QA 1, 11 bulgu, 0/6/5 → AC-78–83, D17) + uygulama turunda AP-08 notları (AC-35 tanımlayan dosya, AC-62 dil etiketi, AC-71 yalıtılmış kurulum). QA 2 turunda kriter metni değişmedi. Plan turu (P1–P14) sayılmadı. |
+| **Düzeltme turu sayısı** | 1 | QA 2 turu (BULGU-1…4). |
+| **Dış bulgu (gerçek/gürültü)** | 4 / 4 | QA 2: 0 engelleyici / 1 önemli (AC-76 kapısı en olağan beş yazma biçimini görmüyordu — yalancı yeşil) / 3 küçük (AC-83 içe aktarma ve harf biçimleri; AC-35 dize içi ad, harfe duyarsız SQL, `*`; AC-67 desen kapısı yok). Ürün davranışında kusur yok. |
+| **Uygulama içi bulgu** | 4 | AC-78'in eski yokluk ölçüsü hiç yazılmayan bir dizeyi arıyordu (yalancı yeşil) · var olan dil testi yalnız tr/ltr ölçüyordu (ar Host testi eklendi) · AC-35 kapısı tanımlayan dosyada kendini kırıyordu (dördüncü izinli yer, AP-08) · metin tabanlı kapı dize içi `;` ile ihlal kaçırırdı (Roslyn). |
+| **Regresyon sayısı** | 0 | Tablo dışı değişen testler yalnız kurulum ya da ad; beklenti değişmedi. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-11-29 (`56a248f`). |
 
 **Bu spec'ten çıkarılan ders:**
+
+1. **Kapı yazan kart, kapıyı sabotaj kümesiyle doğrular; tek pozitif kontrol yetmez** (BULGU-1–3). Üç kapının
+   her biri yazarın denediği tek biçimi yakaladı, ama en olağan biçimleri (`Where(...).ExecuteUpdateAsync`,
+   uç PUT'u, dize içi üye adı, büyük harf SQL, `SELECT *`) görmedi. Kapı PR'ı, "bu kapı neyi görmez?"
+   sorusunun cevabını sabotaj satırlarıyla (`KapiOrnekleriTests`) verir.
+2. **Yokluk ölçüsü önce olumlu denetimle aynı süzgeçten geçmeli** (AC-78). Aranan dize hiç yazılmıyordu;
+   "kayıt yok" her zaman doğruydu. Her "X yok" testi, aynı süzgeçle "X var" dediği bir eşe sahiptir.
+3. **Okuma anında süzme, yeniden yansıtmanın yarışını hiç doğurmaz** (D8). Gizlilik okuma yolunda tek yerde
+   uygulanınca hem frontend-003'ün "ayar değişince yeniden yansıt" tuzağı hem de AC-31'in eski kusuru kapandı.
+4. **Global ayarı değiştiren e2e ayrı projede, en sonda** (D17). Bedel: bağımlı proje düşerse koşmaz; CI'da
+   "gerçekten koştu" satırı merge şartı yapıldı.
