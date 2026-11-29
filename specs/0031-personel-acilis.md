@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA 1 CLARIFY bekleniyor |
+| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA 1 CLARIFY turu işlendi (7 bulgu, 0/2/5) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | Frontend: panel kabuğu `app/admin`, yeni Pano ekranı ve kutu kayıt defteri, panel rotası `shared/lib/route.ts`, `features/identity` içindeki giriş, ikinci adım ve parola ekranları, panel ekranlarının oturum hatası yolu · `VehicleCatalog`: yönetim özeti ucuna durum sayıları ve `no-store` · `docs/frontend.md` § 2 |
@@ -45,6 +45,17 @@
 >     **AC-73**, **AC-74**.
 >
 > Var olan numaralar değişmedi.
+>
+> **CLARIFY (QA 1, 2026-11-29):** 7 bulgu (0/2/5); Proje Yöneticisi kararıyla hepsi öneri yönünde
+> işlendi:
+> - B1: AC-68 ve AC-69 süzgeci TraceId ile `vehicle_catalog` şemasının komutları; ayar `finally`'de
+>   tohuma döner (D17);
+> - B2: kova anahtarı aracın bayrağından (D17, Context);
+> - B3: Context'in `CrossOriginGuard` satırı (`403`), D8 ve **AC-75**;
+> - B4: test tablosuna üç kanıt satırı;
+> - B5: e2e yardımcıları adresi ölçer (D20, test tablosu);
+> - B6: çıkış dönüş yardımcısını kullanmaz (D5);
+> - B7: **AC-76**.
 >
 > **Revizyon 1'de değişenler:** D1–D4, D9, D12, D13 ve D15 yeniden yazıldı; D16–D20 eklendi.
 > AC-1, AC-3 ve AC-6–AC-16 Pano'ya göre yeniden yazıldı (numaraları aynı); AC-34, AC-42 ve AC-43
@@ -167,8 +178,11 @@ götüremez.
     identity.two_factor_invalid` döner (`IdentityProblems.cs:34`).
   - Politika reddi gövdesiz `401` verir; istemci onu `api.unavailable` koduyla `ApiError`'a çevirir
     (`client.ts:178`).
-  - Uçların kendi reddi `identity.no_session` (`AdminEndpoints.cs:155`, `TwoFactorEndpoints.cs:83…180`,
-    `CrossOriginGuard.cs:37`).
+  - Uçların kendi reddi `401 identity.no_session` (`AdminEndpoints.cs:155`,
+    `TwoFactorEndpoints.cs:83…180`).
+  - **`identity.no_session` her zaman `401` de değil:** kökenler arası durum değiştiren istek
+    `CrossOriginGuard` tarafından **`403`** ve `identity.no_session` ile reddediliyor
+    (`CrossOriginGuard.cs:30-38`). Oturum açık; bu bir oturum düşmesi değil (D8, AC-75).
 
 ### Roller ve ekranlar (kodda doğrulandı)
 
@@ -200,7 +214,10 @@ bu yüzden 4 numaralı kutu 0032'nin işi.
 - **Durum sayısı yok.** Yayın durumları: `Draft`, `Published`, `Reserved`, `Sold`, `Archived`
   (`ListingStatus.cs`).
   - Arşivleme ilanı `Archived` yapar ve aracı `IsArchived` işaretler; ikisi aynı komutta
-    (`ListingTransitionCommands.cs:131-135`). Yani arşiv evreni ile `Archived` durumu aynı küme.
+    (`ListingTransitionCommands.cs:131-135`). Ama bunu veri düzeyinde zorlayan bir kısıt yok.
+    Bayrağı arşivli ama ilanı başka durumda bir araç (eski veri, tohum, elle müdahale) mümkün.
+    Arşiv evrenini bugün tanımlayan şey aracın bayrağı: `Evren(...)` = `!vehicle.IsArchived`
+    (`VehicleAdminQueries.cs:247-248`).
   - Rezerve araç vitrinde görünür (`ShowcaseListingProjector.cs:34`).
 - **Son araçlar için uç var:** `GET /api/admin/vehicles?sort=&page=&pageSize=&archived=`.
   - Varsayılan sıralama `LastUpdated`: `updated_at` azalan, eşitlikte kimlik
@@ -304,13 +321,13 @@ değiştirirdi ve kutular arası hata yalıtımı her seferinde yeniden yazılı
   üretir; `#` parçası atılır.
 - Bulunulan adres `/admin/password` ise hedef Pano'dur (`/admin`): parola değişince oturumlar
   kapanıyor.
-- Yardımcı şu beş yerde kullanılır:
+- Yardımcı şu dört yerde kullanılır:
   - giriş ekranının `onSignedIn`'i (D11);
   - kurulum kapısının `onEnrolled`'ı;
   - zorunlu parola ekranının "Giriş ekranına dön" bağlantısı (elle yazılmış `/admin` kalkar);
-  - oturum düştü yolu (D8);
-  - çıkış.
-- Çıkışta hedef her zaman `/admin`'dir. Çıkan kişi bir sonraki kişiye kendi ekranını bırakmaz.
+  - oturum düştü yolu (D8).
+- **Çıkış dönüş yardımcısını kullanmaz** (CLARIFY B6). Bugünkü `adminPath()` (= `/admin`) sabit
+  hedefi kalır. Çıkan kişi bir sonraki kişiye kendi ekranını bırakmaz.
 
 *Elenen alternatif:* `?returnUrl=` parametresi. Açık yönlendirme yüzeyi açar ve bir şey
 kazandırmaz.
@@ -333,6 +350,8 @@ kazandırmaz.
   kodu (`api.unavailable`) ise.
 - `identity.two_factor_invalid`, `identity.two_factor_pending_expired` ve
   `identity.invalid_credentials` taşıyan `401` oturum düşmesi **değildir** (tuzak 2).
+- Karar durum koduna **ve** hata koduna bakar. `403 identity.no_session` (`CrossOriginGuard`) oturum
+  düşmesi değildir ve gezinme yapmaz (CLARIFY B3, AC-75).
 - Oturum düştüğünde hangi panel ekranında ya da Pano kutusunda olunursa olunsun, kişi D5'in hedefine
   tam gezinmeyle götürülür; giriş sonrası aynı ekrana döner.
 - Karar tek bir panel yardımcısında yaşar. Her panel ekranının ve her Pano kutusunun yükleme ve
@@ -347,7 +366,7 @@ kazandırmaz.
 - D20 sayesinde e2e yardımcıları girişi `/admin/staff`'ta yapar ve dönüş oraya olur. Böylece
   `admin.spec.ts:151`, `evidence-0008.spec.ts:279` ve `evidence-0006.spec.ts:169` danışmanı yine
   Personel ekranının "erişim yok" hâlinde bulur.
-- `0006` AC-55'in kanıtı (`0006-ac55.png`) değişmez.
+- `0006` AC-55'in kanıtı (`0006-ac55.png`) yeniden üretilmez (test tablosu, CLARIFY B4).
 
 **D10 — Çoklu rol.** Model tek rol taşıyor (X3). Kutu görünürlüğü tek rolden okunur. Çoklu rol
 gelirse `canAccess` "rollerden biri erişiyorsa" diye genişler; Pano'nun kendisi değişmez.
@@ -433,25 +452,36 @@ getirirdi:
   - Bu, `0012b` D35'in "liste ve sayaç aynı evreni sayar" kuralına bilinçli bir istisnadır: bu iki
     alan liste ekranında gösterilmez, envanterin tamamını anlatır. Alanların belge yorumu bunu
     yazar.
-  - Bir araç tam olarak bir kovaya düşer: arşiv evreni ile `Archived` durumu aynı küme (Context).
+  - **Kova anahtarı aracın bayrağından gelir (CLARIFY B2):** `vehicle.IsArchived ? archived :
+    listing.Status`. Bir araç tam olarak bir kovaya düşer. Arşiv evreninin bugünkü tanımı
+    (`Evren(...)`) bayrak olduğu için kova ondan ayrışmaz. Bayrağı arşivli ama ilanı `Draft` olan
+    araç `archived` kovasına düşer, `draft`'a düşmez (AC-76).
   - Tutarlılık: `draft + published + reserved + sold` = `archived=false` yanıtının `TotalCount`'u.
     Bu toplam ile `ArchivedCount`'un toplamı `archived=true` yanıtının `TotalCount`'udur.
   - Tutarlılığın aynı yanıtta kırılmaması için `TotalCount` aynı gruplu sorgudan türetilir.
   - **Tek gruplu sorgu (şart (a)):**
-    - Dört durum sayısı, arşiv sayısı ve `TotalCount` **tek bir** EF komutundan gelir: ilan durumuna
-      göre `GROUP BY`.
+    - Dört durum sayısı, arşiv sayısı ve `TotalCount` **tek bir** EF komutundan gelir: `vehicles ⋈
+      listings`, yukarıdaki kova anahtarına göre `GROUP BY`.
     - Durum başına ayrı `COUNT` yoktur; `TotalCount` için ayrı bir `COUNT` de yoktur.
-    - Arşiv kovası `Archived` durumunun satırıdır.
+    - `TotalCount(archived=false)` arşiv dışı dört kovanın toplamıdır. `TotalCount(archived=true)`
+      beş kovanın toplamıdır.
+    - İkisi de bugünkü `Evren(...)` sayımıyla birebir aynıdır, bu yüzden `0012b` D35 testleri
+      değişmez.
     - Bugünkü `CountAsync` (`VehicleAdminQueries.cs:80`) bu sorguya katılır.
-  - **Komut sınırı:** zorunlu bir opsiyonel alan varken bir özet isteği en çok **4** EF komutu
-    çalıştırır:
+  - **Komut sınırı:** sayılan komutlar yalnız bu isteğin TraceId'sini taşıyan **`vehicle_catalog`
+    şemasındaki** EF komutlarıdır (`AlanAyariZinciriTests.cs:651` `AyarKomutu` deseni). Kimlik
+    doğrulamanın oturum komutları (Identity şeması, bugün 3) sayılmaz. VehicleCatalog komutu, zorunlu
+    alan varken ≤ **4**:
     1. gruplu sayım;
     2. çeviri taraması;
     3. alan ayarı okuması;
     4. eksik bilgi taraması.
-    Zorunlu alan yokken en çok 3. Bu, kodun okunmasıyla çıkarıldı (bugün aynı istek: `CountAsync` +
+    Zorunlu alan yokken ≤ **3**. Bu, kodun okunmasıyla çıkarıldı (bugün aynı istek: `CountAsync` +
     tarama + ayar + araçlar = 4). Uygulama planı main'de aynı isteği ölçer ve sayıyı PR'a yazar.
     Ölçüm farklıysa sınır Proje Yöneticisi kararıyla düzeltilir.
+  - **Ayar kurulumu:** "zorunlu alan varken" ölçümü global alan ayarını değiştirir. Bu yüzden `0030`
+    AC-76 kapısına tabidir: ayar `try`'da kurulur, `finally`'de `ResetSettingsAsync` ile tohuma
+    döner.
 - **"Eksik bilgi" sayısı `0030` D16 ile aynıdır.** Pano özeti **`archived=false`** ile okur: araç
   listesi ekranının varsayılan görünümüyle aynı çağrı, aynı `EksikBilgiVar` kuralı, aynı evren.
   Pano ikinci bir eksik bilgi kuralı yazmaz.
@@ -501,6 +531,9 @@ getirirdi:
 - `girisYap` (`giris.ts:137`) ve `yoneticiOlarakGirAsync` (`giris.ts:256`) `goto('/admin')` yerine
   `goto('/admin/staff')` yapar. Dönüş D5'e göre oraya olur, yani bu yardımcıları kullanan 26 yer
   bugünkü gibi Personel ekranında devam eder.
+- İki yardımcı, **her dalda** dönmeden önce `toHaveURL(/\/admin\/staff$/)` ölçer (CLARIFY B5):
+  çerezle giriş dalında, gerçek giriş dalında ve ikinci adım dalında. Dönüş kuralı kırılırsa
+  yardımcı kendi satırında düşer; kusur, Personel öğesini bulamayan testlere dağılmaz.
 - `oturumuBirakAsync` (`giris.ts:386`) kökte kalır; oturumsuz kök giriş formunu basıyor.
 - Açıkça `goto('/admin')` yapıp Personel öğesi bekleyen 10 satır `goto('/admin/staff')` olur (test
   tablosu).
@@ -552,6 +585,8 @@ vitrinde "rezerve" etiketiyle görünüyor.
 | `VehicleListPage.test.tsx:239` `0010b/AC-23` ve özet taklidi kuran öbür vitest'ler | Özet taklidi `{totalCount, translationIncompleteCount, missingRequiredInfoCount}` | Taklide `statusCounts` ve `archivedCount` eklenir (tip zorunlu). Assert aynı. | D16 | — |
 | `YonetimListesiTests.cs:238, 245` · `YonetimListesiArsivTests.cs:75` (`0010b`/AC-23, `0012b` D35) | Özetin üç alanı, bayrağa bağlı | **Değişmez**: üç alanın anlamı ve bayrağa bağlılığı aynı (D17). Yanıta iki alan eklenir. | D16, D17 | `arac-duzenleme.spec.ts` özeti saymıyor |
 | `e2e/giris.ts:137` (`girisYap`), `:256` (`yoneticiOlarakGirAsync`) | `goto('/admin')` | `goto('/admin/staff')` | D20 | — |
+| **Yardımcı değişir:** `e2e/giris.ts` `girisYap` (`:131-160`) ve `yoneticiOlarakGirAsync` (`:250-271`), her dönüş dalı | Yalnız `admin-shell` ya da son ekranı bekliyor | Dönmeden önce `toHaveURL(/\/admin\/staff$/)` ölçer: çerez dalı, gerçek giriş dalı, ikinci adım dalı. Zorunlu parola ve kurulum ekranında da adres `/admin/staff`'tır, çünkü giriş formu orada basıldı. | D20 (CLARIFY B5) | — |
+| Kanıt: `0006-ac54.png`, `0006-ac55.png` (`evidence-0006.spec.ts`) · `0022-ac28.png` (`evidence-0022.spec.ts:636-640`) | Panel kabuğu ya da gezinme görüntüsü | **Yeniden üretilmez.** Testler yeşil kalır. Görüntüde Pano bağlantısı olmaması bilinçlidir: eski kanıt kendi kartının anını belgeler. `EVIDENCE_WRITE` yalnız 0031'in spec dosyalarıyla koşar (`evidence-write-tam-kosu`). | D9, D13 (CLARIFY B4) | — |
 | Yardımcıyla giren ve Personel öğesi bekleyen 26 yer: `admin.spec` 81, 101, 118, 142 · `evidence-0006` 107, 126, 143, 163, 180 · `evidence-0008` 67, 79, 95, 107, 128, 148, 172, 200, 242, 257, 277, 286 · `evidence-0010a` 200, 248 · `evidence-0010b` 229, 275 · `evidence-0013` 199 | Kökte Personel | **Değişmez** (D20 yardımcıları `/admin/staff`'a taşıyor). `admin.spec:151`, `evidence-0008:279` ve `evidence-0006:169`'un "erişim yok" iddiaları da değişmez (D9). | D20 | — |
 | Açık `goto('/admin')` + Personel öğesi, 10 satır: `evidence-0008:319` · `evidence-0012a:413` · `evidence-0012b:320` · `evidence-0012c:235` · `evidence-0013:242` · `evidence-frontend-002:231` · `giris.ts:327` · `icerik.spec:579` · `iki-adimli.spec:199` · `parca-haritasi.spec:139` | Kökte Personel ekleme formu ya da tablo | `goto('/admin/staff')` | D1, D20 | — |
 | Öbür `goto('/admin')` satırları: `admin.spec` 69, 163 · `evidence-0006` 48, 56, 90 · `evidence-0013` 54, 123 · `iki-adimli` 51, 62, 72, 101, 143, 182 · `giris.ts:386` | Oturumsuz kökte giriş formu ya da yalnız `admin-shell` | **Değişmez**: oturumsuz kök giriş formunu basıyor, `admin-shell` Pano'da da var | D3 | — |
@@ -768,13 +803,16 @@ vitrinde "rezerve" etiketiyle görünüyor.
 ### Ek şartlar (Proje Yöneticisi, 2026-11-29)
 
 - **AC-68.** [H] (a) `GET /api/admin/vehicles/summary?archived=false` isteğinin EF komutları **o
-  isteğin TraceId'siyle** süzülür (`AlanAyariZinciriTests.cs:133` deseni; zaman penceresi değil).
-  - Zorunlu alan varken komut sayısı ≤ **4**.
+  isteğin TraceId'siyle ve `vehicle_catalog` şemasıyla** süzülür (`AlanAyariZinciriTests.cs:133` ve
+  `:651` desenleri; zaman penceresi değil). Kimlik doğrulamanın komutları sayılmaz.
+  - VehicleCatalog komutu, zorunlu alan varken ≤ **4**, zorunlu alan yokken ≤ **3**.
+  - main'deki ölçüm PR'a yazılır.
+  - Zorunlu alan kurulumu `finally` + `ResetSettingsAsync` ile tohuma döner (`0030` AC-76 kapısı).
   - Durum ya da arşiv sayımı yapan komutlardan tam olarak biri `GROUP BY` içerir.
   - `listing` tablosunu sayan ikinci bir `COUNT` komutu yoktur.
   - Ölçüm `archived=true` için de tekrarlanır.
-- **AC-69.** [H] (a) AC-68'in ölçümünde komut sayısı sıfırdan büyüktür ve gruplu sayım komutu
-  süzgeçte görünür. Bu bir pozitif kontrol: süzgeç boş bir kümeyi saymaz
+- **AC-69.** [H] (a) **Aynı süzgeçle** (TraceId + `vehicle_catalog`) AC-68'in ölçümünde komut sayısı
+  sıfırdan büyüktür ve gruplu sayım komutu süzgeçte görünür. Bu bir pozitif kontrol: süzgeç boş bir kümeyi saymaz
   (`kapi-sabotaj-kumesiyle-dogrulanir`). Yanıt `Cache-Control: no-store` taşır (AC-49 ile aynı
   istekte).
 - **AC-70.** [V] (b) Dört kutu isteğinin taklitleri **hiç çözülmeyen** sözlerle kurulur
@@ -797,6 +835,17 @@ vitrinde "rezerve" etiketiyle görünüyor.
   güncellemediğinden bağımsız ölçülür. Pano açılınca o aracın kimliği son araçlar kutusunun hiçbir
   bağlantısında yoktur. [V] ikizi: kutu listeyi `archived=false` ile ister (AC-53) ve taklit
   arşivli bir kayıt dönse bile durumu `archived` olan satırı basmaz.
+
+### CLARIFY (QA 1, 2026-11-29)
+
+- **AC-75.** [V] (B3) Bir panel ekranının ya da Pano kutusunun isteği `403 identity.no_session`
+  (kökenler arası red, `CrossOriginGuard`) alınca gezinme **yapmaz**. `location.assign` çağrılmaz;
+  ekran ya da kutu kendi `403` davranışını gösterir (D18: kutu gizlenir).
+- **AC-76.** [H] (B7) Bayrağı arşivli (`is_archived = true`) ama ilanı `Draft` olan bir araç
+  kurulur. Kurulum doğrudan veritabanına yazılabilir, çünkü bu durum komutla üretilemiyor.
+  - `archivedCount` 1 artar; `draft` artmaz; `archived=false` `totalCount`'u artmaz (farkla
+    ölçülür).
+  - Negatif kanıt PR'da: kova anahtarı `listing.Status`'a çevrilince kırmızı.
 
 ---
 
@@ -833,7 +882,8 @@ vitrinde "rezerve" etiketiyle görünüyor.
       - AC-68: durum başına ayrı `COUNT` (ya da ayrı `TotalCount` sayımı) geri gelince kırmızı;
       - AC-70/AC-71: kutular sıralı `await`'e ya da ortak `Promise.all` basımına bağlanınca kırmızı;
       - AC-72: içerik kutusunun yüklemi gevşetilince kırmızı;
-      - AC-73: son araçlar bağlantısı vitrin adresine çevrilince kırmızı.
+      - AC-73: son araçlar bağlantısı vitrin adresine çevrilince kırmızı;
+      - AC-76: kova anahtarı `listing.Status`'a çevrilince kırmızı.
 
 ---
 
