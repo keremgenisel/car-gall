@@ -22,6 +22,8 @@ internal static class ShowcaseEndpoints
 
         builder.MapGet("/api/catalog/showcase-listings/{slug}", GetShowcaseListingDetailAsync)
             .WithName("GetShowcaseListingDetail")
+            // `0030` D9 — detay alan ayarına bağlı (D8.2); kenarda önbelleğe alınmaz.
+            .WithNoStore()
             .Produces<ShowcaseListingDetailDto>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 

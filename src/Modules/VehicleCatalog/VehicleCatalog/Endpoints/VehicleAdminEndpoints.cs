@@ -2,6 +2,7 @@ using System.Security.Claims;
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
 using CarGallery.Modules.Identity.Contracts;
+using CarGallery.Modules.VehicleCatalog.Application.FieldSettings;
 using CarGallery.Modules.VehicleCatalog.Application.Listings;
 using CarGallery.Modules.VehicleCatalog.Application.Showcase;
 using CarGallery.Modules.VehicleCatalog.Application.Vehicles;
@@ -516,6 +517,9 @@ internal static class CatalogProblems
         {
             // AC-4 — var olmayan araç: istek geçerli, hedef yok.
             VehicleErrors.NotFound => StatusCodes.Status404NotFound,
+            // `0030` D6.2 / AC-81 — defterde olmayan alan: hedef yok. Satır olmasaydı varsayılan
+            // kol onu `422` yapardı.
+            FieldSettingErrors.NotFound => StatusCodes.Status404NotFound,
             // AC-16 — tekillik ihlali bir DURUM ÇAKIŞMASIDIR: istek geçerli, dünya uygun değil.
             VehicleErrors.DuplicateVin => StatusCodes.Status409Conflict,
             VehicleErrors.BranchNotFound => StatusCodes.Status422UnprocessableEntity,

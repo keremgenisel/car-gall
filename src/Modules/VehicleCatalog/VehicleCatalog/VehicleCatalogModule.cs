@@ -86,6 +86,7 @@ public static class VehicleCatalogModule
         // `0004` P9 — sitemap'in görünür ilan adresleri; aynı okuma modeli.
         services.AddScoped<IShowcaseSitemapQueries, ShowcaseSitemapQueries>();
         services.AddScoped<IFieldSettingsQueries, FieldSettingsQueries>();
+        services.AddScoped<FieldSettingAdminCommands>();
 
         // 0005 R7/R8 — talep anlık görüntüsünün kaynağı. Locale almaz, çeviri çözmez.
         services.AddScoped<IListingSnapshotQueries, ListingSnapshotQueries>();

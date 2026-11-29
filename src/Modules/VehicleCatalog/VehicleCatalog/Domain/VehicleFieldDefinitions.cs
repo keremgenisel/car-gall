@@ -40,4 +40,13 @@ internal static class VehicleFieldDefinitions
         ByKey.TryGetValue(fieldKey, out definition!);
 
     internal static IReadOnlyCollection<VehicleFieldDefinition> All => [.. ByKey.Values];
+
+    /// <summary>
+    /// `0030` **D3** — alanın vitrin kanalı var mı: okuma modeline taşınabilen tipler (`0010b`
+    /// D28 + `0016a` D26). TEK karar yeri; yazma ucu, okuma ucunun `canBePublic`'i ve
+    /// `VitrinTipKapisiTests` bunu çağırır (AC-67). Kanalı olmayan alanı "Görünür" yapmak
+    /// sessiz bir yalan olurdu: ayar "görünür" der, vitrin hiçbir şey göstermez.
+    /// </summary>
+    internal static bool HasShowcaseChannel(FieldValueKind kind) =>
+        kind is FieldValueKind.LocalizedText or FieldValueKind.PartMap;
 }

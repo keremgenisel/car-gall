@@ -342,6 +342,13 @@ namespace CarGallery.Modules.VehicleCatalog.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("public_visibility");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
                     b.HasKey("FieldKey");
 
                     b.ToTable("vehicle_field_settings", "vehicle_catalog");
@@ -352,21 +359,24 @@ namespace CarGallery.Modules.VehicleCatalog.Infrastructure.Migrations
                             FieldKey = "body_type",
                             FormState = 2,
                             IsCore = true,
-                            PublicVisibility = 1
+                            PublicVisibility = 1,
+                            Version = 1
                         },
                         new
                         {
                             FieldKey = "damage_record_amount",
                             FormState = 1,
                             IsCore = false,
-                            PublicVisibility = 0
+                            PublicVisibility = 0,
+                            Version = 1
                         },
                         new
                         {
                             FieldKey = "paint_change_map",
                             FormState = 1,
                             IsCore = false,
-                            PublicVisibility = 1
+                            PublicVisibility = 1,
+                            Version = 1
                         });
                 });
 
