@@ -322,6 +322,19 @@ Kod `main` @ `bf94430` üzerinde okundu.
   - Süre ölçen test yok. Yazılırsa `0029` AC-58 dersi: en küçük değer, büyük boy.
 - **P14 — Tam e2e:** `mobil` + `masaustu` + `ortak-ayar`, koşular arası ≥ 40 sn.
 
+- **QA 2 turu (Proje Yöneticisi kararı, 2026-11-29): kapılar genişledi.** Ürün davranışı değişmedi.
+  - **P8 / AC-76 (BULGU-1):** "yazma" artık şunları da kapsıyor:
+    - alıcı zincirinde `VehicleFieldSettings` geçen EF yazma çağrısı (`Where(...).ExecuteUpdateAsync` dahil);
+    - ayar tipini anan dosyada `Update`/`UpdateRange`/`Attach…` ve `Entry(...)…CurrentValue`;
+    - `field-settings` dizesiyle birlikte her biçimde HTTP PUT.
+    - Muafiyet yalnız adı listede olan yardımcının çağrısıdır (`TazeVeritabaniAsync`); `CREATE DATABASE` dizesi muaf saymaz. Kapının kendi klasörü (`tests/Architecture.Tests/`) taranmaz.
+  - **P10 / AC-83 (BULGU-2):** PUT harfe duyarsız ve şablon dizgiyi kapsıyor; `ortak-ayar/ayar` içe aktaran dosya ayar yazan sayılıyor.
+  - **P5 / AC-35 (BULGU-3):**
+    - iki üye adı dize içinde de aranıyor (`Include("…")`, `EF.Property<T>(…, "…")`);
+    - ham SQL araması harfe duyarsız;
+    - `showcase_listings` ile aynı deyimde `SELECT *` / `SELECT l.*` ihlal sayılıyor (izin listesi dışında bugün kullanım yok).
+  - **AC-67 (BULGU-4):** `VitrinKanaliKapisiTests`. `LocalizedText` ile `PartMap`'i birlikte sayan `or` örüntüsü ya da `||` ifadesi yalnız `VehicleFieldDefinitions.HasShowcaseChannel`'da geçebilir. `IsLocaleSafeAtRest` ile ayrışma riski iki yerde yorumda yazılı.
+
 ### Uygulama planı
 
 1. Plan (bu bölüm).
