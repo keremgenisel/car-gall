@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using CarGallery.BuildingBlocks.Text;
+using Xunit.Abstractions;
 
 namespace CarGallery.Modules.Dealership.Tests.Domain;
 
@@ -8,7 +9,7 @@ namespace CarGallery.Modules.Dealership.Tests.Domain;
 /// `BuildingBlocks`'ta; ilk tüketicisi `Dealership` olduğu için testleri burada (`MoneyTests` deseni).
 /// Modüllerin kapıları Host testlerinde gerçek uçla ölçülür (`PanelDogrulamaTests`).
 /// </summary>
-public sealed class MetinKuraliTests
+public sealed class MetinKuraliTests(ITestOutputHelper cikti)
 {
     [Theory(DisplayName = "0029/AC-1, AC-2, AC-6, AC-7 (kural yarısı): NUL, C0, DEL, C1 (NEL dahil, kenarda da) ve eşleşmeyen yarım vekil iki sınıfta da text.invalid_characters")]
     [InlineData("Bağdat\u0000Cad. 1")]
@@ -114,7 +115,7 @@ public sealed class MetinKuraliTests
     {
         string deger = new string('a', 3_999_999) + "\u0000";
 
-        TextCheck sonuc = await SinirliOlcAsync(deger);
+        TextCheck sonuc = await SinirliOlcAsync(deger, "hata yolu");
 
         Assert.Equal(TextRule.InvalidCharacters, sonuc.Error);
     }
@@ -125,7 +126,7 @@ public sealed class MetinKuraliTests
         const string Parca = "Bağdat Cad.\r\nNo:5\rKat 2\t";
         string deger = string.Concat(Enumerable.Repeat(Parca, (4_000_000 / Parca.Length) + 1))[..4_000_000];
 
-        TextCheck sonuc = await SinirliOlcAsync(deger);
+        TextCheck sonuc = await SinirliOlcAsync(deger, "başarı yolu");
 
         Assert.True(sonuc.IsValid);
         Assert.DoesNotContain('\r', sonuc.Normalized);
@@ -143,11 +144,13 @@ public sealed class MetinKuraliTests
     /// süreç sonunda biter). Doğruluk çağrısı görevin dışında kalsaydı O(n²) kod onu da beklerdi (ölçüldü:
     /// test başına ~4 dk 45 sn).</para>
     /// </summary>
-    private static async Task<TextCheck> SinirliOlcAsync(string deger)
+    private async Task<TextCheck> SinirliOlcAsync(string deger, string yol)
     {
-        Task<(TextCheck Sonuc, double Sure)> olcum = Task.Run(() =>
+        Task<(TextCheck Sonuc, double Ilk, double Sure)> olcum = Task.Run(() =>
         {
+            long ilkBas = Stopwatch.GetTimestamp();
             TextCheck ilk = TextRule.Check(deger, TextKind.MultiLine);
+            double ilkSure = Stopwatch.GetElapsedTime(ilkBas).TotalMilliseconds;
 
             double enKucuk = double.MaxValue;
             for (int i = 0; i < 3; i++)
@@ -160,14 +163,18 @@ public sealed class MetinKuraliTests
                 enKucuk = Math.Min(enKucuk, Stopwatch.GetElapsedTime(once).TotalMilliseconds);
             }
 
-            return (ilk, enKucuk);
+            return (ilk, ilkSure, enKucuk);
         });
 
         Task bitti = await Task.WhenAny(olcum, Task.Delay(TimeSpan.FromSeconds(5)));
         Assert.True(bitti == olcum, "4M karakterlik ölçü 5 sn'de bitmedi (doğrusal değil)");
 
-        (TextCheck sonuc, double sure) = await olcum;
-        Assert.True(sure < 1000, $"4M tek çağrı {sure} ms (3 tekrarın en küçüğü)");
+        (TextCheck sonuc, double ilkSure, double sure) = await olcum;
+
+        // Ölçülen değer CI'da trx'e girer (geçen testte de): sınırın payı oradan okunur.
+        string satir = $"AC-58 {yol}: 4M ilk çağrı {ilkSure:F1} ms, 3 tekrarın en küçüğü {sure:F1} ms";
+        cikti.WriteLine(satir);
+        Assert.True(sure < 1000, satir);
         return sonuc;
     }
 
