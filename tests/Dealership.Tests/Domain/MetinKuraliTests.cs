@@ -142,6 +142,47 @@ public sealed class MetinKuraliTests
         }
     }
 
+    [Fact(DisplayName = "0029/AC-58 (QA 2 notu, başarı yolu): 1 000 000 karakter, CRLF ve tek CR'li, yasaksız → geçerli ve CR'siz; ısınmadan sonra 5 tekrarın medyanı < 1 sn; 2 000 000'un medyanı ≤ 3 × 1 000 000'unki")]
+    public void Dogrusal_basari()
+    {
+        static string Metin(int uzunluk)
+        {
+            const string Parca = "Bağdat Cad.\r\nNo:5\rKat 2\t";
+            return string.Concat(Enumerable.Repeat(Parca, (uzunluk / Parca.Length) + 1))[..uzunluk];
+        }
+
+        string bir = Metin(1_000_000);
+        string iki = Metin(2_000_000);
+        TextCheck sonuc = TextRule.Check(bir, TextKind.MultiLine);
+        Assert.True(sonuc.IsValid);
+        Assert.DoesNotContain('\r', sonuc.Normalized);
+
+        for (int i = 0; i < 3; i++)
+        {
+            TextRule.Check(bir, TextKind.MultiLine);
+            TextRule.Check(iki, TextKind.MultiLine);
+        }
+
+        double birMedyan = Medyan(bir);
+        double ikiMedyan = Medyan(iki);
+        Assert.True(birMedyan < 1000, $"1M medyan {birMedyan} ms");
+        Assert.True(ikiMedyan <= 3 * Math.Max(birMedyan, 0.05), $"2M {ikiMedyan} ms, 1M {birMedyan} ms");
+
+        static double Medyan(string deger)
+        {
+            double[] sureler = new double[5];
+            for (int i = 0; i < sureler.Length; i++)
+            {
+                long once = Stopwatch.GetTimestamp();
+                TextRule.Check(deger, TextKind.MultiLine);
+                sureler[i] = Stopwatch.GetElapsedTime(once).TotalMilliseconds;
+            }
+
+            Array.Sort(sureler);
+            return sureler[2];
+        }
+    }
+
     [Fact(DisplayName = "0029 (QA 2 BULGU-4): istemci anahtarı alan anahtarına yalnız temizse girer — yasak karakter, kenar boşluğu ya da boş anahtarda genel alan")]
     public void Temiz_anahtar()
     {
