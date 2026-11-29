@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA 1 CLARIFY turu işlendi (7 bulgu, 0/2/5) |
+| **Durum** | Tamamlandı (2026-11-30) — kararlar ve kriterler #155 → `5866ebe`, uygulama #156 → `3d91092` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | Frontend: panel kabuğu `app/admin`, yeni Pano ekranı ve kutu kayıt defteri, panel rotası `shared/lib/route.ts`, `features/identity` içindeki giriş, ikinci adım ve parola ekranları, panel ekranlarının oturum hatası yolu · `VehicleCatalog`: yönetim özeti ucuna durum sayıları ve `no-store` · `docs/frontend.md` § 2 |
@@ -965,28 +965,28 @@ vitrinde "rezerve" etiketiyle görünüyor.
 
 ## Definition of Done
 
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
-- [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0031-ac<n>.png`):
-      AC-15, AC-16, AC-63 (Arapça) ve AC-64 (320 px); kutu yükleniyor, hata ve boş durumları dâhil.
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (AC-41, AC-45–AC-50); Host testleri ortamı açıkça
-      kurar ve ortak veritabanında fark ölçer.
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok.
-- [ ] <!-- DoD:T5 --> Yeni migration **yok**.
-- [ ] <!-- DoD:T6 --> Pano'nun çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
-- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok** ("Pano" bir panel ekranı adıdır).
-- [ ] <!-- DoD:T8 --> `docs/architecture.md` § 7 Karar Defteri'ne D17'nin `0012b` D35 istisnası yazıldı;
-      `docs/frontend.md` § 2 güncellendi (D14).
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi. — 76/76; kriter → test tablosu #156 gövdesinde. AP-08: AC-29 metni, D17 tutarsız satır, AC-111.
+- [x] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0031-ac<n>.png`):
+      AC-15, AC-16, AC-63 (Arapça) ve AC-64 (320 px); kutu yükleniyor, hata ve boş durumları dâhil. — `docs/evidence/0031-*.png` (ac15, ac16, ac63-ar, ac64, boş, hata, yükleniyor); 0006-ac54/55 ve 0022-ac28 yeniden üretilmedi.
+- [x] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (AC-41, AC-45–AC-50); Host testleri ortamı açıkça
+      kurar ve ortak veritabanında fark ölçer. — Host 965 (`PanoOzetiZinciriTests` kendi DB'siyle); AC-68 vehicle_catalog komutu 3/4, main ile aynı.
+- [x] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok. — Architecture 130/130 (kapanış commit'inde yeniden koşuldu).
+- [x] <!-- DoD:T5 --> Yeni migration **yok**. — migration yok.
+- [x] <!-- DoD:T6 --> Pano'nun çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil. — üç küme; anahtar kapısı yeşil.
+- [x] <!-- DoD:T7 --> Yeni domain terimi **yok** ("Pano" bir panel ekranı adıdır). — terim yok.
+- [x] <!-- DoD:T8 --> `docs/architecture.md` § 7 Karar Defteri'ne D17'nin `0012b` D35 istisnası yazıldı;
+      `docs/frontend.md` § 2 güncellendi (D14). — Karar Defteri satırı eklendi.
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). — `9c631ac`, run `46310479726` + C3 `46310479790`: beş iş yeşil; ortak-ayar 4 test gerçekten koştu (✓ 669–672).
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
-      bunun yerine geçmez.
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç) ve spec `specs/done/` klasörüne
-      taşındı; ardından `tests/Architecture.Tests`in TAMAMI koşturuldu.
-- [ ] "Bilerek değişecek eski testler" tablosu dışında değişen bir test varsa PR'da gerekçesiyle
-      listelendi.
-- [ ] **Negatif kanıtlar** PR'da. Önce `git diff` ile sabotajın uygulandığı doğrulanır
+      bunun yerine geçmez. — QA 2, head `fb16781`: 5 gerçek bulgu (1/1/3) + 4 gürültü; beşi `9c631ac`'a kadar düzeltildi.
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. — karşılanmayan kriter yok.
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-11-30, `3d91092`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç) ve spec `specs/done/` klasörüne
+      taşındı; ardından `tests/Architecture.Tests`in TAMAMI koşturuldu. — bu kapanış.
+- [x] "Bilerek değişecek eski testler" tablosu dışında değişen bir test varsa PR'da gerekçesiyle
+      listelendi. — AC-111 (`IcerikPaneli.test:165`, PM onaylı), YonetimListesi sorgu seçicisi, dört NullLogger; gerekçeleri #156'da.
+- [x] **Negatif kanıtlar** PR'da. Önce `git diff` ile sabotajın uygulandığı doğrulanır
       (`negatif-kanit-sabotaj-uygulanmadi`):
       - AC-29: parametre okuyan satır eklenince kırmızı;
       - AC-11: içerik kutusunun ekranı `vehicles` yapılınca kırmızı;
@@ -997,7 +997,7 @@ vitrinde "rezerve" etiketiyle görünüyor.
       - AC-70/AC-71: kutular sıralı `await`'e ya da ortak `Promise.all` basımına bağlanınca kırmızı;
       - AC-72: içerik kutusunun yüklemi gevşetilince kırmızı;
       - AC-73: son araçlar bağlantısı vitrin adresine çevrilince kırmızı;
-      - AC-76: kova anahtarı `listing.Status`'a çevrilince kırmızı.
+      - AC-76: kova anahtarı `listing.Status`'a çevrilince kırmızı. — #156 § Negatif kanıtlar (12; AC-70'inki QA 2'nin sabotajı) ve kapı katalogları (P12 17, AC-28 18 satır).
 
 ---
 
@@ -1005,13 +1005,23 @@ vitrinde "rezerve" etiketiyle görünüyor.
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e 3d91092^:specs/0031-personel-acilis.md` → var; #155 → `5866ebe`. |
+| **Kriter sayısı: önce → bugün** | 76 → 76 | Spec PR'ında 44 → 67 (sahip: Pano) → 74 (PM şartları a–d) → 76 (CLARIFY); uygulamada sayı değişmedi. |
+| **Spec revizyon sayısı** | 2 | CLARIFY turu (QA 1, 7 bulgu, 0/2/5 → AC-75, AC-76) + uygulamada AP-08 notları (D17 tutarsız satır, AC-29 sabotaj yeri, AC-111). Sahibin Pano kararıyla yapılan spec-PR içi yeniden yazım merge öncesi, sayılmadı. |
+| **Düzeltme turu sayısı** | 1 | QA 2 turu (BULGU-1…5). |
+| **Dış bulgu (gerçek/gürültü)** | 5 / 4 | QA 2: 1 engelleyici (Prettier, CI Frontend kırmızı) / 1 önemli (P12 ve AC-28 kapıları 18 olağan biçimi görmüyordu) / 3 küçük (`/admin/password` eş biçimleri, ölü yorum, çift import). |
+| **Uygulama içi bulgu** | 4 | AC-68 main ölçümü: identity 2 komut (spec 3 diyordu) · IcerikPaneli.test:165 gezinmeyi tam sayıyordu (tablo kaçırmış) · tutarsız satır (bayrak/durum) kovası tanımsızdı (PM: draft + Warning) · CI'nin `lint:css` ve `format:check` adımları yerel listede yoktu. |
+| **Regresyon sayısı** | 0 | Tablo dışı değişenler PM onaylı ya da kurulum. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-11-30 (`3d91092`). |
 
 **Bu spec'ten çıkarılan ders:**
+
+1. **Kapı dersi ikinci kez ödendi** (BULGU-2; 0030 BULGU-1–3'ün aynısı). DEV kapıyı kendi denediği birkaç
+   biçimle doğruladı, QA 2 18 olağan biçimle deldi. Kapı yazan kartın brifine "önce sen 15–20 olağan biçimle
+   dene; QA 2 deneyecek" maddesi girer; yapısal kural (ilk deyim, doğru argüman, tüm src) dize aramasından önce gelir.
+2. **Yerel doğrulama CI'nin adım listesinin aynısıdır** (BULGU-1, plan 0031/7). `format:check` ve `lint:css`
+   yerel listede yoktu; iki CI turu boşa gitti. DEV artık CI Frontend adımlarını aynı sırayla koşuyor.
+3. **"Kurulamaz" denen negatif kanıt çoğu zaman iki satırdır** (AC-70). Gerekçe yazmadan önce sabotajı
+   bir kez daha dene.
+4. **Sahibin kapsam kararı spec PR'ında değişirse kartı böl** — talepler (kişisel veri, yetki) 0032'ye ayrıldı;
+   0031 Pano'yu kayıt defteriyle genişlemeye açık bıraktı.
