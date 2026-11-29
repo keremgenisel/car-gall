@@ -28,6 +28,8 @@
 >   **AC-58**, **AC-59**.
 >
 > Var olan numaralar değişmedi.
+>
+> **Proje Yöneticisi kararı (2026-11-29, ikinci tur):** yanıtın zarfı (`type`, `status`, `traceId`) kalır. D11'in boşluğa çevirme kuralı kalır, tam silme yok. AC-58 ısınma sonrası 5 tekrarın medyanıyla ölçülür.
 
 ---
 
@@ -674,9 +676,14 @@ olsun?** (D11)
   | `POST /api/leads` | `message` | U+0000 ve `\uD800` (iki satır) |
 
   `main` sütunu tahmin değil ölçümdür. Ölçüm Production ve Development'ta ayrı yazılır.
-- **AC-58.** *(d)* Birim testi: kural işlevi 1 000 000 karakterlik, son karakteri U+0000 olan çok satırlı
-  bir değerde `text.invalid_characters` döner ve kaba bir eşik olan 1 sn içinde biter. 2 000 000
-  karakterlik değerin süresi 1 000 000'lik değerinkinin 3 katını aşmaz (doğrusal büyüme).
+- **AC-58.** *(d; Proje Yöneticisi kararıyla değişti, 2026-11-29: CI'da kırılgan olmasın.)* Birim testi:
+  - kural işlevi 1 000 000 karakterlik, son karakteri U+0000 olan çok satırlı bir değerde
+    `text.invalid_characters` döner;
+  - süre, **ısınma** çağrılarından sonra **5 tekrarın medyanıyla** ölçülür ve kaba eşik **1 sn**'dir;
+  - 2 000 000 karakterlik değerin medyanı 1 000 000'lik değerin medyanının 3 katını aşmaz (doğrusal
+    büyüme). Oran iki medyan arasındadır, tek ölçümler arasında değil.
+
+  Test tek koşuda tek ölçüme dayanmaz.
 - **AC-59.** *(d)* 400 karakterlik, ortasında U+0000 bulunan tr adres (sınır 300) `422` döner ve
   `address.tr` = **`text.invalid_characters`**'tır, `branch.address_too_long` değildir. 400 karakterlik,
   yasak karaktersiz adres `branch.address_too_long`'dur.
