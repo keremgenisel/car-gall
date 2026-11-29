@@ -11,9 +11,9 @@ namespace CarGallery.Modules.VehicleCatalog.Tests.Integration;
 /// <summary>
 /// `frontend-003` **AC-55** (AP-08 revizyonu, Takım Yöneticisi kararı 2026-11-26) — karşılaştırma
 /// ekranı her sütunu mevcut detay okumasıyla okur (D14) ve yalnız yanıttaki nitelikleri basar
-/// (AC-54). Alan ayarı panelde değiştirilemez; `0002` AC-12/13'teki gibi veritabanında kapatılır.
-/// Zincir GERÇEK: alan ayarı tablosu, yansıtma yazıcısı (açık ve public alanları ayardan okur) ve
-/// detay sorgusu, gerçek PostgreSQL'de.
+/// (AC-54). Ayar burada veritabanında kapatılır (kurulum; `0030` D15 — davranış panel ucuyla Host
+/// testlerinde ölçülür). Zincir GERÇEK: alan ayarı tablosu, yansıtma yazıcısı ve detay sorgusu
+/// (`0030` D8: görünürlüğü okuma anında uygular), gerçek PostgreSQL'de.
 ///
 /// <para>"Açıkken VAR" iddiası aynı testte: yalnız "yok" iddiası boş bir yanıtta da geçerdi.</para>
 /// </summary>
@@ -24,34 +24,55 @@ public sealed class KarsilastirmaAlanAyariTests(ShowcaseDatabase database)
 
     private static readonly DateTimeOffset Simdi = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
 
-    [Fact(DisplayName = "frontend-003/AC-55 (a): Alan açık ve public iken karşılaştırmanın okuduğu detay yanıtında nitelik VAR; alan veritabanında kapatılıp ilan yeniden yansıtılınca YOK; açılınca geri gelir")]
-    public async Task Izler_AlanAyarini_DetayOkumasinda()
+    [Fact(DisplayName = "frontend-003/AC-55 (a), 0030/D8: Alan açık ve public iken karşılaştırmanın okuduğu detay yanıtında nitelik VAR; alan veritabanında kapatılınca YOK, açılınca geri gelir — yeniden yansıtmadan da, yansıtınca da")]
+    public Task Izler_AlanAyarini_DetayOkumasinda() => SenaryoAsync(database);
+
+    /// <summary>
+    /// Senaryonun kendisi; `0030` AC-77 aynı senaryoyu ortak veritabanında başka bir denetimden önce
+    /// koşturur. <paramref name="tohumaDon"/> yalnız AC-77'nin negatif kanıtı için <c>false</c> olur.
+    /// </summary>
+    internal static async Task SenaryoAsync(ShowcaseDatabase database, bool tohumaDon = true)
     {
         await database.ResetAsync();
-        await AyarAsync(FieldFormState.Optional, ekle: true);
+        try
+        {
+            await AyarAsync(database, FieldFormState.Optional, ekle: true);
 
-        Vehicle arac = new VehicleBuilder().Build();
-        arac.SetOptionalFieldValue(
-            Alan,
-            OptionalFieldValue.OfLocalizedText(LocalizedText.From([new(Locale.Create("tr").Value, "Takas kabul edilir")])));
-        Listing ilan = Listing.CreateDraft(arac.Id, showcaseSortWeight: 0);
-        ListingSlug adres = ListingSlug.Create("Toyota Corolla", arac.ModelYear, ilan.Id).Value;
-        ilan.Publish(adres, new FixedClock(Simdi));
+            Vehicle arac = new VehicleBuilder().Build();
+            arac.SetOptionalFieldValue(
+                Alan,
+                OptionalFieldValue.OfLocalizedText(LocalizedText.From([new(Locale.Create("tr").Value, "Takas kabul edilir")])));
+            Listing ilan = Listing.CreateDraft(arac.Id, showcaseSortWeight: 0);
+            ListingSlug adres = ListingSlug.Create("Toyota Corolla", arac.ModelYear, ilan.Id).Value;
+            ilan.Publish(adres, new FixedClock(Simdi));
 
-        await YansitAsync(arac, ilan);
-        Assert.Contains(Alan, await AnahtarlarAsync(adres.Value));
+            await YansitAsync(database, arac, ilan);
+            Assert.Contains(Alan, await AnahtarlarAsync(database, adres.Value));
 
-        await AyarAsync(FieldFormState.Closed);
-        await YansitAsync(arac, ilan);
-        Assert.DoesNotContain(Alan, await AnahtarlarAsync(adres.Value));
-        Assert.Contains("body_type", await AnahtarlarAsync(adres.Value));
+            // `0030` D8 — yeniden yansıtmadan: kapatma hemen gizler (frontend-003 DEV açık konusu a).
+            await AyarAsync(database, FieldFormState.Closed);
+            Assert.DoesNotContain(Alan, await AnahtarlarAsync(database, adres.Value));
+            await YansitAsync(database, arac, ilan);
+            Assert.DoesNotContain(Alan, await AnahtarlarAsync(database, adres.Value));
+            Assert.Contains("body_type", await AnahtarlarAsync(database, adres.Value));
 
-        await AyarAsync(FieldFormState.Optional);
-        await YansitAsync(arac, ilan);
-        Assert.Contains(Alan, await AnahtarlarAsync(adres.Value));
+            // ...ve açma hemen gösterir; yansıtma da sonucu değiştirmez.
+            await AyarAsync(database, FieldFormState.Optional);
+            Assert.Contains(Alan, await AnahtarlarAsync(database, adres.Value));
+            await YansitAsync(database, arac, ilan);
+            Assert.Contains(Alan, await AnahtarlarAsync(database, adres.Value));
+        }
+        finally
+        {
+            // D15 şart (d): eklenen `frontend_003_not` satırı silinir, ayarlar tohuma döner.
+            if (tohumaDon)
+            {
+                await database.ResetSettingsAsync();
+            }
+        }
     }
 
-    private async Task AyarAsync(FieldFormState durum, bool ekle = false)
+    private static async Task AyarAsync(ShowcaseDatabase database, FieldFormState durum, bool ekle = false)
     {
         await using VehicleCatalogDbContext context = database.CreateContext();
 
@@ -74,7 +95,7 @@ public sealed class KarsilastirmaAlanAyariTests(ShowcaseDatabase database)
         await context.SaveChangesAsync();
     }
 
-    private async Task YansitAsync(Vehicle arac, Listing ilan)
+    private static async Task YansitAsync(ShowcaseDatabase database, Vehicle arac, Listing ilan)
     {
         await using VehicleCatalogDbContext context = database.CreateContext();
         await new ShowcaseProjectionWriter(context, new SayanSubeSorgusu(), new FakeMediaAssetQueries())
@@ -82,7 +103,7 @@ public sealed class KarsilastirmaAlanAyariTests(ShowcaseDatabase database)
         await context.SaveChangesAsync();
     }
 
-    private async Task<IReadOnlyList<string>> AnahtarlarAsync(string slug)
+    private static async Task<IReadOnlyList<string>> AnahtarlarAsync(ShowcaseDatabase database, string slug)
     {
         await using VehicleCatalogDbContext context = database.CreateContext();
         ShowcaseListingDetailDto? detay = await new ShowcaseListingDetailQueries(

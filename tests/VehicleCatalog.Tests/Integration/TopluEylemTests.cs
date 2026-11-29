@@ -371,7 +371,6 @@ public sealed class TopluEylemTests(ShowcaseDatabase database)
         // Kapak haritası BOŞ: bağlam kurulduğunda varlık henüz hazır değildi.
         ListingReadContext bos = new(
             new HashSet<string>(StringComparer.Ordinal),
-            new HashSet<string>(StringComparer.Ordinal),
             new Dictionary<Guid, IReadOnlyDictionary<string, string>>(),
             new Dictionary<Guid, string>(),
             new Dictionary<Guid, string>(),

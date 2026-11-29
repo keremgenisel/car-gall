@@ -12,9 +12,6 @@ public sealed class ProjectionTests
     private static readonly ListingSlug Slug =
         ListingSlug.Create("Toyota Corolla", 2019, new ListingId(Guid.CreateVersion7())).Value;
 
-    /// <summary>Bu testlerde hiçbir opsiyonel alan public değildir; AC-12/13 ayrıca sınanır.</summary>
-    private static readonly HashSet<string> PublicAlanYok = [];
-
     private static readonly Dictionary<string, string> SubeAdlari = new()
     {
         ["tr"] = "Merkez Şube",
@@ -30,7 +27,7 @@ public sealed class ProjectionTests
         listing.Publish(Adres(listing), new FixedClock(Yayin));
         listing.Reserve();
 
-        ShowcaseListing? row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, "https://cdn.example.test/a.webp", PublicAlanYok);
+        ShowcaseListing? row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, "https://cdn.example.test/a.webp");
 
         Assert.NotNull(row);
         Assert.True(row.IsReserved);
@@ -67,7 +64,7 @@ public sealed class ProjectionTests
                 throw new ArgumentOutOfRangeException(nameof(durum), durum, "Bilinmeyen durum.");
         }
 
-        ShowcaseListing? row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, null, PublicAlanYok);
+        ShowcaseListing? row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, null);
 
         Assert.Null(row);
     }
@@ -79,7 +76,7 @@ public sealed class ProjectionTests
         Listing listing = Listing.CreateDraft(VehicleId.New(), showcaseSortWeight: 3);
         listing.Publish(Adres(listing), new FixedClock(Yayin));
 
-        ShowcaseListing? row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, null, PublicAlanYok);
+        ShowcaseListing? row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, null);
 
         Assert.NotNull(row);
         Assert.False(row.IsReserved);
@@ -93,7 +90,7 @@ public sealed class ProjectionTests
         Listing listing = Listing.CreateDraft(VehicleId.New(), showcaseSortWeight: 0);
         listing.Publish(Adres(listing), new FixedClock(Yayin));
 
-        ShowcaseListing row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, null, PublicAlanYok)!;
+        ShowcaseListing row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, null)!;
 
         Assert.True(row.PriceOnRequest);
         Assert.Null(row.PriceAmount);
@@ -108,7 +105,7 @@ public sealed class ProjectionTests
         Listing listing = Listing.CreateDraft(VehicleId.New(), showcaseSortWeight: 0);
         listing.Publish(Adres(listing), new FixedClock(Yayin));
 
-        ShowcaseListing row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, null, PublicAlanYok)!;
+        ShowcaseListing row = ShowcaseListingProjector.Project(vehicle, listing, Slug, SubeAdlari, null)!;
 
         Assert.Equal(1250.500m, row.PriceAmount);
         Assert.Equal(3, row.PriceMinorUnitExponent);

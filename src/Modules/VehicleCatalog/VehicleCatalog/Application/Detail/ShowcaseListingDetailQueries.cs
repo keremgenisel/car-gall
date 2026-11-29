@@ -32,7 +32,7 @@ internal sealed class ShowcaseListingDetailQueries(
 
         ShowcaseListing? row = await context.ShowcaseListings
             .AsNoTracking()
-            .Include(listing => listing.OptionalValues)
+            .Include(listing => listing.UnfilteredOptionalValues)
             .SingleOrDefaultAsync(listing => listing.Slug == parsed.Value, cancellationToken);
 
         if (row is null)
@@ -41,6 +41,11 @@ internal sealed class ShowcaseListingDetailQueries(
         }
 
         Locale resolved = localeOptions.ResolveOrDefault(locale);
+
+        // `0030` **D8.2** — alan görünürlüğünün kapısı: ayar tablosu her istekte BİR kez okunur ve
+        // yalnız açık + görünür alanların değeri yanıta girer. Okuma modeli süzülmemiştir; kapı
+        // burasıdır. Satırı olmayan anahtar kümede yoktur, yani gizli sayılır (AC-34).
+        IReadOnlySet<string> gorunurAlanlar = await GorunurAlanlarAsync(cancellationToken);
 
         IReadOnlyDictionary<Guid, string> modelNames =
             await modelNameResolver.ResolveAsync([row.VehicleModelId], resolved, cancellationToken);
@@ -61,8 +66,8 @@ internal sealed class ShowcaseListingDetailQueries(
             row.MileageKilometers,
             ToPrice(row),
             ResolveLocalized(row.BranchNames, resolved),
-            await BuildAttributesAsync(row, resolved, cancellationToken),
-            await PaintChangeMapAsync(row, cancellationToken));
+            await BuildAttributesAsync(row, resolved, gorunurAlanlar, cancellationToken),
+            PaintChangeMapOf(row, gorunurAlanlar));
     }
 
     /// <inheritdoc />
@@ -87,32 +92,31 @@ internal sealed class ShowcaseListingDetailQueries(
     }
 
     /// <summary>
-    /// `0016b` C1 — harita yalnız alan ŞU AN açık ve public iken döner. Yansıtma zaten
-    /// yalnız public alanı yazıyor; okuma tarafındaki ikinci eleme, alan ayarı değişip
-    /// satır henüz yeniden yansıtılmamışken haritanın sızmasını kapatır. Değersizse
-    /// <c>null</c> ve anahtar yazılmaz (D9).
+    /// `0030` D8.2 — o an AÇIK ve GÖRÜNÜR opsiyonel alanlar; tek sorgu. Detayın iki kanalı
+    /// (`attributes` ve `paintChangeMap`) aynı kümeden geçer.
     /// </summary>
-    private async Task<IReadOnlyList<ShowcasePaintChangeDto>?> PaintChangeMapAsync(
-        ShowcaseListing row,
-        CancellationToken cancellationToken)
-    {
-        if (row.PaintChangeMap is not { Count: > 0 } harita)
-        {
-            return null;
-        }
-
-        bool acikVePublic = await context.VehicleFieldSettings
-            .AsNoTracking()
-            .AnyAsync(
-                setting => setting.FieldKey == VehicleFieldKeys.PaintChangeMap
+    private async Task<IReadOnlySet<string>> GorunurAlanlarAsync(CancellationToken cancellationToken) =>
+        new HashSet<string>(
+            await context.VehicleFieldSettings
+                .AsNoTracking()
+                .Where(setting => !setting.IsCore
                     && setting.FormState != FieldFormState.Closed
-                    && setting.PublicVisibility == FieldPublicVisibility.Visible,
-                cancellationToken);
+                    && setting.PublicVisibility == FieldPublicVisibility.Visible)
+                .Select(setting => setting.FieldKey)
+                .ToListAsync(cancellationToken),
+            StringComparer.Ordinal);
 
-        return acikVePublic
+    /// <summary>
+    /// `0016b` C1 → `0030` D8.2 — harita yalnız alan ŞU AN açık ve görünür iken döner. Okuma
+    /// modeli gizli haritayı da taşır; açma ve kapama bir sonraki istekte görünür, yeniden
+    /// yansıtma gerekmez. Değersizse <c>null</c> ve anahtar yazılmaz (D9).
+    /// </summary>
+    private static IReadOnlyList<ShowcasePaintChangeDto>? PaintChangeMapOf(
+        ShowcaseListing row,
+        IReadOnlySet<string> gorunurAlanlar) =>
+        row.UnfilteredPaintChangeMap is { Count: > 0 } harita && gorunurAlanlar.Contains(VehicleFieldKeys.PaintChangeMap)
             ? [.. harita.Select(item => new ShowcasePaintChangeDto(item.Part, item.State))]
             : null;
-    }
 
     /// <summary>
     /// Hazır yuvanın üç türevi (D18). `display` yoksa görsel gösterilemez ve düşer; diğer
@@ -136,6 +140,7 @@ internal sealed class ShowcaseListingDetailQueries(
     private async Task<IReadOnlyList<ShowcaseAttributeDto>> BuildAttributesAsync(
         ShowcaseListing row,
         Locale locale,
+        IReadOnlySet<string> gorunurAlanlar,
         CancellationToken cancellationToken)
     {
         (string Kind, string Slug)[] terms =
@@ -169,9 +174,10 @@ internal sealed class ShowcaseListingDetailQueries(
             attributes.Add(new ShowcaseAttributeDto("color", color, color));
         }
 
-        // Yalnız okuma modelinde BULUNAN opsiyonel alanlar; kapalı/gizli olanlar zaten
-        // buraya hiç yazılmadı (C4).
-        foreach (ShowcaseListingOptionalValue value in row.OptionalValues.OrderBy(item => item.FieldKey))
+        // `0030` D8.2 — okuma modeli süzülmemiş; yalnız o an açık + görünür alanlar yanıta girer.
+        foreach (ShowcaseListingOptionalValue value in row.UnfilteredOptionalValues
+            .Where(item => gorunurAlanlar.Contains(item.FieldKey))
+            .OrderBy(item => item.FieldKey))
         {
             string text = ResolveLocalized(value.Values, locale);
             if (text.Length > 0)

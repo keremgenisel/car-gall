@@ -1,6 +1,7 @@
 using CarGallery.Modules.VehicleCatalog.Application.Detail;
 using CarGallery.Modules.VehicleCatalog.Application.Showcase;
 using CarGallery.Modules.VehicleCatalog.Contracts.Detail;
+using CarGallery.Modules.VehicleCatalog.Domain;
 using CarGallery.Modules.VehicleCatalog.Infrastructure;
 using CarGallery.Modules.VehicleCatalog.Infrastructure.ReadModel;
 
@@ -104,13 +105,34 @@ public sealed class DetayTests(ShowcaseDatabase database)
     public async Task Gosterilir_AcikVePublicOpsiyonelAlan()
     {
         await database.ResetAsync();
-        await SeedAsync(builder => builder.WithOptionalValue(
-            "warranty_status",
-            new Dictionary<string, string> { ["tr"] = "2 yıl garanti", ["en"] = "2 year warranty" }));
+        try
+        {
+            // `0030` D8.2 — ayar satırı olmayan anahtar gizli sayılır; "açık ve public işaretli"
+            // alanın satırı artık kurulumun parçası (Bilerek değişecek eski testler, satır 2).
+            await using (VehicleCatalogDbContext context = database.CreateContext())
+            {
+                context.VehicleFieldSettings.Add(new VehicleFieldSetting
+                {
+                    FieldKey = "warranty_status",
+                    FormState = FieldFormState.Optional,
+                    PublicVisibility = FieldPublicVisibility.Visible,
+                    IsCore = false,
+                });
+                await context.SaveChangesAsync();
+            }
 
-        ShowcaseListingDetailDto detay = (await FindAsync(Slug))!;
+            await SeedAsync(builder => builder.WithOptionalValue(
+                "warranty_status",
+                new Dictionary<string, string> { ["tr"] = "2 yıl garanti", ["en"] = "2 year warranty" }));
 
-        Assert.Contains(detay.Attributes, item => item.Key == "warranty_status" && item.Value == "2 yıl garanti");
+            ShowcaseListingDetailDto detay = (await FindAsync(Slug))!;
+
+            Assert.Contains(detay.Attributes, item => item.Key == "warranty_status" && item.Value == "2 yıl garanti");
+        }
+        finally
+        {
+            await database.ResetSettingsAsync();
+        }
     }
 
     [Fact(DisplayName = "0002/AC-13: Alan ayarlarında Gizli işaretli bir opsiyonel alan detay yanıtında hiç bulunmaz; boş değer olarak da bulunmaz")]
@@ -118,8 +140,9 @@ public sealed class DetayTests(ShowcaseDatabase database)
     {
         await database.ResetAsync();
 
-        // Gizli alanın değeri okuma modeline HİÇ yazılmaz (C4) — bu yüzden burada
-        // seed edilecek bir satır da yoktur. AC-12 (kapalı alan) aynı yoldan geçer.
+        // `0030` D8 — okuma modeli taşınabilir her değeri taşır, detay sorgusu yalnız açık + görünür
+        // alanları yanıta koyar. Tramer (`Amount`) taşınamaz tiptir ve okuma modeline hiç inmez
+        // (D28); yani burada seed edilecek bir satır da yoktur. AC-12 (kapalı alan) aynı kapıdan geçer.
         await SeedAsync();
 
         ShowcaseListingDetailDto detay = (await FindAsync(Slug))!;

@@ -50,10 +50,14 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         // Önceki migration'a kadar kurulmuş "mevcut" bir kurulum.
         await using VehicleCatalogDbContext context = await TazeVeritabaniAsync("ac2", hedef: "20261011115335_AddListingSlugAndOutbox");
 
-        Assert.False(await context.VehicleFieldSettings.AnyAsync(item => item.FieldKey == VehicleFieldKeys.PaintChangeMap));
-        VehicleFieldSetting oncekiTramer = await context.VehicleFieldSettings.AsNoTracking()
-            .SingleAsync(item => item.FieldKey == VehicleFieldKeys.DamageRecordAmount);
-        Assert.Equal((FieldFormState.Optional, FieldPublicVisibility.Hidden), (oncekiTramer.FormState, oncekiTramer.PublicVisibility));
+        // Eski şema ham SQL ile okunur: varlık artık `version` kolonunu eşliyor (`0030` D7) ve o
+        // kolon bu migration'da henüz yok. Ölçülen şey aynı (AP-08, beklenti değişmedi).
+        List<EskiAyar> onceki = await context.Database
+            .SqlQueryRaw<EskiAyar>("SELECT field_key AS \"Anahtar\", form_state AS \"Form\", public_visibility AS \"Gorunurluk\" FROM vehicle_catalog.vehicle_field_settings")
+            .ToListAsync();
+        Assert.DoesNotContain(onceki, ayar => ayar.Anahtar == VehicleFieldKeys.PaintChangeMap);
+        EskiAyar oncekiTramer = onceki.Single(ayar => ayar.Anahtar == VehicleFieldKeys.DamageRecordAmount);
+        Assert.Equal((FieldFormState.Optional, FieldPublicVisibility.Hidden), ((FieldFormState)oncekiTramer.Form, (FieldPublicVisibility)oncekiTramer.Gorunurluk));
 
         await context.Database.MigrateAsync();
 
@@ -406,9 +410,13 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         Assert.DoesNotContain((await Oku(arac.Id)).OptionalFieldValues, item => item.FieldKey == VehicleFieldKeys.PaintChangeMap);
     }
 
-    /// <summary>`0016a` D26 — tipli kanal: alan public ve değerliyken okuma modeline yalnız kod iner; gizliyken inmez.</summary>
-    [Fact]
-    public async Task Yansitir_YalnizPublicIken_TipliKanala()
+    /// <summary>
+    /// `0016a` D26 — tipli kanal: okuma modeline yalnız kod iner. `0030` **D8** ile BİLEREK değişti
+    /// (AC-40, "Bilerek değişecek eski testler" satırı 1): gizliyken yansıtılan satırda harita
+    /// VARDIR; detay yanıtına girmemesini detay sorgusu sağlar (AC-29).
+    /// </summary>
+    [Fact(DisplayName = "0016a/D26, 0030/AC-40: tipli kanal — harita Gizli iken yansıtılan okuma modeli satırında da harita vardır")]
+    public async Task Yansitir_GizliykenDe_TipliKanala()
     {
         await database.ResetAsync();
         FakeMediaAssetQueries medya = new();
@@ -424,7 +432,7 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         {
             await AyarAsync(FieldFormState.Optional, FieldPublicVisibility.Hidden);
             await YayinlaVeYansitAsync(arac.Id, medya, yayinla: false);
-            Assert.Null(await OkumaModeliAsync(arac.Id));
+            Assert.Equal(Beklenen(Ac5), await OkumaModeliAsync(arac.Id));
         }
         finally
         {
@@ -482,7 +490,7 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
     {
         await using VehicleCatalogDbContext context = database.CreateContext();
         var satir = await context.ShowcaseListings.AsNoTracking().SingleAsync(row => row.VehicleId == aracId);
-        return satir.PaintChangeMap?.Select(row => (row.Part, row.State)).ToList();
+        return satir.UnfilteredPaintChangeMap?.Select(row => (row.Part, row.State)).ToList();
     }
 
     private async Task YayinlaVeYansitAsync(Guid aracId, FakeMediaAssetQueries medya, bool yayinla = true)
@@ -577,3 +585,6 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
             saat);
     }
 }
+
+/// <summary>`0016a/AC-2`'nin eski şema okuması (ham SQL; `0030` D7'nin kolonu o şemada yok).</summary>
+internal sealed record EskiAyar(string Anahtar, int Form, int Gorunurluk);

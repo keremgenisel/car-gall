@@ -42,7 +42,7 @@ internal sealed class ShowcaseListingConfiguration : IEntityTypeConfiguration<Sh
             .HasColumnName("branch_names")
             .HasColumnType("jsonb")
             .HasConversion(LocalizedNames.Converter, LocalizedNames.Comparer);
-        builder.Property(listing => listing.PaintChangeMap)
+        builder.Property(listing => listing.UnfilteredPaintChangeMap)
             .HasColumnName("paint_change_map")
             .HasColumnType("jsonb")
             .HasConversion(CatalogConverters.PaintChangeRows, CatalogConverters.PaintChangeRowsComparer);
@@ -65,7 +65,7 @@ internal sealed class ShowcaseListingConfiguration : IEntityTypeConfiguration<Sh
             .HasDatabaseName("ux_showcase_listings_slug")
             .IsUnique();
 
-        builder.OwnsMany(listing => listing.OptionalValues, value =>
+        builder.OwnsMany(listing => listing.UnfilteredOptionalValues, value =>
         {
             value.ToTable("showcase_listing_optional_values");
             value.WithOwner().HasForeignKey(item => item.ListingId);

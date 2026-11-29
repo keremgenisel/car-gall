@@ -72,10 +72,13 @@ internal sealed class ShowcaseListing
 
     /// <summary>
     /// `0016a` **D26** — parça haritasının TİPLİ kanalı (`0010b` D28'in beklediği kanal).
-    /// Yalnız alan açık, public ve değerliyse dolu; aksi hâlde <c>null</c>. Detay sözleşmesine
-    /// çıkışı `0016b`'nin işi (C12).
+    /// Araçta değer varsa dolu; aksi hâlde <c>null</c>.
+    ///
+    /// <para>`0030` **D8** — <b>SÜZÜLMEMİŞ</b>: alan gizli ya da kapalıyken de değer buradadır.
+    /// Görünürlük detay sorgusunda, her istekte uygulanır (`docs/architecture.md` § 4 kural 3).
+    /// Ad bilerek benzersiz: yalnız D8.4'ün izinli yerleri okuyabilir (AC-35 kapısı).</para>
     /// </summary>
-    internal List<PaintChangeRow>? PaintChangeMap { get; set; }
+    internal List<PaintChangeRow>? UnfilteredPaintChangeMap { get; set; }
 
     /// <summary>
     /// Kapak, sıralı medya listesinin İLK elemanıdır (docs/domain.md, Kapak Görseli).
@@ -88,9 +91,10 @@ internal sealed class ShowcaseListing
     internal string? CoverMediaUrl { get; set; }
 
     /// <summary>
-    /// YALNIZCA açık ve public opsiyonel alanların değerleri. Kapalı veya Gizli alan
-    /// buraya HİÇ yazılmaz — gizleme sorgu tarafında değil, yansıtma anında uygulanır
-    /// (C4, Yasak Listesi 41). Yanıta girmeyen alan, okuma modelinde de yoktur.
+    /// Vitrine taşınabilir (`LocalizedText`) opsiyonel değerlerin <b>HEPSİ</b> (`0030` **D8**;
+    /// `0010b` C4'ten ayrılış). Gizli ya da kapalı alanın değeri de buradadır; ne gösterileceği
+    /// detay sorgusunda ayardan belirlenir — gizleme yine Catalog'un sorgu tarafında, frontend'de
+    /// değil (Yasak Listesi 41). Taşınamaz tipler (tramer dahil) buraya inmez (D28).
     /// </summary>
-    internal List<ShowcaseListingOptionalValue> OptionalValues { get; set; } = [];
+    internal List<ShowcaseListingOptionalValue> UnfilteredOptionalValues { get; set; } = [];
 }

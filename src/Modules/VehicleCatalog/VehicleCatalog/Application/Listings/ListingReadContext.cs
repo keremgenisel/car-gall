@@ -35,8 +35,6 @@ namespace CarGallery.Modules.VehicleCatalog.Application.Listings;
 internal sealed record ListingReadContext(
     /// <summary>A2'nin zorunlu opsiyonel alanları. Kendi şemamız; yayın kapısı okuyor.</summary>
     IReadOnlySet<string> RequiredFieldKeys,
-    /// <summary>Vitrin satırına kopyalanacak public alan anahtarları. Yansıtma okuyor.</summary>
-    IReadOnlySet<string> PublicFieldKeys,
     /// <summary>
     /// Şube → (locale → ad). **Şube başına** bir giriş, araç başına değil: yirmi aracın
     /// hepsi aynı şubedeyse `Dealership` bir kez okunur.
@@ -144,37 +142,13 @@ internal sealed record ListingReadContext(
         }
 
         return new ListingReadContext(
-            await AlanAnahtarlariAsync(context, zorunlu: true, cancellationToken),
-            await AlanAnahtarlariAsync(context, zorunlu: false, cancellationToken),
+            // `0030` D8 — yansıtma artık alan görünürlüğüne bakmıyor; public küme kalktı ve
+            // zorunlu küme yayın kapısının tek sorgusundan geliyor.
+            await PublishEligibility.RequiredFieldKeysAsync(context, cancellationToken),
             subeAdlari,
             adlar,
             kapaklar,
             varliklar);
-    }
-
-    /// <summary>
-    /// İki alan kümesi TEK sorgu deseninden çıkıyor. Zorunlu küme yayın kapısının,
-    /// public küme yansıtmanın sorusu; ikisi de `vehicle_field_settings`'in aynı satırları
-    /// üzerinde ve ayrı yazılsalardı "çekirdek alan hariç" koşulu iki yerde yaşardı.
-    /// </summary>
-    private static async Task<IReadOnlySet<string>> AlanAnahtarlariAsync(
-        VehicleCatalogDbContext context,
-        bool zorunlu,
-        CancellationToken cancellationToken)
-    {
-        IQueryable<VehicleFieldSetting> sorgu = context.VehicleFieldSettings
-            .AsNoTracking()
-            .Where(setting => !setting.IsCore);
-
-        sorgu = zorunlu
-            ? sorgu.Where(setting => setting.FormState == FieldFormState.Required)
-            : sorgu
-                .Where(setting => setting.FormState != FieldFormState.Closed)
-                .Where(setting => setting.PublicVisibility == FieldPublicVisibility.Visible);
-
-        return new HashSet<string>(
-            await sorgu.Select(setting => setting.FieldKey).ToListAsync(cancellationToken),
-            StringComparer.Ordinal);
     }
 
     /// <summary>
