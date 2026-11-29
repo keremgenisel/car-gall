@@ -122,6 +122,10 @@ internal sealed class HomeTextLocalization(string locale)
 /// </summary>
 internal sealed record HomeTextField(string Key, bool IsDescription)
 {
+    /// <summary>`0029` D6 — açıklama çok satırlı (`textarea`), başlık tek satırlı.</summary>
+    internal CarGallery.BuildingBlocks.Text.TextKind Kind =>
+        IsDescription ? CarGallery.BuildingBlocks.Text.TextKind.MultiLine : CarGallery.BuildingBlocks.Text.TextKind.SingleLine;
+
     internal const string IntroTitleKey = "introTitle";
     internal const string IntroBodyKey = "introBody";
     internal const string FormTitleKey = "formTitle";

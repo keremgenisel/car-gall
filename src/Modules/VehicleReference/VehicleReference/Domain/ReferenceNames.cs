@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using System.Text;
 using CarGallery.BuildingBlocks;
 
@@ -22,7 +23,17 @@ internal static class ReferenceNames
     /// </summary>
     internal static Result<string> Canonical(string? raw, string prefix, int maxLength)
     {
-        string value = (raw ?? string.Empty).Trim();
+        // `0029` D5 — kanonik ad biçimli alan değildir (D5'in listesi): metin kuralı önce ve alanın tek
+        // hatası; görünmez değer boştur (D4). Tekillik araması bu sonuca bağlı olduğu için ondan sonra koşar
+        // (CLARIFY B7, AC-69).
+        TextCheck check = TextRule.Check(raw, TextKind.SingleLine);
+
+        if (!check.IsValid)
+        {
+            return Result.Failure<string>(new Error(check.Error!));
+        }
+
+        string value = check.IsEmpty ? string.Empty : check.Trimmed;
 
         if (value.Length == 0)
         {

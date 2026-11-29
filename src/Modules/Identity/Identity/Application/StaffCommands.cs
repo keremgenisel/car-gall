@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
 using CarGallery.Modules.Identity.Domain;
@@ -47,11 +48,26 @@ internal sealed class StaffCommands(
 {
     internal async Task<Result<Guid>> AddAsync(AddStaffCommand command, CancellationToken cancellationToken)
     {
+        // `0029` D5 (CLARIFY B7) — metin kuralı ve bellek içi biçim denetimleri her veritabanı erişiminden
+        // (şube varlığı, giriş kimliği tekilliği) önce. Ad tek satırlı; görünmez değer boştur (D4).
+        TextCheck displayName = TextRule.Check(command.DisplayName, TextKind.SingleLine);
+
+        if (!displayName.IsValid)
+        {
+            return Result.Failure<Guid>(Error.With(displayName.Error!, "field", "displayName"));
+        }
+
         Result<LoginId> loginId = LoginId.Create(command.LoginId);
 
         if (loginId.IsFailure)
         {
             return Result.Failure<Guid>(Error.With(IdentityErrors.InvalidLoginId, "field", "loginId"));
+        }
+
+        // P3 — giriş kimliği biçimli alan: ayrıştırıcının kabul ettiği değer yasak karakter taşıyorsa kural reddeder.
+        if (TextRule.Check(command.LoginId, TextKind.SingleLine).Error is string loginIdInvalid)
+        {
+            return Result.Failure<Guid>(Error.With(loginIdInvalid, "field", "loginId"));
         }
 
         if (!StaffRoleCode.TryParse(command.Role, out StaffRole role))
@@ -88,7 +104,7 @@ internal sealed class StaffCommands(
         }
 
         Result<Staff> staff = Staff.Add(
-            command.DisplayName,
+            displayName.IsEmpty ? string.Empty : displayName.Trimmed,
             loginId.Value,
             passwordHasher.Hash(command.InitialPassword!),
             role,

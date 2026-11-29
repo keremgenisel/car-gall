@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using MimeKit;
 
 namespace CarGallery.Modules.Notifications.Application.Newsletter;
@@ -22,6 +23,13 @@ internal readonly record struct SubscriberEmail(string Address, string Normalize
     internal static bool TryParse(string? input, out SubscriberEmail email)
     {
         email = default;
+
+        // `0029` D1 (CLARIFY B6) · AC-66 — bülten e-postası biçimli alan: yasak karakter taşıyan adres
+        // bugünkü biçim koduyla reddedilir, abonelik ve veritabanına giden hiçbir iş olmaz.
+        if (!TextRule.Check(input, TextKind.SingleLine).IsValid)
+        {
+            return false;
+        }
 
         string trimmed = (input ?? string.Empty).Trim();
 

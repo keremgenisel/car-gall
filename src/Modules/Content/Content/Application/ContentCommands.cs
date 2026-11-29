@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
 using CarGallery.Modules.Content.Domain;
@@ -369,17 +370,30 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
                 continue;
             }
 
-            string title = ContentRules.Normalize(input.Title);
-            string body = ContentRules.Normalize(input.Body);
-            string slug = ContentRules.Normalize(input.Slug);
             string onek = input.Locale;
 
-            if (ContentRules.Length(title) > ContentRules.TitleMax)
+            // `0029` D5 · D6 — metin kuralı önce ve alanın tek hatası; başlık tek satırlı, gövde çok satırlı.
+            // Slug biçimli alandır: kendi ayrıştırıcısı denetim karakterini zaten reddediyor (P3).
+            string? titleInvalid = ContentRules.TextError(input.Title, TextKind.SingleLine);
+            string? bodyInvalid = ContentRules.TextError(input.Body, TextKind.MultiLine);
+            string title = ContentRules.Normalize(input.Title, TextKind.SingleLine);
+            string body = ContentRules.Normalize(input.Body, TextKind.MultiLine);
+            string slug = ContentRules.Normalize(input.Slug, TextKind.SingleLine);
+
+            if (titleInvalid is not null)
+            {
+                errors.Add($"{onek}.title", titleInvalid);
+            }
+            else if (ContentRules.Length(title) > ContentRules.TitleMax)
             {
                 errors.Add($"{onek}.title", ContentErrors.TitleTooLong);
             }
 
-            if (ContentRules.Length(body) > ContentRules.BodyMax)
+            if (bodyInvalid is not null)
+            {
+                errors.Add($"{onek}.body", bodyInvalid);
+            }
+            else if (ContentRules.Length(body) > ContentRules.BodyMax)
             {
                 errors.Add($"{onek}.body", ContentErrors.BodyTooLong);
             }
@@ -388,11 +402,21 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
                 errors.Add($"{onek}.body", bodyError);
             }
 
-            if (slug.Length > 0)
+            bool slugHatali = false;
+
+            // P3 — slug biçimli alan: yasak karakterli değerde bugünkü ayrıştırıcının kodu (`slug_invalid`)
+            // korunur; ayrıştırıcı kabul ederse metin kuralının kodu. Veritabanı denetimi kuraldan sonra.
+            if (ContentRules.TextError(input.Slug, TextKind.SingleLine) is string slugInvalid)
+            {
+                errors.Add($"{onek}.slug", ContentRules.SlugError(input.Slug!) ?? slugInvalid);
+                slugHatali = true;
+            }
+            else if (slug.Length > 0)
             {
                 if (ContentRules.SlugError(slug) is string slugError)
                 {
                     errors.Add($"{onek}.slug", slugError);
+                    slugHatali = true;
                 }
                 else if (await SlugTakenAsync(page.Id, onek, slug, cancellationToken))
                 {
@@ -403,17 +427,17 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
             // D31 — yayındaki dilde zorunlu alan boşaltılamaz; dil sessizce taslağa düşmez.
             if (page.IsPublished(onek))
             {
-                if (title.Length == 0)
+                if (title.Length == 0 && titleInvalid is null)
                 {
                     errors.Add($"{onek}.title", ContentErrors.FieldRequired);
                 }
 
-                if (body.Length == 0)
+                if (body.Length == 0 && bodyInvalid is null)
                 {
                     errors.Add($"{onek}.body", ContentErrors.FieldRequired);
                 }
 
-                if (slug.Length == 0)
+                if (slug.Length == 0 && !slugHatali)
                 {
                     errors.Add($"{onek}.slug", ContentErrors.FieldRequired);
                 }
@@ -435,16 +459,28 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
                 continue;
             }
 
-            string question = ContentRules.Normalize(input.Question);
-            string answer = ContentRules.Normalize(input.Answer);
             string onek = input.Locale;
 
-            if (ContentRules.Length(question) > ContentRules.QuestionMax)
+            // `0029` D5 · D6 — soru tek satırlı, cevap çok satırlı.
+            string? questionInvalid = ContentRules.TextError(input.Question, TextKind.SingleLine);
+            string? answerInvalid = ContentRules.TextError(input.Answer, TextKind.MultiLine);
+            string question = ContentRules.Normalize(input.Question, TextKind.SingleLine);
+            string answer = ContentRules.Normalize(input.Answer, TextKind.MultiLine);
+
+            if (questionInvalid is not null)
+            {
+                errors.Add($"{onek}.question", questionInvalid);
+            }
+            else if (ContentRules.Length(question) > ContentRules.QuestionMax)
             {
                 errors.Add($"{onek}.question", ContentErrors.QuestionTooLong);
             }
 
-            if (ContentRules.Length(answer) > ContentRules.AnswerMax)
+            if (answerInvalid is not null)
+            {
+                errors.Add($"{onek}.answer", answerInvalid);
+            }
+            else if (ContentRules.Length(answer) > ContentRules.AnswerMax)
             {
                 errors.Add($"{onek}.answer", ContentErrors.AnswerTooLong);
             }
@@ -455,12 +491,12 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
 
             if (entry.Localization(onek)?.Status == PublicationStatus.Published)
             {
-                if (question.Length == 0)
+                if (question.Length == 0 && questionInvalid is null)
                 {
                     errors.Add($"{onek}.question", ContentErrors.FieldRequired);
                 }
 
-                if (answer.Length == 0)
+                if (answer.Length == 0 && answerInvalid is null)
                 {
                     errors.Add($"{onek}.answer", ContentErrors.FieldRequired);
                 }
@@ -498,9 +534,9 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
         {
             page.SetTexts(
                 input.Locale,
-                ContentRules.Normalize(input.Title),
-                ContentRules.Normalize(input.Body),
-                ContentRules.Normalize(input.Slug));
+                ContentRules.Normalize(input.Title, TextKind.SingleLine),
+                ContentRules.Normalize(input.Body, TextKind.MultiLine),
+                ContentRules.Normalize(input.Slug, TextKind.SingleLine));
         }
     }
 
@@ -508,7 +544,7 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
     {
         foreach (FaqTextInput input in texts)
         {
-            entry.SetTexts(input.Locale, ContentRules.Normalize(input.Question), ContentRules.Normalize(input.Answer));
+            entry.SetTexts(input.Locale, ContentRules.Normalize(input.Question, TextKind.SingleLine), ContentRules.Normalize(input.Answer, TextKind.MultiLine));
         }
     }
 

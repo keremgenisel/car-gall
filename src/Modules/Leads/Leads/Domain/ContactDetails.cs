@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 
 namespace CarGallery.Modules.Leads.Domain;
@@ -44,7 +45,15 @@ internal readonly record struct ContactDetails
         string? email,
         string? message)
     {
-        string? name = Normalize(fullName);
+        // `0029` D1 · D5 — talep formu da ortak metin kuralından geçer: ad tek satırlı, mesaj çok satırlı;
+        // yasak karakter `text.invalid_characters` ve alanın tek hatası (AC-26). Telefon ve e-posta biçimli
+        // alandır: önce kendi ayrıştırıcıları, kabul ettikleri değeri kural reddeder (P3).
+        if (TextRule.Check(fullName, TextKind.SingleLine).Error is string nameInvalid)
+        {
+            return Result.Failure<ContactDetails>(LeadErrors.ForField(nameInvalid, "fullName"));
+        }
+
+        string? name = Normalize(fullName, TextKind.SingleLine);
 
         if (name is null)
         {
@@ -56,8 +65,8 @@ internal readonly record struct ContactDetails
             return Result.Failure<ContactDetails>(LeadErrors.ForField(LeadErrors.NameTooLong, "fullName"));
         }
 
-        string? phoneInput = Normalize(phone);
-        string? emailInput = Normalize(email);
+        string? phoneInput = Normalize(phone, TextKind.SingleLine) ?? NonEmptyInvalid(phone);
+        string? emailInput = Normalize(email, TextKind.SingleLine) ?? NonEmptyInvalid(email);
 
         if (phoneInput is null && emailInput is null)
         {
@@ -74,6 +83,11 @@ internal readonly record struct ContactDetails
             if (parsed.IsFailure)
             {
                 return Result.Failure<ContactDetails>(LeadErrors.ForField(LeadErrors.InvalidPhone, "phone"));
+            }
+
+            if (TextRule.Check(phoneInput, TextKind.SingleLine).Error is string phoneInvalid)
+            {
+                return Result.Failure<ContactDetails>(LeadErrors.ForField(phoneInvalid, "phone"));
             }
 
             storedPhone = parsed.Value.Value;
@@ -95,10 +109,20 @@ internal readonly record struct ContactDetails
                 return Result.Failure<ContactDetails>(LeadErrors.ForField(LeadErrors.InvalidEmail, "email"));
             }
 
+            if (TextRule.Check(emailInput, TextKind.SingleLine).Error is string emailInvalid)
+            {
+                return Result.Failure<ContactDetails>(LeadErrors.ForField(emailInvalid, "email"));
+            }
+
             storedEmail = parsed.Value.Value;
         }
 
-        string? storedMessage = Normalize(message);
+        if (TextRule.Check(message, TextKind.MultiLine).Error is string messageInvalid)
+        {
+            return Result.Failure<ContactDetails>(LeadErrors.ForField(messageInvalid, "message"));
+        }
+
+        string? storedMessage = Normalize(message, TextKind.MultiLine);
 
         if (storedMessage is { Length: > MaximumMessageLength })
         {
@@ -119,13 +143,17 @@ internal readonly record struct ContactDetails
     internal bool IsErased() =>
         FullName is null && Phone is null && Email is null && Message is null;
 
-    private static string? Normalize(string? value)
+    /// <summary>`0029` D3 · D4 — kırpılmış ve normalleştirilmiş değer; görünmez değer boştur (<c>null</c>).</summary>
+    private static string? Normalize(string? value, TextKind kind)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        return value.Trim();
+        TextCheck check = TextRule.Check(value, kind);
+        return !check.IsValid || check.IsEmpty ? null : check.Trimmed;
     }
+
+    /// <summary>
+    /// Yasak karakterli biçimli değer "boş" sayılmaz: ayrıştırıcıya kırpılmış ham hâliyle gider ve onun
+    /// kodunu alır (P3); kanal zorunluluğu hatası yanlış alanı gösterirdi.
+    /// </summary>
+    private static string? NonEmptyInvalid(string? value) =>
+        TextRule.Check(value, TextKind.SingleLine).IsValid ? null : value!.Trim();
 }

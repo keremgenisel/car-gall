@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.Identity.Domain;
 using CarGallery.Modules.Identity.Infrastructure;
@@ -68,6 +69,15 @@ internal sealed class Login(
         LoginCommand command,
         CancellationToken cancellationToken)
     {
+        // `0029` D1 (CLARIFY B6) · AC-65 — giriş kimliğinin metin kuralı İLK iştir: hesap kilidi sayacının
+        // anahtarı kurulmadan ve her sorgudan önce. Yasak karakterli istek `422` alır, `login_attempts`'a
+        // satır yazılmaz. IP hız sınırı ara katmandadır ve bu isteği de sayar (AP-08, değişmez). Parola kural
+        // dışıdır (X1).
+        if (TextRule.Check(command.LoginId, TextKind.SingleLine).Error is string invalid)
+        {
+            return Result.Failure<LoginResult>(Error.With(invalid, "field", "loginId"));
+        }
+
         string password = command.Password ?? string.Empty;
         string counterKey = CounterKeyFor(command.LoginId);
 
