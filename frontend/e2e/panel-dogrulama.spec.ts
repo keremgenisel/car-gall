@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { YONETICI_PAROLA } from './global-setup'
 import { yoneticiOlarakGirAsync } from './giris'
+import { kanit } from './kanit'
 
 /**
  * `0029` **D10** · **D11** — panelin yasak karakter temizliği ve okunamayan gövdenin genel satırı,
@@ -100,6 +101,7 @@ test.describe('şube formu', () => {
     await expect(page.getByTestId('dealership-saved')).toBeVisible()
     await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0)
     expect((await sube(page.request, id)).addresses.tr).toBe('Bağdat Cad.\n1')
+    await kanit(page, page.getByTestId('branch-edit'), '0029-ac44.png')
   })
 
   test('0029/AC-45: tr ada "Kadıköy\\nŞubesi\\t" yapıştırılınca değer "Kadıköy Şubesi "; kaydedilen ad "Kadıköy Şubesi"', async ({
@@ -110,6 +112,7 @@ test.describe('şube formu', () => {
 
     await yapistir(page, '#branch-name-tr', 'Kadıköy\nŞubesi\t')
     await expect(page.locator('#branch-name-tr')).toHaveValue('Kadıköy Şubesi ')
+    await kanit(page, page.getByTestId('branch-fields'), '0029-ac45.png')
 
     const istek = kaydetIstegi(page, id)
     await page.getByTestId('branch-save').click()
@@ -143,6 +146,8 @@ test.describe('şube formu', () => {
     expect((await (await istek).response())?.status()).toBe(200)
     const okunan = await sube(page.request, id)
     expect(okunan.addresses.tr).toBe('Moda Cad.')
+    await expect(page.locator('#branch-address-tr')).toHaveValue('Moda Cad.')
+    await kanit(page, page.getByTestId('branch-edit'), '0029-ac46.png')
   })
 
   test('0029/AC-43 (panel): request.invalid_body genel satırda D10 metniyle; alan işaretlenmez, form kullanılabilir', async ({
@@ -173,6 +178,48 @@ test.describe('şube formu', () => {
     await expect(page.getByTestId('dealership-save-failed')).toHaveText(OKUNAMADI)
     await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0)
     await expect(page.getByTestId('branch-save')).toBeEnabled()
+    await kanit(page, page.getByTestId('branch-edit'), '0029-ac43-a.png')
+  })
+
+  test('0029/AC-40 (e2e ikizi): sunucu address.ar = text.invalid_characters döndüğünde hata yalnız ar adresin altında, çevrilmiş metinle; odak o alanda', async ({
+    page,
+  }) => {
+    const id = await subeAc(page.request)
+    await page.route(
+      (url) => url.pathname === `${API}/${id}`,
+      (route) =>
+        route.request().method() === 'PUT'
+          ? route.fulfill({
+              status: 422,
+              contentType: 'application/problem+json',
+              body: JSON.stringify({
+                type: 'about:blank',
+                status: 422,
+                errorCode: 'dealership.validation_failed',
+                fields: 'address.ar',
+                'address.ar': 'text.invalid_characters',
+                traceId: 'iz',
+              }),
+            })
+          : route.fallback(),
+    )
+    await ac(page, id)
+
+    await page.getByTestId('branch-save').click()
+
+    await expect(page.locator('#branch-address-ar')).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.locator('#branch-address-tr')).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(page.locator('#branch-address-ar-error')).toHaveText(
+      'Bu alanda görünmeyen, izin verilmeyen bir karakter var. Metni yeniden yazın.',
+    )
+    await expect(page.locator('#branch-address-ar')).toBeFocused()
+    await kanit(
+      page,
+      page
+        .locator('#branch-address-ar')
+        .locator('xpath=ancestor::div[contains(@class,"admin-form__field")][1]'),
+      '0029-ac40.png',
+    )
   })
 })
 
@@ -203,4 +250,5 @@ test('0029/AC-43 (vitrin): talep formunda request.invalid_body genel satırda D1
 
   await expect(page.getByTestId('lead-error')).toContainText(OKUNAMADI)
   await expect(form.locator('[aria-invalid="true"]')).toHaveCount(0)
+  await kanit(page, form, '0029-ac43-b.png')
 })
