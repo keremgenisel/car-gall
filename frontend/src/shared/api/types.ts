@@ -274,6 +274,30 @@ export interface VehicleAdminListItem {
 export interface VehicleAdminSummary {
   readonly totalCount: number
   readonly translationIncompleteCount: number
+  /**
+   * `0030` **D16** — zorunlu bir opsiyonel alanı boş olan araç sayısı; çeviri eksik sayısıyla AYNI
+   * evren (arşiv bayrağına uyar, sayfadan bağımsız). Vitrin sözleşmelerinde karşılığı yok.
+   */
+  readonly missingRequiredInfoCount: number
+}
+
+/** `0030` **D4** — alanın araç formundaki durumu; kod saklanır, çevirisi uçta. */
+export type FieldFormState = 'closed' | 'optional' | 'required'
+
+/** `0030` **D4** — alanın vitrindeki görünürlüğü. */
+export type FieldPublicVisibility = 'hidden' | 'visible'
+
+/** `0030` **D4** — panelin "Araç alanları" ekranının satırı. */
+export interface FieldSettingAdmin {
+  readonly fieldKey: string
+  readonly kind: string
+  readonly formState: FieldFormState
+  readonly publicVisibility: FieldPublicVisibility
+  /** D3 — alanın vitrin kanalı var mı; yoksa "Görünür" seçilemez. */
+  readonly canBePublic: boolean
+  /** Arşivdekiler dahil, o alanda değeri olan araç sayısı (R8). */
+  readonly vehiclesWithValue: number
+  readonly version: number
 }
 
 /** 0010b R14 — liste sıralaması. Değerler adres çubuğundaki yazımlarıdır. */

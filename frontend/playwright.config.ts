@@ -34,7 +34,11 @@ export default defineConfig({
   },
   projects: [
     // Kanıt görüntüleri tek profilde üretilir; iki profil aynı dosyaları üzerine yazardı.
-    { name: 'mobil', use: { ...devices['Pixel 7'] }, testIgnore: [/evidence.*\.spec\.ts/, OrtakAyar] },
+    {
+      name: 'mobil',
+      use: { ...devices['Pixel 7'] },
+      testIgnore: [/evidence.*\.spec\.ts/, OrtakAyar],
+    },
     { name: 'masaustu', use: { ...devices['Desktop Chrome'] }, testIgnore: OrtakAyar },
     {
       name: 'ortak-ayar',

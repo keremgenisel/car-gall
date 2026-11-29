@@ -6,6 +6,7 @@ import { ApiError } from '../../shared/api/client'
 import { fetchCurrentSession, logout } from '../../shared/api/identity'
 import type { CurrentSession } from '../../shared/api/types'
 import { adminPath, type AdminView } from '../../shared/lib/route'
+import { FieldSettingsPage } from '../../features/catalog/admin/FieldSettingsPage'
 import { VehicleEditPage } from '../../features/catalog/admin/VehicleEditPage'
 import { VehicleFormPage } from '../../features/catalog/admin/VehicleFormPage'
 import { VehicleListPage } from '../../features/catalog/admin/VehicleListPage'
@@ -238,6 +239,14 @@ export function AdminApp({
             >
               {t('admin.nav.brands')}
             </a>
+            {/* `0030` D5 — araç alanları yalnız Yöneticiye basılır (AC-48, SS4). */}
+            <a
+              className="admin-shell__nav-link"
+              href={adminPath('field-settings')}
+              aria-current={view === 'field-settings' ? 'page' : undefined}
+            >
+              {t('admin.nav.fieldSettings')}
+            </a>
           </>
         ) : null}
       </nav>
@@ -287,9 +296,14 @@ export function AdminApp({
             {view === 'brand-edit' && brandId !== undefined ? (
               <BrandEditPage key={brandId} brandId={brandId} />
             ) : null}
+            {view === 'field-settings' ? <FieldSettingsPage /> : null}
           </>
         ) : null}
-        {(view === 'gallery' || isBranchView(view) || isBrandView(view)) &&
+        {/* `0030` D5 — doğrudan açılan adreste "erişim yok"; istek hiç gitmez (AC-49). */}
+        {(view === 'gallery' ||
+          isBranchView(view) ||
+          isBrandView(view) ||
+          view === 'field-settings') &&
         gate.session.role !== 'manager' ? (
           <div className="admin-page">
             <EmptyState

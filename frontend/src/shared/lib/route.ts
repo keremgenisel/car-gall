@@ -51,6 +51,8 @@ export type AdminView =
   | 'brands'
   /** `0021` — bir markanın ekranı ve modelleri (`/admin/brands/{id}`). */
   | 'brand-edit'
+  /** `0030` R1 — araç alanlarının form durumu ve görünürlüğü (`/admin/field-settings`); yalnız Yönetici (D5). */
+  | 'field-settings'
 
 /**
  * `0018` **D26** — bülten teyit ve çıkış sayfalarının yol parçası:
@@ -138,6 +140,9 @@ function adminViewOf(segment: string | undefined): AdminView {
     // `0021` — markalar ve modeller.
     case 'brands':
       return 'brands'
+    // `0030` — araç alanları.
+    case 'field-settings':
+      return 'field-settings'
     default:
       return 'staff'
   }
