@@ -28,7 +28,7 @@ namespace CarGallery.Architecture.Tests;
 ///
 /// <para>Migration dosyaları muaf (`/Migrations/`): şema ve anlık görüntü bu adları taşır.</para>
 /// </summary>
-public sealed class OkumaModeliKapisiTests
+public sealed partial class OkumaModeliKapisiTests
 {
     private static readonly string[] Adlar = ["UnfilteredOptionalValues", "UnfilteredPaintChangeMap"];
 
@@ -78,6 +78,14 @@ public sealed class OkumaModeliKapisiTests
 
         foreach (SyntaxToken belirtec in kok.DescendantTokens())
         {
+            // QA 2 BULGU-3: ad dize içinde de aranır — `Include("UnfilteredOptionalValues")`,
+            // `EF.Property<T>(x, "UnfilteredPaintChangeMap")` üyeyi tanımlayıcısız okur.
+            if (DizeMi(belirtec) && Adlar.FirstOrDefault(ad => belirtec.ValueText.Contains(ad, StringComparison.Ordinal)) is string dizedeki)
+            {
+                yield return $"{yol}:{Satir(belirtec)} {dizedeki} (dizede)";
+                continue;
+            }
+
             if (!belirtec.IsKind(SyntaxKind.IdentifierToken) || !Adlar.Contains(belirtec.ValueText))
             {
                 continue;
@@ -102,28 +110,38 @@ public sealed class OkumaModeliKapisiTests
             yield break;
         }
 
+        // QA 2 BULGU-3: SQL harfe duyarsızdır; arama da öyle.
+        const StringComparison Sql = StringComparison.OrdinalIgnoreCase;
+
         foreach (SyntaxToken belirtec in kok.DescendantTokens().Where(DizeMi))
         {
             string metin = belirtec.ValueText;
 
-            if (metin.Contains("showcase_listing_optional_values", StringComparison.Ordinal))
+            if (metin.Contains("showcase_listing_optional_values", Sql))
             {
                 yield return $"{yol}:{Satir(belirtec)} showcase_listing_optional_values";
                 continue;
             }
 
-            if (!metin.Contains("paint_change_map", StringComparison.Ordinal))
+            SyntaxNode? deyim = belirtec.Parent?.AncestorsAndSelf()
+                .FirstOrDefault(dugum => dugum is StatementSyntax or MemberDeclarationSyntax);
+            bool tabloBaglami = deyim is not null
+                && deyim.DescendantTokens().Where(DizeMi).Any(diger => diger.ValueText.Contains("showcase_listings", Sql));
+
+            if (!tabloBaglami)
             {
                 continue;
             }
 
-            SyntaxNode? deyim = belirtec.Parent?.AncestorsAndSelf()
-                .FirstOrDefault(dugum => dugum is StatementSyntax or MemberDeclarationSyntax);
-
-            if (deyim is not null
-                && deyim.DescendantTokens().Where(DizeMi).Any(diger => diger.ValueText.Contains("showcase_listings", StringComparison.Ordinal)))
+            if (metin.Contains("paint_change_map", Sql))
             {
                 yield return $"{yol}:{Satir(belirtec)} paint_change_map (showcase_listings ile aynı deyimde)";
+            }
+            else if (YildizSecimi().IsMatch(metin))
+            {
+                // QA 2 BULGU-3: `SELECT *` / `SELECT l.*` süzülmemiş kolonu adını yazmadan okur. İzin listesi
+                // dışında bugün `showcase_listings`'e ham SQL yok; kuralın maliyeti yok.
+                yield return $"{yol}:{Satir(belirtec)} * (showcase_listings ile aynı deyimde)";
             }
         }
     }
@@ -160,4 +178,7 @@ public sealed class OkumaModeliKapisiTests
 
     private static string Mesaj(string baslik, string[] satirlar) =>
         $"{baslik} (`0030` D8.4):\n  {string.Join("\n  ", satirlar)}";
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bSELECT\s+(DISTINCT\s+)?(\w+\.)?\*", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex YildizSecimi();
 }

@@ -111,6 +111,11 @@ internal static class ShowcaseListingProjector
     /// alan YOK, yani bedel sıfır — ve bir alan public yapıldığında sessiz kalmaması için
     /// mimari bir tripwire testi var.</para>
     /// </summary>
+    /// <remarks>
+    /// `0030` (QA 2 BULGU-4) — vitrin kanalı kararı `VehicleFieldDefinitions.HasShowcaseChannel`'dadır
+    /// (`LocalizedText` + `PartMap`). Bu fonksiyon onun yalnız metin yarısıdır; `PartMap` kendi tipli kanalından
+    /// iner. İkisi ayrışırsa (orada tip eklenip burada eklenmezse) "Görünür" ayarı boş bir vitrin üretir.
+    /// </remarks>
     private static bool IsLocaleSafeAtRest(FieldValueKind kind) =>
         kind is FieldValueKind.LocalizedText;
 }

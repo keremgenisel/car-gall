@@ -27,6 +27,8 @@ public sealed partial class AyarYalitimiKapisiTests
             .. SolutionLayout.TestFiles()
                 .Select(dosya => (Yol: SolutionLayout.Relative(dosya), Metin: File.ReadAllText(dosya)))
                 .Where(dosya => dosya.Yol != Muaf)
+                // Kapıların kendisi ve örnekleri: desenleri dize olarak taşır, veritabanına dokunmaz.
+                .Where(dosya => !dosya.Yol.StartsWith("tests/Architecture.Tests/", StringComparison.Ordinal))
                 .Where(dosya => !Uygun(OkumaModeliKapisiTests.Ayristir(dosya.Metin).GetRoot()))
                 .Select(dosya => dosya.Yol)
         ];
@@ -42,37 +44,78 @@ public sealed partial class AyarYalitimiKapisiTests
     }
 
     /// <summary>
-    /// Dosya ayara yazmıyorsa ya da yazıp tohuma dönüyorsa (ya da kendi veritabanını kuruyorsa) uygun.
-    /// "Yazmak": <c>new VehicleFieldSetting</c>, bir ayar nesnesinin <c>FormState</c>/<c>PublicVisibility</c>
-    /// üyesine atama, <c>VehicleFieldSettings</c> üzerinde <c>Add</c>/<c>Remove</c>/<c>ExecuteUpdate</c>/<c>ExecuteDelete</c>
-    /// ya da <c>vehicle_field_settings</c>'e <c>INSERT</c>/<c>UPDATE</c>/<c>DELETE</c> taşıyan bir dize.
+    /// Kendi (boş) veritabanını kuran yardımcılar: YALNIZ bunların çağrısı dosyayı muaf tutar (plan P8'in tek
+    /// listesi). Dizede `CREATE DATABASE` geçmesi muaf saymaz (QA 2 BULGU-1): ilgisiz bir dize bütün dosyayı
+    /// açıyordu.
+    /// </summary>
+    private static readonly string[] KendiVeritabaniYardimcilari = ["TazeVeritabaniAsync"];
+
+    /// <summary>EF'in kümeye ya da bağlama yazan çağrıları.</summary>
+    private static readonly string[] YazanCagrilar =
+    [
+        "Add", "AddAsync", "AddRange", "AddRangeAsync", "Attach", "AttachRange", "Update", "UpdateRange",
+        "Remove", "RemoveRange", "ExecuteUpdate", "ExecuteUpdateAsync", "ExecuteDelete", "ExecuteDeleteAsync",
+    ];
+
+    /// <summary>
+    /// Dosya ayara yazmıyorsa ya da yazıp tohuma dönüyorsa (ya da adı listede olan bir kendi-veritabanı
+    /// yardımcısını çağırıyorsa) uygun. "Yazmak" (QA 2 BULGU-1 ile genişledi):
+    /// <list type="bullet">
+    /// <item><c>new VehicleFieldSetting</c> ya da bir nesnenin <c>FormState</c>/<c>PublicVisibility</c>'ine atama;</item>
+    /// <item>alıcı ZİNCİRİNDE <c>VehicleFieldSettings</c> geçen bir EF yazma çağrısı
+    /// (<c>Where(...).ExecuteUpdateAsync(...)</c> dahil);</item>
+    /// <item>ayar tipini anan dosyada bağlam düzeyi yazma (<c>Update</c>/<c>UpdateRange</c>/<c>Attach…</c>) ya da
+    /// <c>Entry(...)</c> üzerinden <c>CurrentValue</c>/<c>CurrentValues</c> yazımı;</item>
+    /// <item><c>field-settings</c> geçen bir dizeyle birlikte HTTP PUT (her biçim);</item>
+    /// <item><c>vehicle_field_settings</c>'e <c>INSERT</c>/<c>UPDATE</c>/<c>DELETE</c> taşıyan bir dize.</item>
+    /// </list>
     /// </summary>
     internal static bool Uygun(SyntaxNode kok) => !AyaraYazar(kok) || TohumaDoner(kok) || KendiVeritabani(kok);
 
-    private static bool AyaraYazar(SyntaxNode kok) =>
-        kok.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Any(yeni => yeni.Type.ToString() == "VehicleFieldSetting")
-        || kok.DescendantNodes().OfType<AssignmentExpressionSyntax>().Any(atama =>
-            atama.Left is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "FormState" or "PublicVisibility" })
-        || kok.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Any(erisim =>
-            erisim.Name.Identifier.ValueText is "Add" or "Remove" or "ExecuteUpdate" or "ExecuteUpdateAsync" or "ExecuteDelete" or "ExecuteDeleteAsync"
-            && erisim.Expression.ToString().EndsWith("VehicleFieldSettings", StringComparison.Ordinal))
+    internal static bool AyaraYazar(SyntaxNode kok)
+    {
+        InvocationExpressionSyntax[] cagrilar = [.. kok.DescendantNodes().OfType<InvocationExpressionSyntax>()];
+        bool ayarTipiAnilir = kok.DescendantTokens().Any(belirtec =>
+            belirtec.IsKind(SyntaxKind.IdentifierToken) && belirtec.ValueText is "VehicleFieldSetting" or "VehicleFieldSettings");
+
+        bool yeniNesne = kok.DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Any(yeni => yeni.Type.ToString() == "VehicleFieldSetting");
+        bool eksenAtamasi = kok.DescendantNodes().OfType<AssignmentExpressionSyntax>().Any(atama =>
+            atama.Left is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "FormState" or "PublicVisibility" });
+        bool kumeYazimi = cagrilar.Any(cagri =>
+            cagri.Expression is MemberAccessExpressionSyntax erisim
+            && YazanCagrilar.Contains(erisim.Name.Identifier.ValueText)
+            && erisim.Expression.DescendantTokens().Any(belirtec =>
+                belirtec.IsKind(SyntaxKind.IdentifierToken) && belirtec.ValueText is "VehicleFieldSettings" or "VehicleFieldSetting"));
+        bool baglamYazimi = ayarTipiAnilir
+            && (cagrilar.Any(cagri => cagri.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Update" or "UpdateRange" or "Attach" or "AttachRange" or "SetValues" })
+                || kok.DescendantNodes().OfType<AssignmentExpressionSyntax>().Any(atama =>
+                    atama.Left is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CurrentValue" }));
+        bool ucaPut = kok.DescendantNodes().Where(DizeIfadesiMi).Any(dize => dize.ToString().Contains("field-settings", StringComparison.OrdinalIgnoreCase))
+            && (cagrilar.Any(cagri => cagri.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "PutAsync" or "PutAsJsonAsync" })
+                || kok.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Any(erisim => erisim.ToString() == "HttpMethod.Put")
+                || kok.DescendantNodes().Where(DizeIfadesiMi).Any(dize => string.Equals(dize.ToString().Trim('"', '$', '@'), "PUT", StringComparison.OrdinalIgnoreCase)));
         // Dize İFADESİ düzeyinde: interpolasyonlu SQL'de (`UPDATE {Schema}.vehicle_field_settings`) tablo
         // adı birden çok belirtece bölünür.
-        || kok.DescendantNodes().Where(DizeIfadesiMi).Any(dize => SqlYazar().IsMatch(dize.ToString()));
+        bool sqlYazimi = kok.DescendantNodes().Where(DizeIfadesiMi).Any(dize => SqlYazar().IsMatch(dize.ToString()));
+
+        return yeniNesne || eksenAtamasi || kumeYazimi || baglamYazimi || ucaPut || sqlYazimi;
+    }
 
     private static bool TohumaDoner(SyntaxNode kok) =>
         kok.DescendantNodes().OfType<FinallyClauseSyntax>().Any(son =>
-            son.Block.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(cagri =>
-                cagri.Expression switch
-                {
-                    MemberAccessExpressionSyntax erisim => erisim.Name.Identifier.ValueText == "ResetSettingsAsync",
-                    IdentifierNameSyntax ad => ad.Identifier.ValueText == "ResetSettingsAsync",
-                    _ => false,
-                }));
+            son.Block.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(cagri => CagriAdi(cagri) == "ResetSettingsAsync"));
 
-    /// <summary>Boş bir veritabanı kuran dosya (`CREATE DATABASE`): ortak durumu hiç paylaşmaz.</summary>
+    /// <summary>Adı listede olan kendi-veritabanı yardımcısının ÇAĞRISI (tanımı değil).</summary>
     private static bool KendiVeritabani(SyntaxNode kok) =>
-        kok.DescendantNodes().Where(DizeIfadesiMi).Any(dize => dize.ToString().Contains("CREATE DATABASE", StringComparison.Ordinal));
+        kok.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(cagri => KendiVeritabaniYardimcilari.Contains(CagriAdi(cagri)));
+
+    private static string? CagriAdi(InvocationExpressionSyntax cagri) => cagri.Expression switch
+    {
+        MemberAccessExpressionSyntax erisim => erisim.Name.Identifier.ValueText,
+        IdentifierNameSyntax ad => ad.Identifier.ValueText,
+        GenericNameSyntax genel => genel.Identifier.ValueText,
+        _ => null,
+    };
 
     // ------------------------------------------------------------------ AC-83: frontend/e2e
 
@@ -99,10 +142,15 @@ public sealed partial class AyarYalitimiKapisiTests
              """);
     }
 
-    /// <summary>`field-settings` ile birlikte bir PUT, ya da `vehicle_field_settings`'e yazan SQL.</summary>
+    /// <summary>
+    /// `field-settings` ile birlikte bir PUT (harfe duyarsız; tırnak, çift tırnak, şablon dizgi ya da `.put(`),
+    /// `vehicle_field_settings`'e yazan SQL ya da `ortak-ayar/ayar` yardımcısını içe aktaran dosya (QA 2 BULGU-2:
+    /// yardımcıyı çağıran dosya ayarı yardımcı üzerinden yazar).
+    /// </summary>
     internal static bool E2eAyarYazar(string metin) =>
-        (metin.Contains("field-settings", StringComparison.Ordinal) && E2ePut().IsMatch(metin))
-        || (metin.Contains("vehicle_field_settings", StringComparison.Ordinal) && SqlFiil().IsMatch(metin));
+        (metin.Contains("field-settings", StringComparison.OrdinalIgnoreCase) && E2ePut().IsMatch(metin))
+        || (metin.Contains("vehicle_field_settings", StringComparison.OrdinalIgnoreCase) && SqlFiil().IsMatch(metin))
+        || AyarYardimcisi().IsMatch(metin);
 
     [Fact(DisplayName = "0030/AC-79: playwright.config.ts'te ortak-ayar projesi — masaüstü cihaz, workers 1, dependencies öbür projelerin hepsi; öbür projeler klasörü testIgnore'da")]
     public void Kurulu_OrtakAyarProjesi()
@@ -141,8 +189,11 @@ public sealed partial class AyarYalitimiKapisiTests
     [GeneratedRegex(@"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+[\w{}.]*vehicle_field_settings\b", RegexOptions.IgnoreCase)]
     private static partial Regex SqlYazar();
 
-    [GeneratedRegex(@"'PUT'|""PUT""|\.put\(", RegexOptions.None)]
+    [GeneratedRegex(@"'PUT'|""PUT""|`PUT`|\.put\(", RegexOptions.IgnoreCase)]
     private static partial Regex E2ePut();
+
+    [GeneratedRegex(@"from\s+['""`][^'""`]*ortak-ayar/ayar(\.ts)?['""`]")]
+    private static partial Regex AyarYardimcisi();
 
     [GeneratedRegex(@"\b(INSERT|UPDATE|DELETE)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SqlFiil();
