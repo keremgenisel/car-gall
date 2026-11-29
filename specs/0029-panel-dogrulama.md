@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA CLARIFY turu bekleniyor |
+| **Durum** | Onaylandı (2026-11-29 — Proje Yöneticisi kararı) · QA CLARIFY turu işlendi (QA 1, `6662ade`: 9 bulgu, 0/6/3) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `BuildingBlocks` (ortak metin kuralı) · `Host` (bağlama hatalarının tek çevirisi) · `Dealership`, `Content`, `Identity`, `VehicleReference`, `VehicleCatalog`, `Media`, `Leads` (kendi tek kapılarında metin kuralı) · Frontend (panel formlarında hata eşlemesi ve yapıştırılan metnin temizlenmesi) · `docs/conventions.md` § 5 |
 | **Bağımlı spec'ler** | `0027` (QA 2 **BULGU-7**: tip uyuşmazlığı 500; **C8** tek kapı; ders 2: ekran sırası ≠ gövde sırası) · `0028` (#145 "önceden var olan kusurlar" 1: adreste NUL → 500; **D7**: harita sorgusunda denetim karakteri boşluğa çevrilir) · `0020` (**C5** kararlı `errorCode` ve alan anahtarı) · `0017` (**C5** içerik alan hataları) · `0012a` (alt metin) · `0005` (talep formu) |
-| **Karar bekliyor** | yok — D1–D14 Proje Yöneticisi kararı (2026-11-29, dört ek şartla: (a)–(d)); SS1 sahip kararı (2026-11-29). |
+| **Karar bekliyor** | yok — D1–D14 Proje Yöneticisi kararı (2026-11-29, dört ek şartla: (a)–(d)); SS1 sahip kararı (2026-11-29). CLARIFY B1–B9 Proje Yöneticisi kararı (2026-11-29). |
 
 > **Sahip kararı (2026-11-29):** test bakımı en sona kaldı. Önceki kartların ölçtüğü üç kusur bu kartta
 > kapanır:
@@ -28,6 +28,11 @@
 >   **AC-58**, **AC-59**.
 >
 > Var olan numaralar değişmedi.
+>
+> **QA CLARIFY turu (QA 1, `6662ade`; Proje Yöneticisi kararları, 2026-11-29):** B1–B9 işlendi.
+> - Değişen kararlar "CLARIFY" diye işaretli: **D1**, **D2**, **D3**, **D4**, **D5**, **D6**, **D8**, **D10**.
+> - Metni değişen kriterler: AC-35, AC-37, AC-42, AC-53, AC-54.
+> - Yeni kriterler: **AC-60–AC-69**. Context'e P0 (çerçeve davranışının doğrulanması) eklendi.
 >
 > **Proje Yöneticisi kararı (2026-11-29, ikinci tur):** yanıtın zarfı (`type`, `status`, `traceId`) kalır. D11'in boşluğa çevirme kuralı kalır, tam silme yok. AC-58 ısınma sonrası 5 tekrarın medyanıyla ölçülür.
 
@@ -119,7 +124,7 @@ ortamında da üretimdekiyle aynı yanıt alınır.
 
 ### Kod doğrulamaları
 
-**1. Panelin yazma uçları.** `/api/admin/**` altında **48 `Map…` çağrısı** var. Araç durum geçişleri
+**1. Panelin yazma uçları.** `/api/admin/**` altında **48 yazma çağrısı** var (`MapPost`/`MapPut`/`MapDelete`; GET dahil 67). Araç durum geçişleri
 ve toplu eylemler döngüyle birden çok uç üretiyor (`VehicleAdminEndpoints.cs:70`, `:112`).
 
 | Modül | Dosya | Uç | Metin taşıyan gövde |
@@ -213,6 +218,17 @@ Vitrinde de talep mesajı (`LeadFields.tsx:131`). İlan açıklaması panelde te
 olabilir. Canlı kurulum yok (barındırma seçilmedi). Sahibin yerel veritabanında ölçülmedi → DoD'da
 salt-okur bir sayım.
 
+### Uygulama planına not (CLARIFY B1)
+
+- **P0 — Çerçeve davranışı önce doğrulanır.** Uygulamanın ilk adımı, D8'in dayandığı üç davranışı
+  ASP.NET Core kaynağından ya da bir Host testiyle doğrular:
+  1. bağlama hatasının `BadHttpRequestException(StatusCode = 400)` olarak fırladığı;
+  2. `415`, `413` ve benzerlerinin kendi `StatusCode`'larıyla fırladığı ya da hiç fırlamadığı;
+  3. `ExceptionHandlerMiddleware`'in işlenen istisnayı günlüğe nasıl yazdığı.
+
+  Sonuç PR'a yazılır. Bir davranış beklenenden farklıysa D8'e dokunan değişiklik Proje Yöneticisine
+  gider (AP-08).
+
 ### Bilinen tuzaklar
 
 1. **`Trim()` denetim karakterini kırpmaz.** `"\u0001"` boş sayılmaz. "Boş" kuralı `Trim()`'e
@@ -242,6 +258,11 @@ salt-okur bir sayım.
 | `tests/VehicleCatalog.Tests/Application/AracDuzenlemeTests.cs:258` ve `AracKaydiTests.cs:234` | `TextTooLong`, `field` = `listingDescription` / `listingTitle` | **değişmez.** Yanıta yalnız `locale` parametresi eklenir (D10). Test ek olarak `locale`'i ölçebilir |
 | `frontend/src/features/catalog/admin/VehicleEditPage.tsx` testleri (`VehicleEditPage.test.tsx`, ilan metni hatası) | hata her dilin alanında | hata yalnız `locale`'in alanında (AC-41). Testi bugün dil başına ölçen yok; yeni test eklenir |
 | Bağlama hatası bekleyen başka test | — | **yok.** `tests` altında `BadRequest`/`400` bekleyen başka test bulunmadı (arama: `HttpStatusCode.BadRequest`, `Status400`, `StringContent` ile ham gövde). `AydinlatmaMetniHataYoluTests.cs` ve `IletisimZinciriTests.cs:314`'teki `500`'ler veritabanı hatası yolunu ölçüyor, bağlamayı değil: **değişmez** |
+| *(CLARIFY B4)* `tests/Host.Tests/IletisimZinciriTests.cs:248-256` (`0028/AC-92`, QA 2 BULGU-3) | adresi `"\u0001\u0002"` olan şubeyi **API ile** açar, sonra `map: null` ve `hasMap` yok | bu kartla API `422` döner. Kayıt **tohuma, doğrudan veritabanına** taşınır. `0028/AC-92`'nin okuma ölçüsü (`map` null, `hasMap` yok) aynen korunur |
+| *(CLARIFY B4)* `tests/Host.Tests/SosyalHesapZinciriTests.cs:157-170` (`0024/AC-83`) | NUL, satır sonu, U+202E, `"><script>` → `422` `gallery.social_link_invalid` | **değişmez.** Sosyal hesap biçimli alandır ve kendi kodunu korur (D5) |
+| *(CLARIFY B4)* `tests/Host.Tests/LogoYuklemeUcuTests.cs:96-103` (`0026/AC-72`) | `logo\0`, `logo\n` dahil → `422` `media.kind_unknown` | **değişmez.** Medya türü biçimli alandır (D5) |
+| *(CLARIFY B4)* `tests/Host.Tests/SosyalHesapZinciriTests.cs:126-132` (`0024/AC-7`, `AC-13`) | `"  https://…/otogaleri \t"` kırpılır ve kabul edilir | **değişmez.** Kenardaki sekme denetimden önce kırpılır (D2, CLARIFY B5) |
+| *(CLARIFY B4)* `tests/Content.Tests/Domain/KuralTests.cs:66` (`0017/AC-10`) | `ContentRules.Normalize("\t\n ")` = boş | normalleştirme ortak işleve taşınır. Aynı girdinin boş sonucu **yeni yerde** ölçülür. `:68`'in `" a "` → `" a "` sonucu da korunur (D3) |
 | `0028`'in harita sorgusu testleri (`BranchMapAddress`, `0028/AC-97`) | kayıtlı adresteki denetim karakteri sorguda boşluğa çevrilir | **değişmez.** Yeni kayıtta bu karakter olmaz, ama kayıtlı veri için yol kalır (D12) |
 
 > **e2e ikizi:** Yukarıdaki Host satırlarının e2e karşılığı arandı. Tip uyuşmazlığını ölçen e2e yok.
@@ -257,6 +278,14 @@ Biçim: **karar** · *gerekçe* · *bedel*.
 **D1 — Kapsam.** (R1–R8)
 - Metin kuralı **panelin her metin alanına** uygulanır (Context 1, D6).
 - Kural ayrıca **talep formuna** (`POST /api/leads`) uygulanır.
+- *(CLARIFY B6:)* Kural ayrıca şunlara uygulanır:
+  - **bülten aboneliğinin e-postasına** (`POST /api/newsletter/subscriptions`): anonim uç, aynı gerekçe;
+  - **girişin `loginId`'sine** (`POST /api/identity/sessions`): tek satırlıdır. Kural, hız sınırı
+    sayacının anahtarı kurulmadan ve her veritabanı erişiminden önce koşar. Parola kural dışı kalır (X1).
+- *(CLARIFY B6:)* **Vitrinin slug taşıyan okumaları:** içerik sayfası (`GET /api/content/pages/{slug}`),
+  ilan detayı ve bunların belgeleri (`/tr/{slug}`, `/tr/cars/{slug}`). Slug'ında D2'nin yasak
+  karakterlerinden biri olan istek **sorguya gitmeden `404`** alır: içerik için bugünkü "bulunamadı",
+  belge için `0004` D7'nin 404 belgesi. `500` dönmez. Bu C6'nın tek istisnasıdır ve yalnız reddetmedir.
 - Bağlama çevirisi `/api/` altındaki **her uca** uygulanır: panel, talep, bülten ve oturum.
 
 *Gerekçe:* talep formu imzasız ziyaretçiden metin alan tek uç. NUL orada da `500` üretir (Context 2 ile
@@ -272,7 +301,10 @@ karşılar (AC-43).
   - eşleşmeyen yarım vekil (UTF-16 surrogate).
 - **Çok satırlı alanda serbest:** satır sonu U+000A (LF), satır başı U+000D (CR, D3'te LF'ye çevrilir)
   ve sekme U+0009.
-- **Tek satırlık alanda** bu üçü de yasaktır.
+- **Tek satırlık alanda** bu üçü de yasaktır. *(CLARIFY B5:)* Yasak olan yalnız **içerideki** sekme, satır
+  sonu ve satır başıdır. Değerin başındaki ve sonundaki boşluk karakterleri (sekme, CR, LF dahil) denetimden
+  önce kırpılır. `"Kadıköy Şubesi\t"` kabul edilir, `"Kadıköy\nŞubesi"` reddedilir (AC-3, AC-63). Bugünkü
+  API sözleşmesi korunur: bugün kenardaki sekmeyi kabul eden bir alan onu kabul etmeye devam eder.
 - Biçim (`Cf`) ve ayraç (`Zl`, `Zp`) karakterleri yasak değildir (X3).
 
 *Gerekçe:* Unicode'un "denetim" (`Cc`) sınıfı tam bu kümedir ve görünür bir karşılığı yoktur. Yarım
@@ -281,7 +313,13 @@ metinde bilerek sekme isteyen tek satırlık alan yok. Varsa bu kartla kaybeder.
 
 **D3 — Normalleştirme ve uzunluk.** (C5, tuzak 3)
 - Çok satırlı alanda `\r\n` ve tek başına `\r` → `\n`.
-- Ardından baş ve son kırpılır (`string.Trim()`, bugünkü gibi).
+- Ardından baş ve son kırpılır (`string.Trim()`, bugünkü gibi). *(CLARIFY B5, B4:)* Kırpma denetim
+  içindir. **Saklanan** değerin kırpılıp kırpılmadığı modülün bugünkü davranışıdır.
+  - Örnek: `Content` dolu değeri bugün kırpmıyor (`ContentRules.Normalize(" a ")` = `" a "`,
+    `KuralTests.cs:68`).
+  - Bu davranış ortak işleve taşınınca da aynı kalır.
+  - `KuralTests.cs:66`'nın ölçüsü (`"\t\n "` → boş) taşınan normalleştirmenin yeni yerinde, aynı sonuçla
+    ölçülür.
 - Uzunluk sınırı normalleştirilmiş değere, bugünkü birimle (UTF-16 kod birimi) uygulanır. Sınırların
   değerleri değişmez.
 - Saklanan değer normalleştirilmiş değerdir.
@@ -293,6 +331,8 @@ kaydettiğini `\n` ile geri okur.
 - Kırpılmış değerin hiçbir karakteri görünür değilse değer **boştur**.
 - Görünmez sayılanlar: Unicode `White_Space` (boşluk, NBSP U+00A0, U+3000, satır sonu, sekme) ve biçim
   karakterleri (`Cf`: U+200B, U+200E, U+200F, U+FEFF, U+202A–U+202E…).
+- *(CLARIFY B9:)* Ayrıca boş görünen harf ve simgeler de görünmez sayılır: Hangul doldurucuları U+3164,
+  U+115F, U+1160, U+FFA0 ve Braille boşluğu U+2800 (AC-68).
 - Boş değer bugünkü boş değer gibi davranır: zorunlu alanda alanın bugünkü "zorunlu" kodu
   (ör. `branch.default_locale_address_required`), opsiyonel alanda "girilmemiş" (`null` ya da dil
   saklanmaz).
@@ -301,7 +341,9 @@ kaydettiğini `\n` ile geri okur.
 
 *Gerekçe:* "görünüşte boş ama dolu" adres (Context 2) ancak görünürlükle tanımlanır. Yasak karakteri
 "boş" saymak hatanın nedenini gizlerdi. *Bedel:* yalnız yön işaretinden oluşan bir değer artık
-saklanmaz. Bunun kasıtlı bir kullanımı yok.
+saklanmaz. Bunun kasıtlı bir kullanımı yok. *(CLARIFY B9:)* **Bilinçli sınır:** tek başına bir
+birleştirici işaret (ör. yalnız U+0301) "görünür" sayılır ve değer boş olmaz. Birleştirici işaretlerin
+görünürlüğü yazı tipine ve önceki karaktere bağlı, güvenilir bir küme yok.
 
 **D5 — Hata ve kapı sırası.** (R2, C1–C3, tuzak 7)
 - Kod: **`text.invalid_characters`**. Hatalı karakter, konumu ve sayısı yanıtta yoktur.
@@ -321,12 +363,21 @@ saklanmaz. Bunun kasıtlı bir kullanımı yok.
 - *(PM şartı (d):)* **Aynı alanda iki hata varsa `text.invalid_characters` önce gelir** ve alanın tek
   hatasıdır. Uzunluk yalnız normalleştirilmiş, yasak karaktersiz değerde ölçülür. Yasak karakter
   taşıyan ve sınırı aşan değer `text.invalid_characters` alır, `…_too_long` almaz (AC-59).
+- *(CLARIFY B7:)* **Kapı sırası:** kural ve bellek içi biçim denetimleri önce koşar. Hangi kodun döneceği
+  bunlardan sonra belirlenir. **Veritabanına giden her denetim** kuraldan sonra koşar: tekillik (slug,
+  giriş kimliği, marka adı), tip kodunun varlığı, marka ve model araması. Bir alan kuraldan düşerse
+  veritabanı denetimi koşmaz, yanıt yalnız bellek içi hataları taşır (AC-69).
+- *(CLARIFY B7:)* **Biçimli alanların tam listesi:** telefon, WhatsApp, e-posta, slug, saat dilimi, `HH:mm`,
+  `YYYY-MM-DD`, araç tip kodları, sosyal hesap adresi, medya türü, rol ve dil kodu.
 - **Biçimli alanların bugünkü kodları korunur:** saat, tarih, telefon, e-posta, slug, saat dilimi ve
   tip kodu alanlarında kural önce koşar, ama yasak karakter taşıyan değer bu alanlarda bugün de
   ayrıştırıcıdan geçemiyorsa ayrıştırıcının kodu döner. Kural bu alanlarda **yalnız ayrıştırıcının
   geçirdiği** değeri reddeder.
   - Pratikte metin kuralı biçimli alana, ayrıştırıcı denetim karakterini kabul ediyorsa düşer.
   - `0027` AC-10'un `special_hours.invalid_date`'i değişmez.
+  - *(CLARIFY B4:)* Sosyal hesap adresinde NUL bugünkü gibi `gallery.social_link_invalid` alır
+    (`SosyalHesapZinciriTests.cs:157-170` değişmez). Medya türünde NUL bugünkü gibi `media.kind_unknown`
+    alır (`LogoYuklemeUcuTests.cs:96-103` değişmez).
 
 *Gerekçe:* C2. Panelin bugünkü eşlemesi (Context 5) yeni kodu kendiliğinden doğru alana koyar, yalnız
 kataloğa bir anahtar eklenir. Biçimli alanın kodu daha anlamlıdır ("geçersiz saat"). *Bedel:* aynı
@@ -337,7 +388,7 @@ karakter biçimli alanda başka, serbest metinde başka kod verir.
 | Sınıf | Alanlar |
 |---|---|
 | **Çok satırlı** | şube adresi (`addresses.{dil}`) · içerik gövdesi (`{dil}.body`) · SSS cevabı · ana sayfa `introBody`, `emptyBody` · ilan açıklaması (`listingDescription.{dil}`) · satış geri alma gerekçesi (`reason`) · talep mesajı (`message`) |
-| **Tek satırlı** | diğer bütün metinler: galeri unvanı, vergi ve sicil no, görünen ad, sosyal hesap adresi, şube adı, telefon, WhatsApp, e-posta, saat dilimi, slug, içerik başlığı ve slug'ı, SSS sorusu, ana sayfa başlıkları, personel adı ve giriş kimliği, rol, dil, marka/model adları, araç tip kodları, donanım, renk, şasi, ilan başlığı, isteğe bağlı alan değerleri, boya parçası ve durumu, alt metin, talep adı/telefon/e-posta, bülten e-postası |
+| **Tek satırlı** | *(CLARIFY B6:)* girişin `loginId`'si · vitrin okumalarının slug'ı (yalnız reddetme, D1) · diğer bütün metinler: galeri unvanı, vergi ve sicil no, görünen ad, sosyal hesap adresi, şube adı, telefon, WhatsApp, e-posta, saat dilimi, slug, içerik başlığı ve slug'ı, SSS sorusu, ana sayfa başlıkları, personel adı ve giriş kimliği, rol, dil, marka/model adları, araç tip kodları, donanım, renk, şasi, ilan başlığı, isteğe bağlı alan değerleri, boya parçası ve durumu, alt metin, talep adı/telefon/e-posta, bülten e-postası |
 | **Kural dışı** (X1) | parolalar, TOTP ve kurtarma kodları, bülten anahtarı |
 
 *Gerekçe:* panelin `<textarea>`'ları ve vitrinde paragraf basılan metinler (Context 6). *Bedel:* tablo
@@ -362,14 +413,23 @@ bir işlev büyür.
 - Host, `RouteHandlerOptions.ThrowOnBadRequest`'i **her ortamda `true`** kurar.
 - Host'a bir `IExceptionHandler` eklenir. `/api/` altındaki bir istekte `BadHttpRequestException`'ı
   yakalar ve **`422`** döner.
+- *(CLARIFY B1:)* Yalnız **`StatusCode == 400`** olan `BadHttpRequestException` `422`'ye çevrilir. Diğer
+  durum kodlu olanlar (`415`, `413`…) kendi kodlarıyla döner. Bu `/api/` dışında da geçerlidir. Çerçevenin
+  davranışı uygulamanın ilk adımında doğrulanır (P0).
 - Gövde biçimi:
   `{ "type": "about:blank", "status": 422, "errorCode": "request.invalid_body", "field"?: "<yol>", "traceId": "…" }`.
 - **`field`** şu kurallarla doldurulur:
   - iç istisna `JsonException` ve `Path` doluysa yol, `$.` atılıp `[n]` → `.n` çevrilerek yazılır:
     `$.openingHours.monday[0].start` → `openingHours.monday.0.start`. Bu, bugünkü alan anahtarlarının
     biçimidir (Context 3);
-  - sorgu ya da başlık parametresi bağlanamadıysa (`?version=abc`) parametrenin adı;
-  - eksik gövde, gövde başında bozuk JSON ve yolu belirsiz her durumda `field` **yoktur**.
+  - *(CLARIFY B3:)* çevrilmiş yol yalnız `^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)*$` kalıbına uyuyor ve en
+    çok **128** karakterse yazılır. Uymuyorsa ya da kök `$` ise `field` **yoktur**. Gelen JSON'un
+    anahtarları yolda yer alır. Kalıp, bir anahtarın içine konmuş değeri (ör. `"ISARET-7f3a9c"`)
+    yanıta taşımayı engeller (AC-61, AC-62);
+  - *(CLARIFY B2:)* **sorgu, rota ve başlık parametresi** bağlama hatalarında `field` **yoktur** ve
+    istisna iletisi ayrıştırılmaz (`?version=abc` → `field` yok);
+  - eksik gövde, gövde başında bozuk JSON, eksik zorunlu sorgu parametresi ve yolu belirsiz her durumda
+    `field` **yoktur**.
 - Yanıt istisna metni, tip adı ve iç istisna taşımaz (C3).
 - *(PM şartı (a):)* **Yanıt ve günlük değer taşımaz.**
   - Gövdede bilgi taşıyan alanlar **yalnız `errorCode` ve `field`'dır**. Diğerleri RFC 7807'nin zarfı
@@ -402,7 +462,9 @@ hata biçimini bilmeden tek yerde yapılabilir. `ThrowOnBadRequest = true` iki o
 - Her form ailesi yeni kodun çevirisini kendi kataloğuna ekler:
   - `dealership.fieldError.text_invalid_characters`;
   - `content.fieldError.text_invalid_characters` (`contentErrors.ts` kodun önekini atıyor; `text.` öneki
-    için eşleme eklenir);
+    için eşleme eklenir). *(CLARIFY B8:)* `Content`'in `fieldErrorKey`'i bugün katalogda olmayan kodda var
+    olmayan bir anahtar üretiyor (`contentErrors.ts:24-26`). `Dealership`'teki gibi katalog yedeği eklenir:
+    anahtar yoksa `content.fieldError.generic`;
   - aracın, markanın, personelin, medyanın ve talebin bugünkü kod → anahtar eşlemesi.
 
   Metin örneği: "Bu alanda görünmeyen, izin verilmeyen bir karakter var. Metni yeniden yazın."
@@ -589,12 +651,17 @@ olsun?** (D11)
     - harita sorgusu (`BranchMapAddress.cs:76`, kayıtlı veri için, D12).
   - Listeye yeni bir dosya eklenince test kırılır.
   - Metin kuralını uygulayan her kapı `BuildingBlocks` işlevini çağırır.
-- **AC-35.** İki ortamda da `DELETE /api/admin/content/pages/{id}?version=abc` `422`
-  `request.invalid_body` döner, `field` = `version`.
+- **AC-35.** *(CLARIFY B2 ile değişti.)* İki ortamda da `DELETE /api/admin/content/pages/{id}?version=abc`
+  `422` `request.invalid_body` döner ve gövde `field` taşımaz.
 - **AC-36.** İki ortamda da yanıt gövdesi istisna metnini, `JsonException`, `BadHttpRequestException`,
   `System.` ya da `$.` dizelerini taşımaz.
-- **AC-37.** `Content-Type: text/plain` ile gönderilen kaydetme bugünkü gibi `415`'tir.
-  `/api/admin/branches/abc` bugünkü gibi `404`'tür (X5, X6).
+- **AC-37.** *(CLARIFY B1 ile değişti.)* İki ortamda da:
+  - `Content-Type: text/plain` ile gönderilen şube kaydetmesi bugünkü gibi `415`'tir;
+  - bir JSON ucuna (şube kaydetme) Host'un gövde sınırını aşan bir gövde `413`'tür (test sınırı
+    küçültülmüş bir Host'la ölçülür);
+  - `/api/admin/branches/abc` bugünkü gibi `404`'tür.
+
+  Üçünün de gövdesi `request.invalid_body` taşımaz (X5, X6).
 - **AC-38.** `POST /api/leads` gövdesinde `"locale": 5` iken, iki ortamda da `422`
   `request.invalid_body` döner, `field` = `locale`.
 - **AC-39.** `RouteHandlerOptions.ThrowOnBadRequest` Host'ta Production'da da `true`'dur. Ölçüm, Host'un
@@ -612,7 +679,8 @@ olsun?** (D11)
   `vehicle.text_too_long` için de yapılır.
 - **AC-42.** İçerik, SSS, ana sayfa metinleri, marka/model, personel ve alt metin formlarının her biri
   `text.invalid_characters`'ı kendi alanında, çevrilmiş metinle gösterir. Kodun kendisi ekranda
-  görünmez.
+  görünmez. *(CLARIFY B8 ile eklendi.)* Hata metni boş değildir. Katalogda karşılığı olmayan bir kod
+  geldiğinde de her form boş olmayan genel alan hatasını gösterir (içerik formu dahil).
 - **AC-43.** `request.invalid_body` (`field` dolu ya da boş) geldiğinde her panel formu ve vitrinin talep
   formu genel hata satırında D10'un çevrilmiş metnini gösterir. Hiçbir alan işaretlenmez, form
   kullanılabilir kalır ve "servise ulaşılamadı" metni görünmez.
@@ -649,8 +717,10 @@ olsun?** (D11)
   - yanıt `422 request.invalid_body`'dir;
   - gövdenin anahtar kümesi tam olarak `type`, `status`, `errorCode`, `field`, `traceId`'dir;
   - gövde `ISARET-7f3a9c` dizesini, `title`'ı ve `detail`'ı taşımaz.
-  Ölçüm, bozuk JSON (`{"fullName":"ISARET-7f3a9c`) için de yapılır.
-- **AC-54.** *(a)* AC-53'ün üç isteği boyunca yakalanan günlük kayıtlarının hiçbiri `ISARET-7f3a9c`
+  Ölçüm, bozuk JSON (`{"fullName":"ISARET-7f3a9c`) için de yapılır. *(CLARIFY B2 ile eklendi.)* Aynı ölçüm
+  `DELETE /api/admin/content/pages/{id}?version=ISARET-7f3a9c` isteği için de yapılır: gövde `field` ve
+  işareti taşımaz.
+- **AC-54.** *(a; CLARIFY B2 ile değişti: dört istek.)* AC-53'ün dört isteği boyunca yakalanan günlük kayıtlarının hiçbiri `ISARET-7f3a9c`
   dizesini taşımaz. Ölçülen kayıtlar: bütün kategoriler, en düşük düzey `Trace`, ileti, kapsam
   değerleri ve iliştirilmiş istisnanın mesajı. Her istek için uç ve `field`'ı taşıyan en az bir kayıt
   vardır.
@@ -688,13 +758,45 @@ olsun?** (D11)
   `address.tr` = **`text.invalid_characters`**'tır, `branch.address_too_long` değildir. 400 karakterlik,
   yasak karaktersiz adres `branch.address_too_long`'dur.
 
+### QA CLARIFY turuyla eklenenler (2026-11-29)
+
+- **AC-60.** *(B2)* İki ortamda da `DELETE /api/admin/content/pages/{id}` (`version` sorgu parametresi
+  yok) `422` `request.invalid_body` döner ve gövde `field` taşımaz. Sayfa silinmez.
+- **AC-61.** *(B3)* İki ortamda da şube kaydetme gövdesinde `"openingHours":{"ISARET-7f3a9c":"x"}` iken
+  `422` döner. Gövde ve AC-54'ün kurgusuyla yakalanan günlük kayıtları `ISARET-7f3a9c`'yi taşımaz.
+- **AC-62.** *(B3)* Birim testi: yol çeviricisi
+  - `$.specialHours[0].from` → `specialHours.0.from`;
+  - `$` → yok;
+  - 129 karakterlik bir yol → yok;
+  - `$.openingHours['a b']` ve `$.x-y` (kalıba uymayan anahtar) → yok.
+- **AC-63.** *(B5)* Şube kaydetmede tr adı `"Kadıköy Şubesi\t"` kabul edilir ve `"Kadıköy Şubesi"` saklanır.
+  `" Kadıköy Şubesi\r\n"` de aynı sonucu verir.
+- **AC-64.** *(B5)* İçerik sayfasında tr başlığı `"Hakkımızda\t"` kabul edilir ve saklanan değer `main`'deki
+  davranışla aynıdır (`Content` dolu değeri bugün kırpmıyor, D3).
+- **AC-65.** *(B6)* İki ortamda da `POST /api/identity/sessions` `loginId` = `"yonetici\u0000"` ile
+  `422` döner. `identity` şemasının giriş denemeleri tablosuna satır yazılmaz, hız sınırı sayacı artmaz ve
+  `500` dönmez. `loginId` = `"yonetici\uD800"` için de aynı.
+- **AC-66.** *(B6)* `POST /api/newsletter/subscriptions` `email` = `"a\u0000@b.com"` ile `422` döner. Kod,
+  e-postanın bugünkü biçim kodudur (D5) ya da `text.invalid_characters`'tır, `500` değildir. Abonelik
+  oluşmaz.
+- **AC-67.** *(B6)* İki ortamda da `GET /api/content/pages/%00x?locale=tr`, ilan detayının slug'ı `%01x` olan
+  okuması, `/tr/%00` ve `/tr/cars/%00x` belgeleri `404` döner, `500` dönmez. Bu isteklerde EF Core'un
+  `Microsoft.EntityFrameworkCore.Database.Command` kategorisinde komut kaydı yoktur (sorguya gidilmez).
+- **AC-68.** *(B9)* Birim testi: yalnız U+3164, yalnız U+115F, yalnız U+1160, yalnız U+FFA0, yalnız U+2800 ve
+  bunların boşlukla karışımı **boştur**. Yalnız U+0301 boş değildir (D4'ün bilinçli sınırı). Host'ta tr
+  adresi `"\u3164"` olan şube açma `branch.default_locale_address_required` alır.
+- **AC-69.** *(B7)* Var olan `Toyota` markası varken `canonicalName` = `"Toyota\u0001"` ile marka oluşturma
+  `422` `text.invalid_characters` döner. Tekillik hatası dönmez ve marka tablosunda ad araması yapılmaz
+  (AC-67'nin EF kaydı ölçüsüyle).
+
 ---
 
 ## Definition of Done
 
 - [x] Önerilen kararlar (**D1–D14**) onaylandı (Proje Yöneticisi kararı, 2026-11-29; şartlar (a)–(d) →
       AC-53–AC-59). **SS1** cevaplandı (sahip kararı, 2026-11-29: (a)).
-- [ ] QA CLARIFY turu işlendi.
+- [x] QA CLARIFY turu işlendi (QA 1, `6662ade`, 9 bulgu → D1, D2, D3, D4, D5, D6, D8, D10; AC-60–AC-69;
+      P0). *(Proje Yöneticisi kararı, 2026-11-29.)*
 - [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
 - [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0029-ac<n>.png`),
       boş ve hata durumları dâhil. Şube ve araç formunda alan hatasının ve genel hata satırının Arapça
