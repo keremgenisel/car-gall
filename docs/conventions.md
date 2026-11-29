@@ -185,6 +185,14 @@ Domain → (hiçbir şey; yalnızca BuildingBlocks primitive'leri)
   yapıştırılan ve yüklenen metni temizler (`shared/lib/cleanText`). Parola kural dışıdır.
   *(Spec `0029` / D1–D7, D11.)*
 
+- **Alan ayarı: `field_setting.*`.** Panelin "Araç alanları" yazma ucu (`0030` D6):
+  `field_setting.not_found` (`404`, defterde olmayan anahtar; çekirdek alanlar dahil),
+  `field_setting.invalid_form_state` (`422`, `field: "formState"`), `field_setting.invalid_visibility`
+  (`422`, `field: "publicVisibility"`), `field_setting.public_unsupported` (`422`,
+  `field: "publicVisibility"`; vitrin kanalı olmayan alan Görünür yapılamaz). Sıra: bağlama →
+  defter → form durumu → görünürlük → kanal → sürüm (`409 concurrency.lost`, değer karşılaştırmasından
+  önce). *(Spec `0030` / D3, D6, D7.)*
+
 **`errorCode` adlandırması:** `<alan>.<durum>[.<ayrıntı>]`, hepsi snake_case, nokta ayraçlı.
 Kod bir kez yayınlandıktan sonra **anlamı değişmez**; gerekirse yeni kod eklenir.
 

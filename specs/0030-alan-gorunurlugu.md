@@ -769,6 +769,10 @@ Bilgi hiçbir durumda silinmez.
 | `VehicleListPage.test.tsx:239` `0010b/AC-23` | Özet taklidi `{totalCount, translationIncompleteCount}` | Taklide `missingRequiredInfoCount` eklenir (tip zorunlu). Assert aynı. | D16 | — |
 | `YonetimListesiTests.cs:238, 245` `0010b/AC-23` · `YonetimListesiArsivTests.cs:75` | Özetin `TotalCount` ve `TranslationIncompleteCount` değerleri | **Değişmez**: yeni alan bu assert'lere dokunmaz. | D16 | — |
 | `AdminApp.test.tsx` | Yönetici menüsü | Yeni bağlantı **eklenir**; mevcut assert'ler menüyü tam liste olarak saymıyor (doğrulandı) | D11 | `admin.spec.ts` menüyü saymıyor |
+| *(uygulama, AP-08)* `ParcaHaritasiTests.cs` `0016a/AC-2` | Eski şemayı EF varlığıyla okuyor | Eski şema ham SQL ile okunur; varlık artık D7'nin `version` kolonunu eşliyor ve o kolon o migration'da yok. Assert aynı. | D7 | — |
+| *(uygulama, AP-08)* `ParcaHaritasiTests`, `VitrinGaleriVeHaritaTests`, `YonetimListesiTests`, `AracDuzenlemeTests`, `FieldSettingsEndpointTests` | `finally` ayarı elle geri kuruyor | `finally` `ResetSettingsAsync`'i çağırır (AC-76 kapısı). Assert aynı. | D15 (d) | — |
+| *(uygulama, AP-08)* `ShowcaseListingBuilder.cs`, `SeedYazmaModeliTests.cs:115` | `OptionalValues` / `PaintChangeMap` üyeleri | Yeni adlar (`UnfilteredOptionalValues`, `UnfilteredPaintChangeMap`). Assert aynı. | D8.4 | — |
+| *(uygulama, AP-08)* `VitrinTipKapisiTests` | `[Fact]` adsız | Denetim `SorunlularAsync`'e çıkar (AC-77 aynı denetimi çağırır); `DisplayName` eklenir. | D3, D15 | — |
 
 ---
 

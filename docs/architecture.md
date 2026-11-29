@@ -379,18 +379,29 @@ kapattırır — veri kaybı doğurur.
    mevcut araçlar geçersiz sayılmaz ve düzenlemeye kapanmaz — "eksik bilgi" işaretlenir.
    Zorunluluk yalnızca o andan sonraki kayıt ve düzenlemelere uygulanır.
 3. **Toggle okuma modelini yeniden kurdurmaz.** Vitrin okuma modeli tüm alanları taşır;
-   ne gösterileceği render anında ayarlardan belirlenir.
+   ne gösterileceği render anında ayarlardan belirlenir. *`0030` D8 ile uygulanır:* okuma
+   modeli taşınabilir her opsiyonel değeri süzmeden taşır (`UnfilteredOptionalValues`,
+   `UnfilteredPaintChangeMap`); detay sorgusu her istekte ayar tablosunu bir kez okur ve yalnız
+   açık + görünür alanları yanıta koyar. Bu adları yalnız izinli yerler okur (`Architecture.Tests`,
+   `OkumaModeliKapisiTests`).
 4. **Bu bir özel alan tasarlayıcısı değildir.** Alan listesi kodda tanımlı, sabit ve
    versiyonludur; kullanıcı **yeni alan tanımlayamaz**. Bu sınır kalıcıdır — kullanıcı
    tanımlı alan, dinamik şema + dinamik doğrulama + dinamik çeviri + dinamik filtre demektir.
    Doğrudan sonucu: alan etiketleri sabit anahtar olduğu için TR/AR/EN çevirileri hazır gelir.
 
 ### API
-- `GET /api/catalog/field-settings` → açık/zorunlu/public haritası, ETag'li, agresif önbellekli.
+- `GET /api/catalog/field-settings` → açık/public/filtrelenebilir haritası, `Cache-Control: no-store`,
+  ETag yok (`0030` D9): ayar değişikliği bir sonraki istekte görünür. İlan detayı da `no-store`.
   Frontend formu ve filtre çubuğunu buradan kurar.
+- `GET /api/admin/catalog/field-settings` ve `PUT /api/admin/catalog/field-settings/{fieldKey}`
+  (yalnız Yönetici) → alan başına form durumu (`closed|optional|required`) ve görünürlük
+  (`hidden|visible`), satır başına sürüm (`409 concurrency.lost`). Yalnız kod defterindeki
+  opsiyonel alanlar; filtrelenebilirlik yazılmaz, türetilir (`0030` D1–D7).
 - Araç yanıtının **şekli sabittir**; kapalı veya gizli alanlar yanıtta bulunmaz (null da gelmez).
   Gizleme Catalog'un query tarafında uygulanır, sunum katmanında değil.
-- Değişiklik `VehicleFormSettingsChanged` yayar → `Audit`, önbellek geçersizleme, JSON-LD.
+- Olay yayılmaz (`0030` D10): abonesi yok — `Audit` modülü yok, önbellek yok (`no-store`),
+  JSON-LD opsiyonel alan taşımıyor. Gerçek değişiklik tek bir `Information` günlük kaydı yazar
+  (`fieldKey`, eski ve yeni değerler, `staffId`).
 
 ---
 
@@ -598,3 +609,4 @@ altındaki ADR'lerdedir.
 | Medya işleme türü | `Media` "nasıl işlenir"i bilir, "kime ait"i bilmez: `photo` (üç türev, filigran, siyah zemin) ve `logo` (iki türev, filigransız, saydam). Tür yüklemede `kind` alanıyla, tek kapıdan; bilinmeyen değer `422` `media.kind_unknown`. `VehicleCatalog` araca yalnız `photo` bağlar ve yayın kapısı logoyu hazır görsel saymaz (`0026` D1, D16, P1–P3) |
 | Galeri logosu vitrinde | Bağ `Dealership`'te (doğrulamasız); Host adı ve logo kimliğini ayrı marka okumasından (`IGalleryBrandingQueries`, tek sorgu) alır, türevleri `Media.Contracts`'tan tek okumayla çözer ve yalnız hazır + logo türünü kullanır; `Media` düşerse belge 200 ve logosuz. Bilgi belgeye `<meta name="gallery-logo">` olarak basılır (`0026` D3, D5, D17, P4–P6) |
 | Favoriler tarayıcıda | Favori verisi sunucuya hiç gitmez (sahip kararı S3); `Engagement` doğmadı. Kayıt tek anahtarda, dilden bağımsız; her yazma o anki kaydı yeniden okur ve ekranda görünen hâlin eylemini uygular. Depo kullanılamazsa favori arayüzü basılmaz. Ekranlar mevcut detay okumasını slug başına kullanır — backend sözleşmesi değişmez (`frontend-003` D4, D9, D14, D15) |
+| Alan görünürlüğü | Okuma modeli tüm taşınabilir opsiyonel değerleri taşır; görünürlük detay sorgusunda, her istekte uygulanır. Panelden değişiklik yeniden yansıtma istemez (`0030` D8; `0010b` C4'ten ayrılış) |

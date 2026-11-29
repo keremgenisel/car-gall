@@ -114,6 +114,11 @@ Her şey test edilmez; **kırılması pahalı olan** test edilir:
 Ayrıca CI'da: **migration şema kontrolü** — modül X'in migration'ı yalnızca `x` şemasına
 dokunur.
 
+Kaynağı ayrıştırması gereken kapılar Roslyn kullanır (`Microsoft.CodeAnalysis.CSharp`, sürüm sabit,
+yalnız `Architecture.Tests`'te, üretim bağımlılığı değil): yorumlar trivia olduğu için kendiliğinden
+sayılmaz ve dize belirteci tanımlayıcıdan ayrılır (`OkumaModeliKapisiTests`, `AyarYalitimiKapisiTests`;
+`0030` P5). `Ayristirilir_Hatasiz` paketin dil sürümü geride kalırsa kırmızı verir.
+
 ---
 
 ## 3. Arayüz Testleri
@@ -179,6 +184,18 @@ girer, kendi cihazının ürettiği kodu yazar, panel açılır.
 > (`oturumuBirakAsync`): çıkış paylaşılan oturumu sunucuda düşürür ve zinciri yeniden
 > başlatır. Çıkışın kendisi `0006` AC-18/AC-19'un konusudur ve onu `Host.Tests` sunucu
 > tarafında ölçer.
+
+### Ortak ayarı değiştiren e2e — ayrı projede, en sonda, tek işçiyle
+
+Tüm yığının paylaştığı bir ayarı (bugün alan ayarı) değiştiren e2e öbür e2e'lerle paralel koşarsa
+onların gördüğü vitrini değiştirir ve hata başka bir testte görünür. Bu yüzden böyle bir dosya
+`frontend/e2e/ortak-ayar/` altında durur ve `playwright.config.ts`'in `ortak-ayar` projesinde koşar:
+yalnız masaüstü, `workers: 1`, `dependencies` ile öbür projelerin hepsinden sonra. Öbür projeler bu
+klasörü `testIgnore` ile dışarıda bırakır. Her dosya `afterAll`'da ayarı **uçtan**, okunan güncel
+sürümle tohuma döndürür. Kapı `Architecture.Tests`'te (`AyarYalitimiKapisiTests`): alan ayarı yazan
+(`field-settings`'e `PUT` ya da `vehicle_field_settings`'e SQL) her e2e dosyası bu klasörde olmalıdır.
+Host ve modül testlerinin eşi aynı kapıdadır: ayara yazan test dosyası `finally` içinde
+`ResetSettingsAsync`'i çağırır ya da kendi veritabanını kurar. *(Spec `0030` D15, D17.)*
 
 ### CI kapıları — frontend
 

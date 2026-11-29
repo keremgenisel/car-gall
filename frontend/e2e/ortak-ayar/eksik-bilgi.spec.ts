@@ -79,8 +79,12 @@ test('0030/AC-75: harita Zorunlu — panel listesinde haritasız aracın satır�
 
   const sayfa = await panelSayfasiAsync(page, arac.vehicleId)
   await page.goto(`/admin/vehicles?page=${sayfa}`)
-  await expect(page.getByTestId('vehicle-summary-missing')).toContainText('araçta zorunlu bilgi eksik')
-  const satir = page.locator('tr').filter({ has: page.getByTestId(`vehicle-select-${arac.vehicleId}`) })
+  await expect(page.getByTestId('vehicle-summary-missing')).toContainText(
+    'araçta zorunlu bilgi eksik',
+  )
+  const satir = page
+    .locator('tr')
+    .filter({ has: page.getByTestId(`vehicle-select-${arac.vehicleId}`) })
   await expect(satir.getByTestId('vehicle-missing-info')).toHaveText('Eksik bilgi')
   await kanit(page, page.locator('.admin-page').first(), '0030-ac75.png')
 
