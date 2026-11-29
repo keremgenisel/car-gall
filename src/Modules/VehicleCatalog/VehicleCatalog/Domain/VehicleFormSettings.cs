@@ -29,6 +29,12 @@ internal sealed class VehicleFieldSetting
     /// <summary>Çekirdek alanlar kapatılamaz (F4, Yasak Listesi 42).</summary>
     internal required bool IsCore { get; init; }
 
+    /// <summary>
+    /// `0030` **D7** — satır başına sürüm; iyimser eşzamanlılık belirteci (Dealership/Content
+    /// deseni). Gerçek değişiklik 1 artırır; değişiklik yoksa artmaz.
+    /// </summary>
+    internal int Version { get; set; } = 1;
+
     internal bool IsOpen => FormState is not FieldFormState.Closed;
 
     internal bool IsPublic => PublicVisibility is FieldPublicVisibility.Visible;

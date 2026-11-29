@@ -112,7 +112,7 @@ public sealed class SeedYazmaModeliTests : IAsyncLifetime
         // Vitrinde görünen (yayında/rezerve) ilanların okuma modeli satırları — haritanın
         // vitrine giden TİPLİ kanalı (D26) üzerinden.
         List<List<CarGallery.Modules.VehicleCatalog.Infrastructure.Configurations.PaintChangeRow>?> haritalar =
-            await okuma.ShowcaseListings.AsNoTracking().Select(row => row.PaintChangeMap).ToListAsync();
+            await okuma.ShowcaseListings.AsNoTracking().Select(row => row.UnfilteredPaintChangeMap).ToListAsync();
 
         Assert.Contains(haritalar, harita => harita is { Count: 13 }
             && new[] { "original", "local_painted", "painted", "replaced" }.All(durum => harita.Any(item => item.State == durum)));

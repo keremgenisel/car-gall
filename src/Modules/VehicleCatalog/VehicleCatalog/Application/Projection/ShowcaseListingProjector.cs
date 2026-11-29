@@ -6,9 +6,11 @@ using CarGallery.Modules.VehicleCatalog.Infrastructure.ReadModel;
 namespace CarGallery.Modules.VehicleCatalog.Application.Projection;
 
 /// <summary>
-/// Vitrinde görünürlük kararının TEK yeri. Gizleme sunum katmanında değil, Catalog'un
-/// sorgu tarafında uygulanır (C10, Yasak Listesi 41) — burada karar verilir, okuma
-/// modeline yalnızca görünür ilanlar yazılır.
+/// Vitrinde İLAN görünürlüğü kararının TEK yeri: okuma modeline yalnızca görünür ilanlar yazılır.
+///
+/// <para>`0030` **D8** — ALAN görünürlüğü burada DEĞİL: taşınabilir her opsiyonel değer yazılır
+/// ve detay sorgusu her istekte ayara bakar (`docs/architecture.md` § 4 kural 3: "toggle okuma
+/// modelini yeniden kurdurmaz"). Gizleme yine Catalog'un sorgu tarafında (Yasak Listesi 41).</para>
 /// </summary>
 internal static class ShowcaseListingProjector
 {
@@ -17,18 +19,12 @@ internal static class ShowcaseListingProjector
     /// ilanı ne olursa olsun vitrinde yer almaz — "sessizce vitrinde kalmazlar".
     /// Görünmeyen ilan için <c>null</c> döner; çağıran satırı siler.
     /// </summary>
-    /// <param name="publicOptionalFieldKeys">
-    /// O an AÇIK ve PUBLIC olan opsiyonel alanların anahtarları. Listede olmayan alanın
-    /// değeri okuma modeline HİÇ yazılmaz — gizleme yansıtma anında uygulanır, sunum
-    /// katmanında değil (C4, Yasak Listesi 41). Değer `Vehicle`'da durmaya devam eder (F1).
-    /// </param>
     internal static ShowcaseListing? Project(
         Vehicle vehicle,
         Listing listing,
         ListingSlug slug,
         IReadOnlyDictionary<string, string> branchNames,
-        string? coverMediaUrl,
-        IReadOnlySet<string> publicOptionalFieldKeys)
+        string? coverMediaUrl)
     {
         if (vehicle.AwaitingBranchAssignment)
         {
@@ -70,10 +66,9 @@ internal static class ShowcaseListingProjector
             BranchNames = new Dictionary<string, string>(branchNames),
             CoverAssetId = vehicle.CoverAssetId,
             CoverMediaUrl = coverMediaUrl,
-            OptionalValues =
+            UnfilteredOptionalValues =
             [
                 .. vehicle.OptionalFieldValues
-                    .Where(value => publicOptionalFieldKeys.Contains(value.FieldKey))
                     .Where(value => IsLocaleSafeAtRest(value.Value.Kind))
                     .Select(value => new ShowcaseListingOptionalValue
                     {
@@ -82,22 +77,17 @@ internal static class ShowcaseListingProjector
                         Values = value.Value.Localized!.ToDictionary(),
                     })
             ],
-            PaintChangeMap = PaintChangeRowsOf(vehicle, publicOptionalFieldKeys),
+            UnfilteredPaintChangeMap = PaintChangeRowsOf(vehicle),
         };
     }
 
     /// <summary>
-    /// `0016a` **D26** — parça haritasının TİPLİ kanalı. Yalnız alan açık ve public ise ve
-    /// araçta değer varsa dolu; aksi hâlde <c>null</c> (C1'in "gizleme yansıtmada" ilkesi:
-    /// gizli bir alanın değeri okuma modeline hiç inmez). Yalnız kod taşır (C6).
+    /// `0016a` **D26** — parça haritasının TİPLİ kanalı. Araçta değer varsa dolu; aksi hâlde
+    /// <c>null</c>. Yalnız kod taşır (C6). `0030` D8: alanın ayarına bakılmaz; gizli haritanın
+    /// değeri de yazılır ve detay sorgusu onu yanıta koymaz.
     /// </summary>
-    private static List<PaintChangeRow>? PaintChangeRowsOf(Vehicle vehicle, IReadOnlySet<string> publicOptionalFieldKeys)
+    private static List<PaintChangeRow>? PaintChangeRowsOf(Vehicle vehicle)
     {
-        if (!publicOptionalFieldKeys.Contains(VehicleFieldKeys.PaintChangeMap))
-        {
-            return null;
-        }
-
         PaintChangeMap? map = vehicle.OptionalFieldValues
             .FirstOrDefault(value => value.FieldKey == VehicleFieldKeys.PaintChangeMap)?.Value.PartMap;
 
@@ -121,6 +111,11 @@ internal static class ShowcaseListingProjector
     /// alan YOK, yani bedel sıfır — ve bir alan public yapıldığında sessiz kalmaması için
     /// mimari bir tripwire testi var.</para>
     /// </summary>
+    /// <remarks>
+    /// `0030` (QA 2 BULGU-4) — vitrin kanalı kararı `VehicleFieldDefinitions.HasShowcaseChannel`'dadır
+    /// (`LocalizedText` + `PartMap`). Bu fonksiyon onun yalnız metin yarısıdır; `PartMap` kendi tipli kanalından
+    /// iner. İkisi ayrışırsa (orada tip eklenip burada eklenmezse) "Görünür" ayarı boş bir vitrin üretir.
+    /// </remarks>
     private static bool IsLocaleSafeAtRest(FieldValueKind kind) =>
         kind is FieldValueKind.LocalizedText;
 }

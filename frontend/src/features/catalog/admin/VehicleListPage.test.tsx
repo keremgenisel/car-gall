@@ -54,7 +54,11 @@ function sayfa(
   }
 }
 
-const ozet: VehicleAdminSummary = { totalCount: 1, translationIncompleteCount: 0 }
+const ozet: VehicleAdminSummary = {
+  totalCount: 1,
+  translationIncompleteCount: 0,
+  missingRequiredInfoCount: 0,
+}
 
 function ekran(locale: 'tr' | 'ar' | 'en' = 'tr') {
   render(
@@ -237,6 +241,7 @@ describe('0010b/AC-23: Liste, çeviri eksik ilan sayısını tüm araçlar üzer
     vi.mocked(fetchVehicleSummary).mockResolvedValue({
       totalCount: 40,
       translationIncompleteCount: 7,
+      missingRequiredInfoCount: 0,
     })
 
     ekran()
@@ -572,4 +577,38 @@ describe('0012c: toplu eylem ve öne çıkarma yüzeyi', () => {
       expect(screen.queryByTestId(`vehicle-feature-error-${arac.vehicleId}`)).toBeNull(),
     )
   })
+})
+
+describe('0030/AC-74: Panel listesi missingRequiredInfoCount 0, 1 ve 2 için tr/en/ar ICU çoğullu sayı satırını basar; 0 iken satır yok', () => {
+  const beklenen: Record<'tr' | 'en' | 'ar', Record<1 | 2, string>> = {
+    tr: { 1: '1 araçta zorunlu bilgi eksik', 2: '2 araçta zorunlu bilgi eksik' },
+    en: {
+      1: '1 vehicle missing required information',
+      2: '2 vehicles missing required information',
+    },
+    ar: { 1: 'مركبة واحدة تنقصها معلومات إلزامية', 2: 'مركبتان تنقصهما معلومات إلزامية' },
+  }
+
+  for (const dil of ['tr', 'en', 'ar'] as const) {
+    it(`${dil}: 0 iken satır yok`, async () => {
+      vi.mocked(fetchVehicles).mockResolvedValue(sayfa([arac], 1, 25, 1))
+      ekran(dil)
+      await screen.findByTestId('vehicle-summary')
+      expect(screen.queryByTestId('vehicle-summary-missing')).toBeNull()
+    })
+
+    for (const sayi of [1, 2] as const) {
+      it(`${dil}: ${sayi}`, async () => {
+        vi.mocked(fetchVehicles).mockResolvedValue(sayfa([arac], 1, 25, 1))
+        vi.mocked(fetchVehicleSummary).mockResolvedValue({
+          ...ozet,
+          missingRequiredInfoCount: sayi,
+        })
+        ekran(dil)
+        expect((await screen.findByTestId('vehicle-summary-missing')).textContent).toBe(
+          beklenen[dil][sayi],
+        )
+      })
+    }
+  }
 })

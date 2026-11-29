@@ -401,6 +401,109 @@ public sealed class BaglamaOrtami : IAsyncLifetime
     /// <summary>AC-37 (P0) — `413` yalnız Kestrel'de: gövde sınırı küçük, gerçek bir sunucu (düz HTTP).</summary>
     internal HttpClient KestrelZiyaretci() => Fabrika("Production", kestrel: true).CreateClient();
 
+    /// <summary>
+    /// `0030` AC-78 — Kestrel'li Host'ta Yönetici oturumu ve o Host'un günlüğü. Oturum çerezi `Secure`
+    /// olduğu için düz HTTP'li Kestrel istemcisi onu kendiliğinden göndermez: giriş aynı veritabanına
+    /// bağlı Production TestServer'ında yapılır ve çerez istemciye başlık olarak konur (oturum
+    /// veritabanında, iki Host'ta da geçerli).
+    /// </summary>
+    internal async Task<(HttpClient Istemci, Gunluk Gunluk)> KestrelYoneticiAsync()
+    {
+        CerezKabi kap = new();
+        HttpClient giris = hostlar["Production"].Fabrika.CreateDefaultClient(new Uri("https://localhost"), kap);
+        DateTimeOffset an = Ileri();
+        saat.Simdi = an;
+        await IkinciAdim.GirAsync(giris, IdentityTestSettings.SeedAdminLoginId, CalisanParola, sir, an);
+        string cerez = kap.Cerezler.GetCookieHeader(new Uri("https://localhost"));
+        Assert.Contains(AdminSurface.SessionCookieName, cerez, StringComparison.Ordinal);
+
+        WebApplicationFactory<Program> fabrika = Fabrika("Production", kestrel: true);
+        HttpClient kestrel = fabrika.CreateClient();
+        kestrel.DefaultRequestHeaders.Add("Cookie", cerez);
+        return (kestrel, Gunlukler[fabrika]);
+    }
+
+    /// <summary>`0030` AC-5, AC-6 — rolü verilen bir personelin TestServer oturumu (Production Host).</summary>
+    internal async Task<HttpClient> PersonelAsync(string loginId, string rol)
+    {
+        const string Ilk = "ilk-parola-1234";
+        HttpResponseMessage acildi = await Yonetici("Production").PostAsJsonAsync($"{AdminSurface.RoutePrefix}/staff", new
+        {
+            displayName = "Galeri Personeli",
+            loginId,
+            initialPassword = Ilk,
+            role = rol,
+            preferredLocale = "tr",
+            branchId = (Guid?)null,
+        });
+        Assert.True(acildi.StatusCode == HttpStatusCode.Created, await acildi.Content.ReadAsStringAsync());
+
+        HttpClient istemci = Ziyaretci("Production");
+        Assert.Equal(HttpStatusCode.OK, (await istemci.PostAsJsonAsync("/api/identity/sessions", new { loginId, password = Ilk })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await istemci.PostAsJsonAsync($"{AdminSurface.RoutePrefix}/me/password", new { currentPassword = Ilk, newPassword = CalisanParola })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await istemci.PostAsJsonAsync("/api/identity/sessions", new { loginId, password = CalisanParola })).StatusCode);
+        return istemci;
+    }
+
+    /// <summary>
+    /// `0030` AC-62 (sunucu yarısı) — tercih ettiği dil verilen GERÇEK bir Yönetici: açılış, parola değişimi,
+    /// ikinci adım kurulumu ve iki fazlı giriş. Saat her girişte ileri gider (`0027` dersi).
+    /// </summary>
+    internal async Task<HttpClient> YoneticiAsync(string loginId, string dil)
+    {
+        const string Ilk = "ilk-parola-1234";
+        HttpResponseMessage acildi = await Yonetici("Production").PostAsJsonAsync($"{AdminSurface.RoutePrefix}/staff", new
+        {
+            displayName = "Galeri Yöneticisi",
+            loginId,
+            initialPassword = Ilk,
+            role = "manager",
+            preferredLocale = dil,
+            branchId = (Guid?)null,
+        });
+        Assert.True(acildi.StatusCode == HttpStatusCode.Created, await acildi.Content.ReadAsStringAsync());
+
+        HttpClient istemci = Ziyaretci("Production");
+        saat.Simdi = Ileri();
+        Assert.Equal(HttpStatusCode.OK, (await istemci.PostAsJsonAsync("/api/identity/sessions", new { loginId, password = Ilk })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await istemci.PostAsJsonAsync($"{AdminSurface.RoutePrefix}/me/password", new { currentPassword = Ilk, newPassword = CalisanParola })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await istemci.PostAsJsonAsync("/api/identity/sessions", new { loginId, password = CalisanParola })).StatusCode);
+        string kisiselSir = await IkinciAdim.KurAsync(istemci, saat.UtcNow);
+
+        DateTimeOffset giris = Ileri();
+        saat.Simdi = giris;
+        HttpClient oturum = Ziyaretci("Production");
+        await IkinciAdim.GirAsync(oturum, loginId, CalisanParola, kisiselSir, giris);
+        return oturum;
+    }
+
+    /// <summary>Çerezleri tutan ve geri gönderen en küçük işleyici (`CreateDefaultClient` çerez tutmaz).</summary>
+    private sealed class CerezKabi : DelegatingHandler
+    {
+        internal CookieContainer Cerezler { get; } = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            string baslik = Cerezler.GetCookieHeader(request.RequestUri!);
+            if (baslik.Length > 0)
+            {
+                request.Headers.Remove("Cookie");
+                request.Headers.Add("Cookie", baslik);
+            }
+
+            HttpResponseMessage yanit = await base.SendAsync(request, cancellationToken);
+            if (yanit.Headers.TryGetValues("Set-Cookie", out IEnumerable<string>? degerler))
+            {
+                foreach (string deger in degerler)
+                {
+                    Cerezler.SetCookies(request.RequestUri!, deger);
+                }
+            }
+
+            return yanit;
+        }
+    }
+
     private readonly Dictionary<WebApplicationFactory<Program>, Gunluk> Gunlukler = [];
 
     private WebApplicationFactory<Program> Fabrika(string ortam, bool kestrel = false, Action<IWebHostBuilder>? ek = null, bool tumKategoriler = true)

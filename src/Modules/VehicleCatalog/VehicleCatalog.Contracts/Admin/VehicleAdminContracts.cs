@@ -129,8 +129,11 @@ public sealed record VehicleAdminFieldDto(string FieldKey, string Kind, bool IsR
 /// <para><b>Neden ayrı bir yanıt.</b> AC-25 liste yanıtının `PagedResult&lt;T&gt;`
 /// biçiminde olmasını istiyor; özeti o zarfın içine sıkıştırmak zarfı bozardı. Ayrı
 /// okuma, sayının sayfadan bağımsız olduğunu sözleşmede de görünür kılıyor.</para>
+///
+/// <para>`0030` **D16** — `MissingRequiredInfoCount` çeviri eksik sayısıyla AYNI evreni sayar
+/// (`includeArchived`'a uyar, sayfadan bağımsız). Vitrin sözleşmelerinde karşılığı yoktur.</para>
 /// </summary>
-public sealed record VehicleAdminSummaryDto(int TotalCount, int TranslationIncompleteCount);
+public sealed record VehicleAdminSummaryDto(int TotalCount, int TranslationIncompleteCount, int MissingRequiredInfoCount);
 
 /// <summary>
 /// Liste sıralaması (R14). İkisinde de eşitlik ARAÇ KİMLİĞİYLE kırılır: kırıcı olmadan

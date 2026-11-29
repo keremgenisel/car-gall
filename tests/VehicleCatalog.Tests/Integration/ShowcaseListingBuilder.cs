@@ -165,7 +165,7 @@ internal sealed class ShowcaseListingBuilder
         DrivetrainTypeSlug = drivetrainTypeSlug,
         TrimLevelSlug = trimLevelSlug,
         ColorNames = colorNames,
-        OptionalValues = optionalValues,
+        UnfilteredOptionalValues = optionalValues,
         VehicleModelId = vehicleModelId,
         ModelYear = modelYear,
         MileageKilometers = mileageKilometers,

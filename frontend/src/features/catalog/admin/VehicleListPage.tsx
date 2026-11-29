@@ -253,6 +253,17 @@ export function VehicleListPage() {
             })}
           </p>
         ) : null}
+        {/*
+          `0030` D16 — zorunlu bilgisi eksik araç sayısı, çeviri sayısıyla AYNI evren. 0 iken satır
+          basılmaz (AC-74). Vitrin bu işareti hiçbir yüzeyde taşımaz.
+        */}
+        {state.kind === 'ready' && state.summary.missingRequiredInfoCount > 0 ? (
+          <p className="vehicle-list__summary" data-testid="vehicle-summary-missing">
+            {t('vehicle.list.summary.missingRequired', {
+              count: state.summary.missingRequiredInfoCount,
+            })}
+          </p>
+        ) : null}
       </div>
 
       {state.kind === 'loading' ? (

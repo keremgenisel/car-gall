@@ -1,0 +1,60 @@
+/* `0030` D11 — panelin "Araç alanları" ekranı. Bu dosyayı yalnız panel bileşeni içe aktarır: stiller
+   panelin tembel parçasıyla iner, vitrinin giriş CSS'ine girmez (ilk paket, AC-63). */
+.field-settings__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.field-settings__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.field-settings__name {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.field-settings__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field-settings__group:disabled {
+  color: var(--color-ink-muted);
+}
+
+.field-settings__legend {
+  inline-size: 100%;
+  margin-block-end: var(--space-2);
+  padding: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.field-settings__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field-settings__info {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-sm);
+}
+
+.field-settings__actions {
+  display: flex;
+  gap: var(--space-4);
+}

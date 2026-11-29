@@ -197,7 +197,12 @@ galeri-alanadi.com {
      (`0028` X8). Haritayı açmak ziyaretçinin eylemidir ve onay hiçbir yerde saklanmaz.
    - **Şube e-postası herkese açıktır** (`0028` D8, SS2): iletişim sayfasında görünür ve talep
      bildirimleri de bu adrese gider.
-7. **Duman testi:**
+7. **Alan ayarına bağlı vitrin yolları kenarda önbelleğe alınmaz (`0030` D9).** Önde bir CDN ya da
+   önbellekli ters vekil varsa `/api/catalog/field-settings` ve `/api/catalog/showcase-listings/{slug}`
+   (ilan detayı) için kenar önbelleği kapatılır ve uygulamanın `Cache-Control: no-store` başlığı
+   korunur. Yönetici panelden bir alanı gizlediğinde ya da açtığında değişiklik bir sonraki istekte
+   görünmelidir; kenarda önbelleğe alınırsa gizlenen bilgi önbellek süresince vitrinde kalır.
+8. **Duman testi:**
 
    | İstek | Beklenen |
    |---|---|

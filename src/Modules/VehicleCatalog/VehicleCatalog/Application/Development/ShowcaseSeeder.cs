@@ -85,15 +85,6 @@ internal sealed class ShowcaseSeeder(VehicleCatalogDbContext context, IClock clo
             ["en"] = "Main Branch",
         };
 
-        // Yalnız o an AÇIK ve PUBLIC olan opsiyonel alanlar yansıtılır (C4).
-        // Tramer seed'de Gizli olduğu için buraya GİRMEZ — AC-13 bunu sınar.
-        HashSet<string> publicOptionalFieldKeys =
-        [
-            .. (await context.VehicleFieldSettings.AsNoTracking().ToListAsync(cancellationToken))
-                .Where(setting => setting is { IsCore: false, IsOpen: true, IsPublic: true })
-                .Select(setting => setting.FieldKey)
-        ];
-
         List<ShowcaseListing> rows = [];
         List<ShowcaseListingMedia> media = [];
 
@@ -209,8 +200,7 @@ internal sealed class ShowcaseSeeder(VehicleCatalogDbContext context, IClock clo
                 listing,
                 slug,
                 branchNames,
-                CoverUrl(index),
-                publicOptionalFieldKeys);
+                CoverUrl(index));
             if (row is not null)
             {
                 rows.Add(row);

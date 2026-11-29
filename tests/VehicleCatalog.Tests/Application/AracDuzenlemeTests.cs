@@ -354,7 +354,7 @@ public sealed class AracDuzenlemeTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarDegistirAsync(context, FieldFormState.Optional);
+            await database.ResetSettingsAsync();
         }
     }
 
@@ -379,7 +379,7 @@ public sealed class AracDuzenlemeTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarDegistirAsync(context, FieldFormState.Optional);
+            await database.ResetSettingsAsync();
         }
     }
 
@@ -413,7 +413,7 @@ public sealed class AracDuzenlemeTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarDegistirAsync(context, FieldFormState.Optional);
+            await database.ResetSettingsAsync();
         }
     }
 

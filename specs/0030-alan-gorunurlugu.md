@@ -225,6 +225,126 @@ ekliyor ve silmiyor; `ShowcaseDatabase.ResetAsync` yalnız iki satırı geri kur
 - Bu yüzden sıra değişirse kırmızı verebilir.
 - Ölçülmedi; D15 sıfırlamayı tohum kümesine eşitler.
 
+### Verilen kararlar — plan turu (DEV, 2026-11-29)
+
+R/C/AC'ye dokunmayan uygulama kararları. Bir kararı değiştiren her şey Proje Yöneticisine gider (AP-08).
+Kod `main` @ `bf94430` üzerinde okundu.
+
+- **P1 — Sürüm kolonu ve migration (D7, AC-65).**
+  - Migration `AddFieldSettingVersion`: `vehicle_catalog.vehicle_field_settings.version integer NOT NULL
+    DEFAULT 1`. Kolon `IsConcurrencyToken`; `HasData` üç satıra `Version = 1`.
+  - Okuma modeli üyelerinin yeniden adlandırılması (P5) şema değiştirmez: kolon ve tablo adı yapılandırmada
+    açıkça yazılı. Migration'ın yalnız `version` kolonunu eklediği diff'te gösterilir.
+  - AC-65'in veritabanı yarısı `VehicleCatalog.Tests/Integration`'da, `IzinMetniGocuTests` deseniyle: boş
+    veritabanı `IMigrator.MigrateAsync("20261118204759_AddSaleReversal")` (main'in son migration'ı) ile
+    kurulur, sonra en son sürüme. Üç satırın `version` değeri 1, kolonun varsayılanı
+    `information_schema.columns`'tan `1`. Şema yarısı var olan `MigrationSchemaTests` kapısıdır.
+- **P2 — Yazma ucu (D4–D7, D10).** `Endpoints/FieldSettingsAdminEndpoints.cs`, `AdminSurface.ManagerPolicy`.
+  - Gövde `record FieldSettingBody(string? FormState, string? PublicVisibility, int? Version)`. Kodlar `string?`
+    bağlanır: `"Closed"` bağlanır ve kural kapısında `422` olur, `42` STJ'de düşer ve `request.invalid_body`
+    olur. Böylece D6.1 çerçevenin kendi sırasıdır (AC-18, AC-80).
+  - İşleyicide sıra: defter araması (bellek, ordinal) → `formState` → `publicVisibility` → kanal (P3) →
+    satır okuma ve sürüm karşılaştırması (`version ?? 0`) → değer karşılaştırması → kayıt. Sürüm uyuşmazlığı
+    elle `409`; yarışta kaybeden `DbUpdateConcurrencyException` → `ConcurrencyErrors.Lost`.
+  - `CatalogProblems`'e `field_setting.not_found` → `404` satırı (AC-81).
+  - Günlük: tek `Information`, `"{FieldKey} {OldFormState}/{OldVisibility} → {NewFormState}/{NewVisibility}
+    {StaffId}"`. Değişiklik yoksa yazılmaz.
+  - Okuma ucu aynı dosyada. `vehiclesWithValue`: `vehicle_optional_field_values` üzerinde anahtar başına tek
+    `GROUP BY` sayımı, arşiv dahil.
+- **P3 — Vitrin kanalı tek fonksiyon (D3, AC-67).** `VehicleFieldDefinitions.HasShowcaseChannel(FieldValueKind)`
+  → `LocalizedText or PartMap`. Çağıranlar: yazma ucu, okuma ucunun `canBePublic`'i, `VitrinTipKapisiTests`.
+- **P4 — Okuma anında kapı (D8.1–D8.3, D8.5).**
+  - Projektör `publicOptionalFieldKeys`'i, `ListingReadContext` `PublicFieldKeys`'i bırakır. Taşınabilir tipin
+    her değeri yazılır; `Amount` yine inmez.
+  - Detay sorgusu ayar tablosunu bir kez okur → açık + görünür anahtar kümesi. Hem `attributes`'ın opsiyonel
+    nitelikleri hem `paintChangeMap` bu kümeden geçer; satırı olmayan anahtar kümede yoktur.
+  - Tohum (`ShowcaseSeeder`) yalnız `IsOpen`'a bakar.
+- **P5 — Mimari kapı ve SQL araması (D8.4, AC-35, AC-70).** `Architecture.Tests/OkumaModeliKapisiTests.cs`.
+  - Yöntem: kaynak Roslyn'le (`Microsoft.CodeAnalysis.CSharp`, yalnız `Architecture.Tests`'e) ayrıştırılır.
+    Yorumlar trivia olduğu için kendiliğinden sayılmaz; satır başı `//` sezgisine gerek kalmaz.
+  - **Ad araması:** `UnfilteredOptionalValues` ve `UnfilteredPaintChangeMap` tanımlayıcı belirteçleri.
+  - **SQL araması:** her dize belirteci (düz, `@`, ham `"""`, interpolasyonun metin parçaları).
+    `showcase_listing_optional_values` geçen her dize ihlaldir. `paint_change_map` geçen dize, onu kapsayan en
+    yakın deyim (`StatementSyntax`; alan başlatıcısında üye bildirimi) içinde `showcase_listings` geçen bir dize
+    de varsa ihlaldir. Bu, D8.4'ün "aynı ifadede"sidir: `VehicleFieldKeys.PaintChangeMap = "paint_change_map"`
+    deyiminde tablo adı yok, yanlış pozitif vermez.
+  - Bilinen sınır (kapının yorumunda yazılır): SQL iki ayrı deyimde parça parça kurulursa kapı görmez.
+  - Migration dosyaları (`/Migrations/`) muaf. İhlal dosya adıyla söylenir.
+  - *(Proje Yöneticisi kararı, 2026-11-29:)* tanımlayan `Infrastructure/ReadModel/ShowcaseListing.cs`
+    dördüncü izinli yerdir, yalnız üye tanımı için (`PropertyDeclarationSyntax.Identifier`); aynı dosyada adı
+    okuyan bir `IdentifierNameSyntax` ihlaldir (AC-35 AP-08 notu).
+  - *(Proje Yöneticisi kararı:)* paket yalnız `Architecture.Tests`'e, sürüm sabit ve SDK'nın Roslyn'iyle
+    uyumlu (MIT, üretim bağımlılığı değil). `testing.md`'ye bir satır; derleme süresi farkı yerelde ve CI'da
+    PR'a yazılır.
+  - Reddedilen yöntem: `CodeLines` + `;` ile deyim bölme. Paket gerektirmez, ama dize içindeki `;` deyimi
+    böler ve tablo ile kolon ayrı parçaya düşerse ihlal görünmez.
+- **P6 — Önbellek (D9).** Üç uç `Cache-Control: no-store` yazar; liste ucu dokunulmaz. `deploy.md` madde 7,
+  duman testi 8; atıf taraması `grep -rn "madde 7\|duman" docs/`.
+- **P7 — Eksik bilgi sayısı (D16).** `GetSummaryAsync` zorunlu küme boşsa sayımı atlar (0). Doluysa evrendeki
+  araçların opsiyonel değer anahtarları çekilir ve `PublishEligibility.MissingRequiredFields` ile sayılır; rozet
+  aynı fonksiyondan. Bugünkü özetin "dar projeksiyon, galeri ölçeği" gerekçesiyle aynı.
+- **P8 — Test yalıtımı (D15, AC-76, AC-77).**
+  - `ShowcaseDatabase.ResetSettingsAsync`: tohumda olmayan satırları siler, üç tohum satırını değer ve
+    `version = 1` ile geri kurar. `ResetAsync` onu çağırır.
+  - AC-76 kapısı `Architecture.Tests`'te. "Yazan dosya": `tests/` altında `VehicleFieldSettings` ile birlikte
+    `Add`/`Remove`/`ExecuteUpdate`/`ExecuteDelete`/`SaveChanges` ya da `vehicle_field_settings` ile birlikte
+    `INSERT`/`UPDATE`/`DELETE` geçen dosya. Şart: aynı dosyada bir `finally` bloğu içinde `ResetSettingsAsync`
+    (Roslyn ile blok içinde aranır) ya da kendi veritabanını kuran kurulum (dosyada boş veritabanı kuran
+    yardımcının çağrısı; adı uygulamada belirlenir ve kapıda tek listede yazılır).
+  - AC-77 `vitrin-veritabani` koleksiyonunda tek test.
+- **P9 — Ortak ayar e2e projesi (D17, AC-79).**
+  - Ad `ortak-ayar`. Dosyalar `frontend/e2e/ortak-ayar/*.spec.ts`; `testMatch: /ortak-ayar\/.*\.spec\.ts$/`.
+  - `mobil` ve `masaustu` aynı deseni `testIgnore`'a alır (mobil'in kanıt deseniyle birlikte dizi).
+  - `use: devices['Desktop Chrome']`, `workers: 1` (Playwright 1.63 proje başına destekliyor),
+    `dependencies: ['mobil', 'masaustu']`.
+  - Bedel: Playwright bağımlı projeyi, bağımlılıklardan biri düşerse **koşturmaz**. Kırmızı bir koşuda bu üç
+    test atlanmış görünür; koşu zaten kırmızıdır.
+  - Her dosyanın `afterAll`'ı ayarı uçtan, okunan güncel sürümle tohuma döndürür.
+- **P10 — AC-83 kapısının yeri: `Architecture.Tests`.** Node betiği reddedildi: zorunlu kapı yalnız Backend
+  işi. `YayinlanmisParolaTests` `frontend/e2e`'yi zaten tarıyor.
+  - Yazan dosya: `frontend/e2e/**/*.ts` içinde `field-settings` ile birlikte `'PUT'`/`"PUT"`/`.put(`, ya da
+    `vehicle_field_settings` ile birlikte `INSERT`/`UPDATE`/`DELETE` (harfe duyarsız).
+  - Şart: dosya `e2e/ortak-ayar/` altında. İhlal dosya adıyla söylenir.
+  - Aynı dosyada AC-79'un yapı yarısı: `playwright.config.ts` metninde `ortak-ayar` projesi, `workers: 1`,
+    `dependencies`'te öbür proje adlarının hepsi ve öbür projelerin `testIgnore`'unda desen.
+- **P11 — Kestrel ve iki ortam (AC-14, AC-15, AC-18, AC-78).** `Host.Tests`'te `0029`'un `BaglamaOrtami`'yla:
+  Production/Development istemcileri, EF komut sayımı (AC-15: `vehicle_field_settings` için 0) ve
+  `KestrelZiyaretci`. AC-78 Kestrel'li Host'ta (TestServer değil), Yönetici oturumuyla, günlük yakalayıcıyla.
+  Etiketi [E]; ölçü Kestrel'li Host'ta yapılır (Proje Yöneticisi notu).
+- **P12 — Panel (D11–D13).** `features/catalog/admin/FieldSettingsPage.tsx` (tembel rota), API
+  `shared/api/catalogAdmin.ts`'te. `shared/ui/index.ts`'e ve `shared/api/catalog.ts`'e ekleme yok; bileşenler
+  doğrudan yoldan içe aktarılır (`0029` barrel dersi). İlk paket head commit'te ölçülür.
+- **P13 — Ölçümler.**
+  - AC-31: aynı Host testi `main`'in temiz bir worktree'sinde koşar (kırmızı), head'de yeşil; çıktı PR'da.
+  - D8 geçiş sayımı: 5132'nin veritabanında ve *(Proje Yöneticisi kararı)* 5080'in veritabanında
+    `default_transaction_read_only` + `BEGIN READ ONLY` oturumunda yalnız `SELECT` (0029 P11 deseni). Veri
+    yazılmaz; sonuç PR'a.
+  - Süre ölçen test yok. Yazılırsa `0029` AC-58 dersi: en küçük değer, büyük boy.
+- **P14 — Tam e2e:** `mobil` + `masaustu` + `ortak-ayar`, koşular arası ≥ 40 sn.
+
+- **QA 2 turu (Proje Yöneticisi kararı, 2026-11-29): kapılar genişledi.** Ürün davranışı değişmedi.
+  - **P8 / AC-76 (BULGU-1):** "yazma" artık şunları da kapsıyor:
+    - alıcı zincirinde `VehicleFieldSettings` geçen EF yazma çağrısı (`Where(...).ExecuteUpdateAsync` dahil);
+    - ayar tipini anan dosyada `Update`/`UpdateRange`/`Attach…` ve `Entry(...)…CurrentValue`;
+    - `field-settings` dizesiyle birlikte her biçimde HTTP PUT.
+    - Muafiyet yalnız adı listede olan yardımcının çağrısıdır (`TazeVeritabaniAsync`); `CREATE DATABASE` dizesi muaf saymaz. Kapının kendi klasörü (`tests/Architecture.Tests/`) taranmaz.
+  - **P10 / AC-83 (BULGU-2):** PUT harfe duyarsız ve şablon dizgiyi kapsıyor; `ortak-ayar/ayar` içe aktaran dosya ayar yazan sayılıyor.
+  - **P5 / AC-35 (BULGU-3):**
+    - iki üye adı dize içinde de aranıyor (`Include("…")`, `EF.Property<T>(…, "…")`);
+    - ham SQL araması harfe duyarsız;
+    - `showcase_listings` ile aynı deyimde `SELECT *` / `SELECT l.*` ihlal sayılıyor (izin listesi dışında bugün kullanım yok).
+  - **AC-67 (BULGU-4):** `VitrinKanaliKapisiTests`. `LocalizedText` ile `PartMap`'i birlikte sayan `or` örüntüsü ya da `||` ifadesi yalnız `VehicleFieldDefinitions.HasShowcaseChannel`'da geçebilir. `IsLocaleSafeAtRest` ile ayrışma riski iki yerde yorumda yazılı.
+
+### Uygulama planı
+
+1. Plan (bu bölüm).
+2. Migration, sürüm, kanal fonksiyonu (P1, P3); AC-65 testi.
+3. Uçlar ve Host testleri (P2, P6, P11). Test yalıtımı (P8).
+4. Okuma anında kapı ve bilerek değişen testler (P4); mimari kapı (P5) ve negatif kanıtlar.
+5. Eksik bilgi sayısı (P7).
+6. Panel ekranı, çeviriler, vitest (P12).
+7. e2e projesi ve kapısı (P9, P10); e2e; ölçümler (P13); belgeler (D14); ilk paket.
+
 ---
 
 ## Verilen kararlar
@@ -662,6 +782,10 @@ Bilgi hiçbir durumda silinmez.
 | `VehicleListPage.test.tsx:239` `0010b/AC-23` | Özet taklidi `{totalCount, translationIncompleteCount}` | Taklide `missingRequiredInfoCount` eklenir (tip zorunlu). Assert aynı. | D16 | — |
 | `YonetimListesiTests.cs:238, 245` `0010b/AC-23` · `YonetimListesiArsivTests.cs:75` | Özetin `TotalCount` ve `TranslationIncompleteCount` değerleri | **Değişmez**: yeni alan bu assert'lere dokunmaz. | D16 | — |
 | `AdminApp.test.tsx` | Yönetici menüsü | Yeni bağlantı **eklenir**; mevcut assert'ler menüyü tam liste olarak saymıyor (doğrulandı) | D11 | `admin.spec.ts` menüyü saymıyor |
+| *(uygulama, AP-08)* `ParcaHaritasiTests.cs` `0016a/AC-2` | Eski şemayı EF varlığıyla okuyor | Eski şema ham SQL ile okunur; varlık artık D7'nin `version` kolonunu eşliyor ve o kolon o migration'da yok. Assert aynı. | D7 | — |
+| *(uygulama, AP-08)* `ParcaHaritasiTests`, `VitrinGaleriVeHaritaTests`, `YonetimListesiTests`, `AracDuzenlemeTests`, `FieldSettingsEndpointTests` | `finally` ayarı elle geri kuruyor | `finally` `ResetSettingsAsync`'i çağırır (AC-76 kapısı). Assert aynı. | D15 (d) | — |
+| *(uygulama, AP-08)* `ShowcaseListingBuilder.cs`, `SeedYazmaModeliTests.cs:115` | `OptionalValues` / `PaintChangeMap` üyeleri | Yeni adlar (`UnfilteredOptionalValues`, `UnfilteredPaintChangeMap`). Assert aynı. | D8.4 | — |
+| *(uygulama, AP-08)* `VitrinTipKapisiTests` | `[Fact]` adsız | Denetim `SorunlularAsync`'e çıkar (AC-77 aynı denetimi çağırır); `DisplayName` eklenir. | D3, D15 | — |
 
 ---
 
@@ -766,6 +890,11 @@ Bilgi hiçbir durumda silinmez.
 
   Ham SQL'de `showcase_listing_optional_values` tablo adı ve tablo bağlamındaki `paint_change_map`
   kolonu da yalnız bu yerlerde ve migration'larda geçer. Yorum satırları sayılmaz.
+
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29, plan turu:)* üyeleri **tanımlayan**
+  `Infrastructure/ReadModel/ShowcaseListing.cs` dördüncü izinli yerdir, ama yalnız üye tanımı için: o dosyada
+  iki adı okuyan bir ifade de ihlaldir. Negatif kanıt (AC-70'e ek): aynı dosyaya okuyan bir satır eklenince
+  kapı kırmızı verir.
 - **AC-36. [H]** Parça haritası Kapalı, Gizli ve Görünür hâllerinde herkese açık `field-settings`
   `body_type` için `isFilterable:true` döndürmeye devam eder ve `?bodyType=sedan` liste sonucu üç
   hâlde aynıdır.
@@ -832,6 +961,11 @@ Bilgi hiçbir durumda silinmez.
   `direction` değeri `rtl`'dir ve radyo düğmesi etiketinin satır başı tarafındadır (Range ile ölçülür,
   `blok-kutu-hizayi-olcmez`). Görsel kanıt vardır.
 
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* yön ve yerleşim gerçek; dil belge etiketinden. e2e
+  panel belgesinin `<html lang dir>`'ini `ar`/`rtl`'ye çevirir, gerçek Arapça hesap kurmaz. Etiketin
+  sunucuda Arapça tercihli Yöneticiye `lang="ar" dir="rtl"` basıldığını Host testi ölçer
+  (`AlanAyariZinciriTests.Basar_PanelBelgesi_PersonelinDiliyle`).
+
 ### İlk paket ve belgeler
 
 - **AC-63. [Ö]** Vitrin ilk paketi (`0024` AC-55 tanımı) head'de main'e göre JS ve CSS gzip olarak
@@ -887,6 +1021,10 @@ Bilgi hiçbir durumda silinmez.
   yayında) panel listesinde `hasMissingRequiredInfo:true` taşır. Özetin `missingRequiredInfoCount` değeri
   değişiklikten önce okunan değerin **+ 2** fazlasıdır ve sayfa boyutu 1 iken de aynıdır. Ölçüm farkladır
   (CLARIFY B4).
+
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* senaryo kendi veritabanında koşar
+  (`EksikBilgiZinciriTests`); B4'ün "ya fark ya yalıtılmış kurulum" seçeneğinin ikincisidir. Ortak
+  veritabanında başka testlerin haritasız araçları da sayılır, fark ölçüsü gerekmez.
 - **AC-72. [H]** AC-71'den sonra alan uçtan Opsiyonel yapıldığında iki araç `hasMissingRequiredInfo:false`
   taşır ve `missingRequiredInfoCount` AC-71'den önce okunan değere döner. Araçların hiçbiri kaydedilmez.
 - **AC-73. [H]** AC-71'in hâlinde yayındaki ilanın detay JSON'u, liste JSON'u ve detay belgesinin sunucu

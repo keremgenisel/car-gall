@@ -51,7 +51,7 @@ internal sealed class ShowcaseProjectionWriter(
         ArgumentNullException.ThrowIfNull(listing);
 
         ShowcaseListing? mevcut = await context.ShowcaseListings
-            .Include(row => row.OptionalValues)
+            .Include(row => row.UnfilteredOptionalValues)
             .FirstOrDefaultAsync(row => row.ListingId == listing.Id.Value, cancellationToken);
 
         // `0016b` D25 — kapak ve galeri AYNI varlık okumasından (aşağıdaki `VarliklarAsync`).
@@ -69,8 +69,7 @@ internal sealed class ShowcaseProjectionWriter(
                 read is null
                     ? await SubeAdlariAsync(vehicle.BranchId, cancellationToken)
                     : read.BranchNamesOf(vehicle.BranchId),
-                KapakAdresi(vehicle.CoverAssetId, varliklar),
-                read?.PublicFieldKeys ?? await PublicAlanlarAsync(cancellationToken));
+                KapakAdresi(vehicle.CoverAssetId, varliklar));
 
         await GaleriyiEsitleAsync(
             listing.Id.Value,
@@ -295,14 +294,4 @@ internal sealed class ShowcaseProjectionWriter(
             MediaProcessingStatus.Failed => (ShowcaseMediaStatus.Failed, []),
             _ => (ShowcaseMediaStatus.Processing, []),
         };
-
-    private async Task<IReadOnlySet<string>> PublicAlanlarAsync(CancellationToken cancellationToken) =>
-        new HashSet<string>(
-            await context.VehicleFieldSettings
-                .AsNoTracking()
-                .Where(setting => !setting.IsCore && setting.FormState != FieldFormState.Closed)
-                .Where(setting => setting.PublicVisibility == FieldPublicVisibility.Visible)
-                .Select(setting => setting.FieldKey)
-                .ToListAsync(cancellationToken),
-            StringComparer.Ordinal);
 }

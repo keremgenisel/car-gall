@@ -58,20 +58,35 @@ public sealed class ShowcaseDatabase : IAsyncLifetime
             // CASCADE zorunlu: opsiyonel değer tablosu okuma modeline foreign key ile bağlı.
             $"TRUNCATE TABLE {VehicleCatalogDbContext.Schema}.showcase_listings CASCADE");
 
-        await context.Database.ExecuteSqlRawAsync(
-            $"""
-            UPDATE {VehicleCatalogDbContext.Schema}.vehicle_field_settings
-            SET form_state = 2, public_visibility = 1
-            WHERE field_key = 'body_type'
-            """);
+        await ResetSettingsAsync();
+    }
 
-        // `0016a` — parça haritasının ayarı da migration'ın seed ettiği hâle (Opsiyonel + Görünür)
-        // döner; onu değiştiren bir test patlarsa sonrakiler kirli ayarı devralmaz.
+    /// <summary>
+    /// `0030` **D15** — alan ayarı tablosu tohum kümesine EŞİTLENİR: tohumda olmayan satırlar
+    /// silinir (`KarsilastirmaAlanAyariTests`'in `frontend_003_not`'u gibi), üç tohum satırı
+    /// değer ve `version = 1` ile geri kurulur. Ayarı değiştiren her test bunu kendi `finally`
+    /// bloğunda çağırır (şart d, AC-76); assert patlasa da sonraki test tohumu görür.
+    /// </summary>
+    internal async Task ResetSettingsAsync()
+    {
+        await using VehicleCatalogDbContext context = CreateContext();
+
         await context.Database.ExecuteSqlRawAsync(
             $"""
-            UPDATE {VehicleCatalogDbContext.Schema}.vehicle_field_settings
-            SET form_state = 1, public_visibility = 1
-            WHERE field_key = 'paint_change_map'
+            DELETE FROM {VehicleCatalogDbContext.Schema}.vehicle_field_settings
+            WHERE field_key NOT IN ('body_type', 'damage_record_amount', 'paint_change_map');
+
+            INSERT INTO {VehicleCatalogDbContext.Schema}.vehicle_field_settings
+                (field_key, form_state, public_visibility, is_core, version)
+            VALUES
+                ('body_type', 2, 1, TRUE, 1),
+                ('damage_record_amount', 1, 0, FALSE, 1),
+                ('paint_change_map', 1, 1, FALSE, 1)
+            ON CONFLICT (field_key) DO UPDATE SET
+                form_state = EXCLUDED.form_state,
+                public_visibility = EXCLUDED.public_visibility,
+                is_core = EXCLUDED.is_core,
+                version = 1;
             """);
     }
 }

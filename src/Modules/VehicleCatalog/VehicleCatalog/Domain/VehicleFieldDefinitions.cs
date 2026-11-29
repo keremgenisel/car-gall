@@ -40,4 +40,20 @@ internal static class VehicleFieldDefinitions
         ByKey.TryGetValue(fieldKey, out definition!);
 
     internal static IReadOnlyCollection<VehicleFieldDefinition> All => [.. ByKey.Values];
+
+    /// <summary>
+    /// `0030` **D3** — alanın vitrin kanalı var mı: okuma modeline taşınabilen tipler (`0010b`
+    /// D28 + `0016a` D26). TEK karar yeri; yazma ucu, okuma ucunun `canBePublic`'i ve
+    /// `VitrinTipKapisiTests` bunu çağırır (AC-67). Kanalı olmayan alanı "Görünür" yapmak
+    /// sessiz bir yalan olurdu: ayar "görünür" der, vitrin hiçbir şey göstermez.
+    ///
+    /// <para><b>Ayrışma riski (QA 2 BULGU-4):</b> buradaki küme, projektörün GERÇEKTEN taşıdığı kanallarla aynı
+    /// kalmalıdır: `ShowcaseListingProjector.IsLocaleSafeAtRest` (yalnız `LocalizedText`'in metin kanalı) ve
+    /// `PaintChangeRowsOf` (`PartMap`'in tipli kanalı). Buraya yeni bir tip eklenip projektöre kanalı
+    /// eklenmezse yazma ucu "Görünür"e izin verir ama değer okuma modeline hiç inmez. Kararın başka bir yerde
+    /// yeniden kurulmasını `VitrinKanaliKapisiTests` yakalar; projektörün kanalı tipli bir değişiklik olduğu
+    /// için yeni tip yeni bir kart demektir (D1).</para>
+    /// </summary>
+    internal static bool HasShowcaseChannel(FieldValueKind kind) =>
+        kind is FieldValueKind.LocalizedText or FieldValueKind.PartMap;
 }

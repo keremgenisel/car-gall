@@ -93,7 +93,15 @@ internal sealed class VehicleAdminQueries(
         int eksik = metinler.Count(metin =>
             Listing.MissingLocalesOf(metin.Title, metin.Description, locales.Enabled).Count > 0);
 
-        return new VehicleAdminSummaryDto(totalCount, eksik);
+        // `0030` D16 — rozetle AYNI kural (`EksikBilgiVar`), aynı evren. Zorunlu alan yoksa
+        // hiçbir araç eksik değildir; araçlar hiç okunmaz.
+        HashSet<string> zorunlu = await ZorunluOpsiyonelAlanlarAsync(cancellationToken);
+        int eksikBilgi = zorunlu.Count == 0
+            ? 0
+            : (await Evren(includeArchived).AsNoTracking().ToListAsync(cancellationToken))
+                .Count(vehicle => EksikBilgiVar(vehicle, zorunlu));
+
+        return new VehicleAdminSummaryDto(totalCount, eksik, eksikBilgi);
     }
 
     public async Task<VehicleAdminDetailDto?> FindAsync(

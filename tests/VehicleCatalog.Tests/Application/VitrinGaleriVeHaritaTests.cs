@@ -572,7 +572,7 @@ public sealed class VitrinGaleriVeHaritaTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarAsync(FieldFormState.Optional, FieldPublicVisibility.Visible);
+            await database.ResetSettingsAsync();
         }
     }
 

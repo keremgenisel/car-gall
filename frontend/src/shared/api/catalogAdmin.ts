@@ -5,6 +5,9 @@ import type {
   BulkListingOperation,
   BulkListingResult,
   CreateVehicleRequest,
+  FieldFormState,
+  FieldPublicVisibility,
+  FieldSettingAdmin,
   ModelOption,
   PagedResult,
   ReferenceOption,
@@ -31,6 +34,8 @@ import type {
 const ADMIN_VEHICLES = '/api/admin/vehicles'
 const ADMIN_BRANCHES = '/api/admin/branches'
 const ADMIN_VEHICLE_FIELDS = '/api/admin/vehicle-fields'
+/** `0030` **D4** — yalnız Yönetici. Dize yalnız burada; vitrin girişinde geçmez (AC-64). */
+const ADMIN_FIELD_SETTINGS = '/api/admin/catalog/field-settings'
 const REFERENCE = '/api/reference'
 
 /**
@@ -336,4 +341,40 @@ async function terms(
   )
 
   return rows.map((row) => ({ value: row.slug, label: row.label }))
+}
+
+/** `0030` **D4** — "Araç alanları" ekranının listesi: defterdeki opsiyonel alanlar, `fieldKey` sırasıyla. */
+export async function fetchFieldSettings(
+  locale: AppLocale,
+  signal?: AbortSignal,
+): Promise<readonly FieldSettingAdmin[]> {
+  const body = await getJson<{ readonly fields: readonly FieldSettingAdmin[] }>(
+    ADMIN_FIELD_SETTINGS,
+    locale,
+    signal,
+  )
+  return body.fields
+}
+
+/**
+ * `0030` **D4**, **D7** — tek alanın iki ekseni, okunan sürümle. Yanıt satırın yeni hâlidir (yeni
+ * `version` ile); `409` başka bir oturumun değişikliğidir.
+ */
+export async function saveFieldSetting(
+  fieldKey: string,
+  formState: FieldFormState,
+  publicVisibility: FieldPublicVisibility,
+  version: number,
+  locale: AppLocale,
+): Promise<FieldSettingAdmin> {
+  const saved = await sendJson<FieldSettingAdmin>(
+    'PUT',
+    `${ADMIN_FIELD_SETTINGS}/${encodeURIComponent(fieldKey)}`,
+    { formState, publicVisibility, version },
+    locale,
+  )
+  if (saved === null) {
+    throw new Error('field-settings: boş yanıt')
+  }
+  return saved
 }

@@ -271,7 +271,7 @@ public sealed class YonetimListesiTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarDegistirAsync(FieldFormState.Optional);
+            await database.ResetSettingsAsync();
         }
     }
 
@@ -300,7 +300,7 @@ public sealed class YonetimListesiTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarDegistirAsync(FieldFormState.Optional);
+            await database.ResetSettingsAsync();
         }
     }
 
@@ -342,7 +342,7 @@ public sealed class YonetimListesiTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarDegistirAsync(FieldFormState.Optional);
+            await database.ResetSettingsAsync();
         }
 
         VehicleAdminDetailDto? acik = await Sorgu().FindAsync(arac.Id.Value, CancellationToken.None);
