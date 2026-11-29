@@ -271,20 +271,23 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
         Assert.Equal(HttpStatusCode.Created, (await Ac("A sayfası")).StatusCode);
         BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu("Production");
 
-        int once = gunluk.Kuyruk.Count;
-        JsonElement hata = await Hata422Async(await Ac("B\u0000sayfası"));
-        string[] kayitlar = [.. gunluk.Kuyruk.Skip(once)];
+        JsonObject Govde(string baslik) => new()
+        {
+            ["locales"] = new JsonArray(new JsonObject { ["locale"] = "tr", ["title"] = baslik, ["body"] = "x", ["slug"] = slug }),
+        };
+        (HttpRequestMessage istek, string iz) = BaglamaOrtami.Izli(HttpMethod.Post, $"{AdminSurface.RoutePrefix}/content/pages", Json(Govde("B\u0000sayfası")));
+        JsonElement hata = await Hata422Async(await Yonetici.SendAsync(istek));
 
         Assert.Equal("tr.title", hata.GetProperty("fields").GetString());
         Assert.Equal(Gecersiz, hata.GetProperty("tr.title").GetString());
         Assert.False(hata.TryGetProperty("tr.slug", out _));
-        Assert.DoesNotContain(kayitlar, kayit => EfKomutu(kayit, "content."));
+        Assert.DoesNotContain(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, iz) && EfKomutu(kayit, "content."));
 
-        // Olumlu denetim: başlık temizken aynı istek tekillik sorgusunu yapar ve slug_taken döner.
-        once = gunluk.Kuyruk.Count;
-        JsonElement tekil = await Hata422Async(await Ac("B sayfası"));
+        // Olumlu denetim: başlık temizken aynı istek tekillik sorgusunu yapar ve slug_taken döner; süzgeç onu yakalar.
+        (HttpRequestMessage temiz, string temizIz) = BaglamaOrtami.Izli(HttpMethod.Post, $"{AdminSurface.RoutePrefix}/content/pages", Json(Govde("B sayfası")));
+        JsonElement tekil = await Hata422Async(await Yonetici.SendAsync(temiz));
         Assert.Equal("content.slug_taken", tekil.GetProperty("tr.slug").GetString());
-        Assert.Contains(gunluk.Kuyruk.Skip(once), kayit => EfKomutu(kayit, "content."));
+        Assert.Contains(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, temizIz) && EfKomutu(kayit, "content."));
     }
 
     [Fact(DisplayName = "0029/AC-64: içerik başlığı 'Hakkımızda\\t' kabul edilir ve saklanan değer main'deki gibi kırpılmamış")]
@@ -347,17 +350,17 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
         HttpResponseMessage var = await Yonetici.PostAsJsonAsync(kok, new { canonicalName = "Toyota", displayNames = new Dictionary<string, string>() });
         Assert.True(var.IsSuccessStatusCode || var.StatusCode == HttpStatusCode.UnprocessableEntity, await var.Content.ReadAsStringAsync());
         BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu("Production");
-        int once = gunluk.Kuyruk.Count;
+        (HttpRequestMessage istek, string iz) = BaglamaOrtami.Izli(HttpMethod.Post, kok, Json(new JsonObject { ["canonicalName"] = "Toyota\u0001", ["displayNames"] = new JsonObject() }));
 
-        JsonElement hata = await Hata422Async(await Yonetici.PostAsJsonAsync(kok, new { canonicalName = "Toyota\u0001", displayNames = new Dictionary<string, string>() }));
+        JsonElement hata = await Hata422Async(await Yonetici.SendAsync(istek));
 
         Assert.Equal(Gecersiz, hata.GetProperty("errorCode").GetString());
-        Assert.DoesNotContain(gunluk.Kuyruk.Skip(once), kayit => EfKomutu(kayit, "vehicle_reference."));
+        Assert.DoesNotContain(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, iz) && EfKomutu(kayit, "vehicle_reference."));
 
-        // Olumlu denetim: yasaksız yeni ad aynı günlükte marka sorgusunu bırakır.
-        int sonra = gunluk.Kuyruk.Count;
-        await Yonetici.PostAsJsonAsync(kok, new { canonicalName = Benzersiz("Marka"), displayNames = new Dictionary<string, string>() });
-        Assert.Contains(gunluk.Kuyruk.Skip(sonra), kayit => EfKomutu(kayit, "vehicle_reference."));
+        // Olumlu denetim: yasaksız yeni ad aynı süzgeçte marka sorgusunu bırakır.
+        (HttpRequestMessage temiz, string temizIz) = BaglamaOrtami.Izli(HttpMethod.Post, kok, Json(new JsonObject { ["canonicalName"] = Benzersiz("Marka"), ["displayNames"] = new JsonObject() }));
+        await Yonetici.SendAsync(temiz);
+        Assert.Contains(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, temizIz) && EfKomutu(kayit, "vehicle_reference."));
     }
 
     // ----- Identity (AC-19, AC-20, AC-65) -----
@@ -727,20 +730,23 @@ public sealed class PanelDogrulamaTests(BaglamaOrtami ortam) : IClassFixture<Bag
     {
         HttpClient ziyaretci = ortam.Ziyaretci(ortamAdi);
         BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu(ortamAdi);
-        int once = gunluk.Kuyruk.Count;
+        List<string> izler = [];
 
         foreach (string adres in new[] { "/api/content/pages/%01x?locale=tr", "/api/catalog/showcase-listings/%01x?locale=tr", "/tr/%01", "/tr/cars/%01x" })
         {
-            HttpResponseMessage yanit = await ziyaretci.GetAsync(new Uri(adres, UriKind.Relative));
+            (HttpRequestMessage istek, string iz) = BaglamaOrtami.Izli(HttpMethod.Get, adres);
+            izler.Add(iz);
+            HttpResponseMessage yanit = await ziyaretci.SendAsync(istek);
             Assert.True(yanit.StatusCode == HttpStatusCode.NotFound, $"{adres}: {(int)yanit.StatusCode}");
         }
 
-        Assert.DoesNotContain(gunluk.Kuyruk.Skip(once), kayit => EfKomutu(kayit, "content.", "vehicle_catalog."));
+        // Yalnız BU isteklerin kayıtları (#153): arka plan servisinin aynı anda yaptığı sorgu sayılmaz.
+        Assert.DoesNotContain(gunluk.Kuyruk, kayit => izler.Any(iz => BaglamaOrtami.IstegeAit(kayit, iz)) && EfKomutu(kayit, "content.", "vehicle_catalog."));
 
-        // Olumlu denetim: aynı günlük, geçerli karakterli bir slug'ın sorgusunu YAKALIYOR (ölçü boş geçmiyor).
-        int sonra = gunluk.Kuyruk.Count;
-        Assert.Equal(HttpStatusCode.NotFound, (await ziyaretci.GetAsync(new Uri("/api/content/pages/olmayan-sayfa?locale=tr", UriKind.Relative))).StatusCode);
-        Assert.Contains(gunluk.Kuyruk.Skip(sonra), kayit => EfKomutu(kayit, "content."));
+        // Olumlu denetim: aynı süzgeç, geçerli karakterli bir slug isteğinin sorgusunu YAKALIYOR (ölçü boş geçmiyor).
+        (HttpRequestMessage olumlu, string olumluIz) = BaglamaOrtami.Izli(HttpMethod.Get, "/api/content/pages/olmayan-sayfa?locale=tr");
+        Assert.Equal(HttpStatusCode.NotFound, (await ziyaretci.SendAsync(olumlu)).StatusCode);
+        Assert.Contains(gunluk.Kuyruk, kayit => BaglamaOrtami.IstegeAit(kayit, olumluIz) && EfKomutu(kayit, "content."));
     }
 
     private static bool EfKomutu(string kayit, params string[] semalar) =>

@@ -358,6 +358,23 @@ public sealed class BaglamaOrtami : IAsyncLifetime
 
     internal IServiceProvider Hizmetler(string ortam) => hostlar[ortam].Fabrika.Services;
 
+    /// <summary>
+    /// `0029` AC-67 aralıklı kırmızısı (#153) — "bu istekte EF komutu yok" ölçüsü bir ZAMAN PENCERESİNE değil
+    /// İSTEĞİN KENDİSİNE bakar. İstek bilinen bir TraceId ile (`traceparent`) gönderilir; Host'un istek kapsamı
+    /// her kayda `TraceId:` yazar ve yalnız o kayıtlar sayılır. Pencere ölçüsü aynı anda koşan arka plan
+    /// servisinin (outbox dağıtıcısı gibi) sorgusunu isteğe ait sanıyordu (CI run `46269881760`, deneme 1).
+    /// </summary>
+    internal static (HttpRequestMessage Istek, string Iz) Izli(HttpMethod metot, string adres, HttpContent? govde = null)
+    {
+        string iz = System.Diagnostics.ActivityTraceId.CreateRandom().ToHexString();
+        HttpRequestMessage istek = new(metot, new Uri(adres, UriKind.Relative)) { Content = govde };
+        istek.Headers.Add("traceparent", $"00-{iz}-{System.Diagnostics.ActivitySpanId.CreateRandom().ToHexString()}-01");
+        return (istek, iz);
+    }
+
+    /// <summary>Kayıt verilen isteğin kapsamında mı (<see cref="Izli"/>).</summary>
+    internal static bool IstegeAit(string kayit, string iz) => kayit.Contains($"TraceId:{iz}", StringComparison.Ordinal);
+
     /// <summary>`Microsoft.AspNetCore.Hosting.Diagnostics` kaydı (istek başlangıcı/bitişi): URL'yi sorgu dizesiyle yazar.</summary>
     internal static bool IstekGunluguMu(string kayit) =>
         kayit.Split(' ', 3) is [_, "Microsoft.AspNetCore.Hosting.Diagnostics", _];
