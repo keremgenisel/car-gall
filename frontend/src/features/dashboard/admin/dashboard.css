@@ -64,14 +64,14 @@
   text-decoration: none;
 }
 
-.dashboard__row:hover .dashboard__row-name,
-.dashboard__row:focus-visible .dashboard__row-name {
-  text-decoration: underline;
-}
-
 .dashboard__row-name {
   overflow-wrap: anywhere;
   font-weight: var(--font-weight-semibold);
+}
+
+.dashboard__row:hover .dashboard__row-name,
+.dashboard__row:focus-visible .dashboard__row-name {
+  text-decoration: underline;
 }
 
 .dashboard__row-meta {
