@@ -109,76 +109,67 @@ public sealed class MetinKuraliTests
         Assert.Equal(deger, sonuc.Trimmed);
     }
 
-    [Fact(DisplayName = "0029/AC-58 (PM şartı (d)): 1 000 000 karakter, son karakteri NUL → hata; ısınmadan sonra tek çağrı < 1 sn; 7 tekrarın en küçüğüyle (tekrar başına 8 çağrı) 2 000 000 ≤ 3 × 1 000 000")]
-    public void Dogrusal()
+    [Fact(DisplayName = "0029/AC-58 (PM şartı (d)): 4 000 000 karakter, son karakteri NUL → hata; ısınmadan sonra 3 tekrarın en küçüğü < 1 sn; 5 sn'de bitmeyen ölçü kırmızı")]
+    public async Task Dogrusal()
     {
-        string bir = new string('a', 999_999) + "\u0000";
-        string iki = new string('a', 1_999_999) + "\u0000";
-        Assert.Equal(TextRule.InvalidCharacters, TextRule.Check(bir, TextKind.MultiLine).Error);
+        string deger = new string('a', 3_999_999) + "\u0000";
 
-        DogrusalOlc(bir, iki);
+        TextCheck sonuc = await SinirliOlcAsync(deger);
+
+        Assert.Equal(TextRule.InvalidCharacters, sonuc.Error);
     }
 
-    [Fact(DisplayName = "0029/AC-58 (QA 2 notu, başarı yolu): 1 000 000 karakter, CRLF ve tek CR'li, yasaksız → geçerli ve CR'siz; ısınmadan sonra tek çağrı < 1 sn; 7 tekrarın en küçüğüyle (tekrar başına 8 çağrı) 2 000 000 ≤ 3 × 1 000 000")]
-    public void Dogrusal_basari()
+    [Fact(DisplayName = "0029/AC-58 (QA 2 notu, başarı yolu): 4 000 000 karakter, CRLF ve tek CR'li, yasaksız → geçerli ve CR'siz; ısınmadan sonra 3 tekrarın en küçüğü < 1 sn; 5 sn'de bitmeyen ölçü kırmızı")]
+    public async Task Dogrusal_basari()
     {
-        static string Metin(int uzunluk)
-        {
-            const string Parca = "Bağdat Cad.\r\nNo:5\rKat 2\t";
-            return string.Concat(Enumerable.Repeat(Parca, (uzunluk / Parca.Length) + 1))[..uzunluk];
-        }
+        const string Parca = "Bağdat Cad.\r\nNo:5\rKat 2\t";
+        string deger = string.Concat(Enumerable.Repeat(Parca, (4_000_000 / Parca.Length) + 1))[..4_000_000];
 
-        string bir = Metin(1_000_000);
-        string iki = Metin(2_000_000);
-        TextCheck sonuc = TextRule.Check(bir, TextKind.MultiLine);
+        TextCheck sonuc = await SinirliOlcAsync(deger);
+
         Assert.True(sonuc.IsValid);
         Assert.DoesNotContain('\r', sonuc.Normalized);
-
-        DogrusalOlc(bir, iki);
     }
 
     /// <summary>
-    /// AC-58 ölçüsü (PM kararı 2026-11-29, #150): her tekrar kuralı <see cref="IcDongu"/> kez çağırır ki ölçülen
-    /// süre 10 ms ölçeğinde kalmasın; oran 7 tekrarın <b>en küçüğüyle</b> kurulur — mikro ölçümde gürültü
-    /// yalnız süre ekler, en küçük değer gürültüye en dayanıklı tahmindir. 1 sn kaba eşiği tek çağrı içindir.
+    /// AC-58 ölçüsü (Proje Yöneticisi kararı 2026-11-29, AP-08; #151 yetmedi): <b>tek ölçüt, büyük girdide
+    /// mutlak üst sınır.</b> Oran (2M / 1M) kaldırıldı: duvar saatiyle oran CI runner'ında sistematik olarak
+    /// kırılgandı — en küçük değerle bile 2M çağrısı ~32 ms, 1M ~10 ms ölçüldü (3,1–3,2×); önbellek etkisi
+    /// doğrusal kodun 2×'ini 3×'e çıkarıyordu. Doğrusal kural 4M'de CI'da ~40 ms sürer; O(n²) kural saatler
+    /// sürer. Aradaki fark büyüklük mertebeleridir, gürültü kapatamaz.
+    ///
+    /// <para>Kuralın İLK çağrısı (sonucu döner ve testin doğruluk iddiası onu okur), ısınma ve ölçü ayrı bir
+    /// görevde koşar; 5 sn'de bitmezse test kırmızı verir. O(n²) kod testi asılı bırakmaz (arka plandaki çağrı
+    /// süreç sonunda biter). Doğruluk çağrısı görevin dışında kalsaydı O(n²) kod onu da beklerdi (ölçüldü:
+    /// test başına ~4 dk 45 sn).</para>
     /// </summary>
-    private static void DogrusalOlc(string bir, string iki)
+    private static async Task<TextCheck> SinirliOlcAsync(string deger)
     {
-        for (int i = 0; i < 3; i++)
+        Task<(TextCheck Sonuc, double Sure)> olcum = Task.Run(() =>
         {
-            TextRule.Check(bir, TextKind.MultiLine);
-            TextRule.Check(iki, TextKind.MultiLine);
-        }
+            TextCheck ilk = TextRule.Check(deger, TextKind.MultiLine);
 
-        double birEnKucuk = EnKucuk(bir);
-        double ikiEnKucuk = EnKucuk(iki);
-        Assert.True(birEnKucuk / IcDongu < 1000, $"1M tek çağrı {birEnKucuk / IcDongu} ms");
-        Assert.True(
-            ikiEnKucuk <= 3 * Math.Max(birEnKucuk, 0.05),
-            $"2M {ikiEnKucuk} ms, 1M {birEnKucuk} ms ({IcDongu} çağrı, 7 tekrarın en küçüğü)");
-
-        static double EnKucuk(string deger)
-        {
             double enKucuk = double.MaxValue;
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 3; i++)
             {
                 // Önceki tekrarın ayırdığı büyük dize bu tekrarın ölçüsüne GC olarak girmesin (CI'da ölçüldü).
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
                 long once = Stopwatch.GetTimestamp();
-                for (int j = 0; j < IcDongu; j++)
-                {
-                    TextRule.Check(deger, TextKind.MultiLine);
-                }
-
+                TextRule.Check(deger, TextKind.MultiLine);
                 enKucuk = Math.Min(enKucuk, Stopwatch.GetElapsedTime(once).TotalMilliseconds);
             }
 
-            return enKucuk;
-        }
-    }
+            return (ilk, enKucuk);
+        });
 
-    private const int IcDongu = 8;
+        Task bitti = await Task.WhenAny(olcum, Task.Delay(TimeSpan.FromSeconds(5)));
+        Assert.True(bitti == olcum, "4M karakterlik ölçü 5 sn'de bitmedi (doğrusal değil)");
+
+        (TextCheck sonuc, double sure) = await olcum;
+        Assert.True(sure < 1000, $"4M tek çağrı {sure} ms (3 tekrarın en küçüğü)");
+        return sonuc;
+    }
 
     [Fact(DisplayName = "0029 (QA 2 BULGU-4): istemci anahtarı alan anahtarına yalnız temizse girer — yasak karakter, kenar boşluğu ya da boş anahtarda genel alan")]
     public void Temiz_anahtar()
