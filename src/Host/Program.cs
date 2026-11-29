@@ -220,6 +220,20 @@ builder.Services.AddMedia(new MediaSetup(
 // istisna metni ziyaretçiye giderdi.
 builder.Services.AddProblemDetails();
 
+// `0029` **D8** · **D9** — bağlama hataları her ortamda istisna olarak fırlar ve TEK yerde `422`'ye çevrilir:
+// Development'ta `500`, üretimde boş gövdeli `400` farkı kalkar. Çerçevenin "unhandled exception" kaydı bu
+// çeviriyle işlenen istisna için açıkça bastırılır (P0-3: .NET 10 varsayılanına güvenilmez); kayıt yalnız
+// uç ve alanı taşır (PM şartı (a)).
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+builder.Services.AddExceptionHandler<CarGallery.Host.Errors.BindingErrorHandler>();
+// `0029` AC-54 (AP-08; QA 2 BULGU-1) — çerçevenin istek günlüğü URL'yi SORGU DİZESİYLE yazar; talep formu
+// anonimdir. Kategori HER sağlayıcı için Warning'e sabitlenir: sağlayıcısız bir `AddFilter`, sağlayıcıya özgü
+// bir yapılandırma kuralı (`Logging:Console:LogLevel:Microsoft.AspNetCore`) karşısında değerlendirilmiyordu.
+// Önekle açılamaz; yalnız tam kategori adıyla bilerek açılır (sonucu `docs/deploy.md`'de).
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IPostConfigureOptions<Microsoft.Extensions.Logging.LoggerFilterOptions>, CarGallery.Host.Errors.RequestLogSuppression>();
+builder.Services.Configure<ExceptionHandlerOptions>(options => options.SuppressDiagnosticsCallback = context =>
+    CarGallery.Host.Errors.BindingErrorHandler.Handles(context.HttpContext, context.Exception));
+
 // frontend-002 — kuruluma özel tema. Dört durum AYRIDIR (C5) ve yalnız birincisi sessiz:
 // tema hiç verilmezse varsayılan palet çalışır; kısmi tema, tanınmayan anahtar, biçime
 // uymayan değer ve kontrastı yetersiz tema uygulamayı HİÇ ayağa kaldırmaz.

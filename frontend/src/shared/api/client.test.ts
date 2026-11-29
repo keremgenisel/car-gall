@@ -77,3 +77,40 @@ describe('sendJson — gövdesiz 2xx', () => {
     ).rejects.toBeInstanceOf(ApiError)
   })
 })
+
+describe('0029 D10 — okunamayan gövde', () => {
+  it("AC-43: request.invalid_body ApiError'ında field ve parameters.field yok (alan hatasına çevrilemez)", async () => {
+    const govde = JSON.stringify({
+      type: 'about:blank',
+      status: 422,
+      errorCode: 'request.invalid_body',
+      field: 'addresses.tr',
+      traceId: 'iz',
+    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(yanit(422, govde, 'application/problem+json')))
+
+    const hata = await sendJson('PUT', '/api/admin/dealership/branches/x', {}, 'tr').catch(
+      (cause: unknown) => cause,
+    )
+
+    expect(hata).toBeInstanceOf(ApiError)
+    expect((hata as ApiError).errorCode).toBe('request.invalid_body')
+    expect((hata as ApiError).field).toBeNull()
+    expect((hata as ApiError).parameters['field']).toBeUndefined()
+  })
+
+  it('başka koddaki field korunur (bugünkü davranış)', async () => {
+    const govde = JSON.stringify({
+      status: 422,
+      errorCode: 'text.invalid_characters',
+      field: 'canonicalName',
+    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(yanit(422, govde, 'application/problem+json')))
+
+    const hata = (await sendJson('POST', '/api/admin/reference/brands', {}, 'tr').catch(
+      (cause: unknown) => cause,
+    )) as ApiError
+
+    expect(hata.field).toBe('canonicalName')
+  })
+})

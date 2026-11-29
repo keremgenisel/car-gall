@@ -9,7 +9,9 @@ import {
 } from '../../../shared/api/catalogAdmin'
 import type { BranchSummary, ReferenceOption } from '../../../shared/api/types'
 import { adminPath } from '../../../shared/lib/route'
-import { Button, Card, ErrorState, Field, Skeleton } from '../../../shared/ui'
+import { Button, Card, ErrorState, Skeleton } from '../../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../../shared/ui/PanelField'
 import { BrandModelFields } from './BrandModelFields'
 import { VehicleSelect } from './VehicleSelect'
 import {
@@ -293,7 +295,7 @@ export function VehicleFormPage() {
             onChange={(drivetrainType) => setValues({ ...values, drivetrainType })}
           />
 
-          <Field
+          <PanelField
             id="vehicle-model-year"
             label={t('vehicle.form.field.modelYear')}
             type="number"
@@ -302,7 +304,7 @@ export function VehicleFormPage() {
             onChange={(modelYear) => setValues({ ...values, modelYear })}
           />
 
-          <Field
+          <PanelField
             id="vehicle-mileage"
             label={t('vehicle.form.field.mileage')}
             type="number"
@@ -311,7 +313,7 @@ export function VehicleFormPage() {
             onChange={(mileageKilometers) => setValues({ ...values, mileageKilometers })}
           />
 
-          <Field
+          <PanelField
             id="vehicle-color"
             label={t('vehicle.form.field.color')}
             hint={t('vehicle.form.field.color.hint')}
@@ -320,7 +322,7 @@ export function VehicleFormPage() {
             onChange={(color) => setValues({ ...values, color })}
           />
 
-          <Field
+          <PanelField
             id="vehicle-vin"
             label={t('vehicle.form.field.vin')}
             hint={t('vehicle.form.field.vin.hint')}
@@ -350,7 +352,7 @@ export function VehicleFormPage() {
           </div>
 
           {values.priceOnRequest ? null : (
-            <Field
+            <PanelField
               id="vehicle-price"
               label={t('vehicle.form.field.price')}
               type="number"

@@ -4,7 +4,9 @@ import { ApiError } from '../../shared/api/client'
 import { addStaff } from '../../shared/api/identity'
 import { STAFF_ROLES, type AddStaffRequest, type StaffRole } from '../../shared/api/types'
 import { SUPPORTED_LOCALES } from '../../shared/lib/locale'
-import { Button, Card, Field } from '../../shared/ui'
+import { Button, Card } from '../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../shared/ui/PanelField'
 import { messageKeyFor } from './loginFormState'
 
 const EMPTY: AddStaffRequest = {
@@ -65,7 +67,7 @@ export function AddStaffForm({ onAdded }: { readonly onAdded: () => void }) {
       ) : null}
 
       <form className="admin-form" onSubmit={onSubmit} noValidate>
-        <Field
+        <PanelField
           id="staff-name"
           label={t('staff.add.field.displayName')}
           value={values.displayName}
@@ -73,7 +75,7 @@ export function AddStaffForm({ onAdded }: { readonly onAdded: () => void }) {
           onChange={(displayName) => setValues({ ...values, displayName })}
         />
 
-        <Field
+        <PanelField
           id="staff-login"
           label={t('staff.add.field.loginId')}
           type="email"
@@ -82,7 +84,7 @@ export function AddStaffForm({ onAdded }: { readonly onAdded: () => void }) {
           onChange={(loginId) => setValues({ ...values, loginId })}
         />
 
-        <Field
+        <PanelField
           id="staff-password"
           label={t('staff.add.field.initialPassword')}
           type="password"

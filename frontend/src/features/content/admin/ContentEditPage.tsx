@@ -11,7 +11,8 @@ import {
 import { ApiError } from '../../../shared/api/client'
 import { adminPath } from '../../../shared/lib/route'
 import { Badge, Button, Dialog, EmptyState, ErrorState, Skeleton } from '../../../shared/ui'
-import { fieldErrorKey, fieldErrorsOf, isConflict } from './contentErrors'
+import { fieldErrorKey, fieldErrorsOf, isConflict, failedKey } from './contentErrors'
+import { cleanInputValue, cleanLoaded } from '../../../shared/lib/cleanText'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -23,7 +24,7 @@ type Banner =
   | { readonly kind: 'none' }
   | { readonly kind: 'saved' }
   | { readonly kind: 'conflict' }
-  | { readonly kind: 'failed' }
+  | { readonly kind: 'failed'; readonly messageKey: string }
 
 /**
  * `0017` R1–R10 — bir içerik sayfasının panel düzenlemesi. Her etkin dil kendi alanında;
@@ -48,11 +49,12 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
       .then((page) => {
         setLoad({ kind: 'ready', page })
         setTexts(
+          // `0029` D11 · D12 — kayıtlı değer forma yüklenirken temizlenir.
           page.locales.map(({ locale: l, title, body, slug }) => ({
             locale: l,
-            title,
-            body,
-            slug,
+            title: cleanLoaded(title, 'singleLine'),
+            body: cleanLoaded(body, 'multiLine'),
+            slug: cleanLoaded(slug, 'singleLine'),
           })),
         )
       })
@@ -149,7 +151,11 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
       } else {
         const fields = fieldErrorsOf(cause)
         setErrors(fields)
-        setBanner(Object.keys(fields).length === 0 ? { kind: 'failed' } : { kind: 'none' })
+        setBanner(
+          Object.keys(fields).length === 0
+            ? { kind: 'failed', messageKey: failedKey(cause) }
+            : { kind: 'none' },
+        )
       }
     } finally {
       setBusy(false)
@@ -188,7 +194,7 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
       ) : null}
       {banner.kind === 'failed' ? (
         <div className="admin-form__error" role="alert" data-testid="content-save-failed">
-          <p className="admin-form__error-body">{t('content.edit.failed')}</p>
+          <p className="admin-form__error-body">{t(banner.messageKey)}</p>
         </div>
       ) : null}
       {banner.kind === 'saved' ? (
@@ -233,7 +239,9 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
                     className="admin-form__control"
                     dir="auto"
                     value={text.title}
-                    onChange={(event) => update(text.locale, { title: event.target.value })}
+                    onChange={(event) =>
+                      update(text.locale, { title: cleanInputValue(event.target) })
+                    }
                   />
                 )}
               </Field>
@@ -254,7 +262,9 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
                     className="admin-form__control"
                     dir="ltr"
                     value={text.slug}
-                    onChange={(event) => update(text.locale, { slug: event.target.value })}
+                    onChange={(event) =>
+                      update(text.locale, { slug: cleanInputValue(event.target) })
+                    }
                   />
                 )}
               </Field>
@@ -272,7 +282,9 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
                     dir="auto"
                     rows={10}
                     value={text.body}
-                    onChange={(event) => update(text.locale, { body: event.target.value })}
+                    onChange={(event) =>
+                      update(text.locale, { body: cleanInputValue(event.target) })
+                    }
                   />
                 )}
               </Field>
@@ -344,7 +356,11 @@ export function ContentEditPage({ pageId }: { readonly pageId: string }) {
                   await deletePage(page.id, page.version, locale)
                   window.location.assign(adminPath('content'))
                 } catch (cause) {
-                  setBanner(isConflict(cause) ? { kind: 'conflict' } : { kind: 'failed' })
+                  setBanner(
+                    isConflict(cause)
+                      ? { kind: 'conflict' }
+                      : { kind: 'failed', messageKey: failedKey(cause) },
+                  )
                   setReload((value) => value + 1)
                 }
               }}
@@ -376,7 +392,7 @@ function Field({
     readonly 'aria-describedby': string | undefined
   }) => React.ReactNode
 }) {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
   const describedBy = [
     hint === undefined ? null : `${id}-hint`,
     error === undefined ? null : `${id}-error`,
@@ -401,7 +417,7 @@ function Field({
       )}
       {error === undefined ? null : (
         <span className="admin-form__field-error" id={`${id}-error`} data-testid={`${id}-error`}>
-          {t(fieldErrorKey(error))}
+          {t(fieldErrorKey(error, locale))}
         </span>
       )}
     </div>

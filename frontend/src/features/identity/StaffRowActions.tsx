@@ -8,7 +8,9 @@ import {
   resetStaffTwoFactor,
 } from '../../shared/api/identity'
 import { STAFF_ROLES, type StaffListItem, type StaffRole } from '../../shared/api/types'
-import { Button, Field } from '../../shared/ui'
+import { Button } from '../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../shared/ui/PanelField'
 import { ConfirmDialog } from './ConfirmDialog'
 import { passwordFormError, rejectionFor, type StaffAction } from './staffActionState'
 
@@ -279,7 +281,7 @@ export function StaffRowActions({
         >
           <p dir="auto">{t('staff.confirm.password.body', { name: member.displayName })}</p>
 
-          <Field
+          <PanelField
             id="reset-password-new"
             label={t('staff.confirm.password.field.new')}
             type="password"
@@ -289,7 +291,7 @@ export function StaffRowActions({
             onChange={(value) => setPassword((current) => ({ ...current, value }))}
           />
 
-          <Field
+          <PanelField
             id="reset-password-confirm"
             label={t('staff.confirm.password.field.confirm')}
             type="password"

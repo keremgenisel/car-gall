@@ -167,6 +167,24 @@ Domain → (hiçbir şey; yalnızca BuildingBlocks primitive'leri)
   kullanıcının adı, rolü ve dili dönmez — aksi hâlde yarım geçilmiş bir kimlik doğrulama,
   tam bir kimlik ifşası olurdu. *(Spec `0013` / D15, Takım Yöneticisi onayı 2026-10-15.)*
 
+- **Okunamayan gövde `422` `request.invalid_body`'dir.** Minimal API'nin bağlama hatası (bozuk JSON,
+  tip uyuşmazlığı, boş gövde, eksik zorunlu sorgu parametresi) **her ortamda** aynı biçimde Host'ta
+  çevrilir: `{type, status, errorCode, field?, traceId}`, `application/problem+json`; `title` ve `detail`
+  yok. `field` bağlanamayan değerin JSON yoludur (`specialHours.0.from`); yol gövdenin tipiyle yürünür ve **sözlük anahtarı (istemciden gelir) yazılmaz**, yol ilk sözlük segmentinde kesilir (`openingHours.X` → `openingHours`). Sonuç yalnız
+  `^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)*$` ve ≤ 128 karakterse yazılır; istek değeri gövdeye ve
+  günlüğe hiçbir yoldan girmez. `415` ve `413` bu koda toplanmaz. Uç bu kodu **alan hatasına çevirmez**:
+  her form genel satırında "gönderilen bilgi okunamadı" der (`field` geliştirici ve günlük içindir).
+  *(Spec `0029` / D8, D9, D10.)*
+- **Metin kuralı: `text.invalid_characters`.** Panelin ve vitrin formlarının her metin alanı modülün
+  kapısında `BuildingBlocks/Text/TextRule`'dan geçer: C0 (U+0000–U+001F), DEL, C1 (U+0080–U+009F) ve
+  eşleşmeyen yarım vekil yasaktır; çok satırlı alanda sekme, LF ve CR serbesttir (CR → LF), tek satırlı
+  alanda yalnız kenarda (kırpılır). Yalnız boşluk/biçim karakteri (ve Hangul doldurucusu, Braille
+  boşluğu) olan değer **boştur**. Kural uzunluk ve zorunluluktan **önce**, veritabanından önce koşar;
+  biçimli alanda (telefon, e-posta) önce alanın kendi ayrıştırıcısı. Hata, modülün bugünkü alan
+  biçimiyle döner (yanıtta karakter, konum ya da sayı yok). Sunucu temizlemez, reddeder; panel
+  yapıştırılan ve yüklenen metni temizler (`shared/lib/cleanText`). Parola kural dışıdır.
+  *(Spec `0029` / D1–D7, D11.)*
+
 **`errorCode` adlandırması:** `<alan>.<durum>[.<ayrıntı>]`, hepsi snake_case, nokta ayraçlı.
 Kod bir kez yayınlandıktan sonra **anlamı değişmez**; gerekirse yeni kod eklenir.
 

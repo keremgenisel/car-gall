@@ -108,7 +108,7 @@ export function toRequest(
  * kodun kendisi ziyaretçiye ASLA gösterilmez (docs/frontend.md § 3.1, AC-39).
  */
 export function messageKeyFor(errorCode: string, catalogKeys: readonly string[]): string {
-  const candidate = `lead.error.${errorCode.replace(/^lead\./, '')}`
+  const candidate = `lead.error.${errorCode.replace(/^lead\./, '').replace(/\./g, '_')}`
 
   return catalogKeys.includes(candidate) ? candidate : 'lead.error.generic'
 }

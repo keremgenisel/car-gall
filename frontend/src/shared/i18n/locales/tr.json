@@ -91,6 +91,8 @@
   "lead.error.title": "Talebiniz gönderilemedi",
   "lead.error.retry": "Tekrar dene",
   "lead.error.generic": "Talebiniz şu anda gönderilemedi. Girdiğiniz bilgiler duruyor; lütfen tekrar deneyin.",
+  "lead.error.text_invalid_characters": "Bu alanda görünmeyen, izin verilmeyen bir karakter var. Metni yeniden yazın.",
+  "lead.error.request_invalid_body": "Gönderilen bilgi okunamadı. Sayfayı yenileyip yeniden deneyin.",
   "lead.error.listing_unavailable": "Bu araç artık vitrinde değil, bu yüzden talebiniz alınamadı. Girdiğiniz bilgiler duruyor; vitrindeki diğer araçlara göz atabilirsiniz.",
   "lead.error.listing_unavailable.action": "Vitrine dön",
   "lead.error.listing_reserved": "Bu araç rezerve edildiği için talep alınmıyor. Vitrindeki diğer araçlara göz atabilirsiniz.",

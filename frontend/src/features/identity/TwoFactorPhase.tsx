@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useLocale } from '../../app/localeContext'
 import { ApiError } from '../../shared/api/client'
 import { discardPendingLogin, verifyTwoFactor } from '../../shared/api/identity'
-import { Button, Field } from '../../shared/ui'
+import { Button } from '../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../shared/ui/PanelField'
 import { LoginError } from './states/LoginError'
 import { LoginLocked } from './states/LoginLocked'
 import { shouldShowLockHint } from './loginFormState'
@@ -103,7 +105,7 @@ export function TwoFactorPhase({
       {shouldShowLockHint(failedAttempts) ? <LoginLocked /> : null}
 
       <form className="admin-form" onSubmit={onSubmit} noValidate>
-        <Field
+        <PanelField
           id="two-factor-code"
           label={
             input === 'code' ? t('login.twoFactor.field.code') : t('login.twoFactor.field.recovery')

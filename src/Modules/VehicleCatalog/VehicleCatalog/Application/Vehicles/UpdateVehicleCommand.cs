@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.VehicleCatalog.Application.Projection;
 using CarGallery.Modules.VehicleCatalog.Domain;
@@ -98,7 +99,9 @@ internal sealed class UpdateVehicleCommand(
             return Result.Failure(price.Error);
         }
 
-        Result<LocalizedText> title = rules.BuildListingText(request.ListingTitle, VehicleFieldNames.ListingTitle);
+        // `0029` D6 — başlık tek satırlı, açıklama çok satırlı; uzunluk dil başına (D10, AC-23).
+        Result<LocalizedText> title = rules.BuildListingText(
+            request.ListingTitle, VehicleFieldNames.ListingTitle, TextKind.SingleLine, Listing.MaximumTitleLength);
 
         if (title.IsFailure)
         {
@@ -106,7 +109,8 @@ internal sealed class UpdateVehicleCommand(
         }
 
         Result<LocalizedText> description =
-            rules.BuildListingText(request.ListingDescription, VehicleFieldNames.ListingDescription);
+            rules.BuildListingText(
+                request.ListingDescription, VehicleFieldNames.ListingDescription, TextKind.MultiLine, Listing.MaximumDescriptionLength);
 
         if (description.IsFailure)
         {
@@ -292,13 +296,13 @@ internal sealed class UpdateVehicleCommand(
             if (!VehicleFieldDefinitions.TryGet(input.FieldKey, out VehicleFieldDefinition definition))
             {
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
-                    Error.With(VehicleErrors.FieldNotDeclared, "field", input.FieldKey));
+                    Error.With(VehicleErrors.FieldNotDeclared, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
             }
 
             if (!settings.TryGetValue(input.FieldKey, out FieldFormState state) || state is FieldFormState.Closed)
             {
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
-                    Error.With(VehicleErrors.FieldClosed, "field", input.FieldKey));
+                    Error.With(VehicleErrors.FieldClosed, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
             }
 
             if (definition.Kind is FieldValueKind.PartMap)
@@ -318,8 +322,11 @@ internal sealed class UpdateVehicleCommand(
 
             if (value.IsFailure)
             {
+                // `0029` D5 — metin kuralının hatası kendi kodu ve alanıyla (dil başına alanda `locale`) döner.
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
-                    Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
+                    value.Error.Code == TextRule.InvalidCharacters
+                        ? value.Error
+                        : Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
             }
 
             resolved.Add((input.FieldKey, value.Value));
@@ -337,7 +344,7 @@ internal sealed class UpdateVehicleCommand(
     {
         if (input.PartMap is null || input.Value is not null || input.Values is not null)
         {
-            return Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
+            return Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
         }
 
         if (input.PartMap.Count == 0)
@@ -357,10 +364,10 @@ internal sealed class UpdateVehicleCommand(
                 PaintChangeMap.Incomplete,
                 new Dictionary<string, string>
                 {
-                    ["field"] = input.FieldKey,
+                    ["field"] = TextRule.KeyOr(input.FieldKey, "optionalValues"),
                     ["parts"] = map.Error.Parameters!["parts"],
                 }))
-            : Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
+            : Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
     }
 
     private Result<OptionalFieldValue> Resolve(VehicleFieldDefinition definition, OptionalFieldInput input)
@@ -385,8 +392,16 @@ internal sealed class UpdateVehicleCommand(
                 : Result.Success(OptionalFieldValue.OfLocalizedText(localized.Value));
         }
 
-        return input.Value is null
-            ? Result.Failure<OptionalFieldValue>(new Error(OptionalFieldValue.KindMismatch))
-            : OptionalFieldValue.Parse(definition.Kind, input.Value, rules.Currency);
+        if (input.Value is null)
+        {
+            return Result.Failure<OptionalFieldValue>(new Error(OptionalFieldValue.KindMismatch));
+        }
+
+        // P3 — değerin kendi ayrıştırıcısı önce; kabul ettiği değer yasak karakter taşıyorsa kural reddeder.
+        Result<OptionalFieldValue> parsed = OptionalFieldValue.Parse(definition.Kind, input.Value, rules.Currency);
+
+        return parsed.IsSuccess && TextRule.Check(input.Value, TextKind.SingleLine).Error is string invalid
+            ? Result.Failure<OptionalFieldValue>(Error.With(invalid, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")))
+            : parsed;
     }
 }

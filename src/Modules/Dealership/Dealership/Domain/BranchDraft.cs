@@ -1,4 +1,5 @@
 using CarGallery.BuildingBlocks;
+using CarGallery.BuildingBlocks.Text;
 using CoordinateValue = CarGallery.Modules.Dealership.Domain.Coordinate;
 
 namespace CarGallery.Modules.Dealership.Domain;
@@ -54,8 +55,9 @@ internal sealed record BranchDraft(
     {
         FieldErrors errors = new();
 
-        LocalizedText names = Texts(input.Names, "name", DealershipLimits.BranchName, NameTooLong, errors);
-        LocalizedText addresses = Texts(input.Addresses, "address", DealershipLimits.BranchAddress, AddressTooLong, errors);
+        // `0029` D6 — ad tek satırlı, adres çok satırlı.
+        LocalizedText names = Texts(input.Names, "name", TextKind.SingleLine, DealershipLimits.BranchName, NameTooLong, errors);
+        LocalizedText addresses = Texts(input.Addresses, "address", TextKind.MultiLine, DealershipLimits.BranchAddress, AddressTooLong, errors);
 
         if (!names.HasValueFor(defaultLocale) && !errors.HasField($"name.{defaultLocale.Code}"))
         {
@@ -123,9 +125,16 @@ internal sealed record BranchDraft(
             specialHours));
     }
 
+    /// <summary>
+    /// `0029` **D2–D5** — ortak metin kuralı TEK kapıda: yasak karakter → <c>text.invalid_characters</c>
+    /// (alanın tek hatası, uzunluktan önce; PM şartı (d)), sonra normalleştirme, "boş" (D4: görünmez
+    /// karakterler de boş sayılır) ve uzunluk (normalleştirilmiş, kırpılmış değerin UTF-16 uzunluğu).
+    /// Saklanan değer bugünkü gibi kırpılmış değerdir.
+    /// </summary>
     private static LocalizedText Texts(
         IReadOnlyDictionary<Locale, string?> values,
         string field,
+        TextKind kind,
         int limit,
         string tooLong,
         FieldErrors errors)
@@ -134,20 +143,30 @@ internal sealed record BranchDraft(
 
         foreach ((Locale locale, string? value) in values)
         {
-            string text = (value ?? string.Empty).Trim();
+            TextCheck check = TextRule.Check(value, kind);
 
-            if (text.Length > limit)
+            if (!check.IsValid)
+            {
+                errors.Add($"{field}.{locale.Code}", check.Error!);
+            }
+            else if (check.Trimmed.Length > limit)
             {
                 errors.Add($"{field}.{locale.Code}", tooLong);
             }
-            else if (text.Length > 0)
+            else if (!check.IsEmpty)
             {
-                kept.Add(new KeyValuePair<Locale, string>(locale, text));
+                kept.Add(new KeyValuePair<Locale, string>(locale, check.Trimmed));
             }
         }
 
         return LocalizedText.From(kept);
     }
+
+    /// <summary>
+    /// `0029` **D5** · **P3** — biçimli alanda önce bugünkü ayrıştırıcı koşar ve reddettiği değer kendi
+    /// kodunu korur; ayrıştırıcının KABUL ettiği değer yasak karakter taşıyorsa metin kuralı reddeder.
+    /// </summary>
+    private static string? FormattedError(string text) => TextRule.Check(text, TextKind.SingleLine).Error;
 
     private static T? Required<T>(
         string? value,
@@ -173,6 +192,12 @@ internal sealed record BranchDraft(
             return null;
         }
 
+        if (FormattedError(text) is string invalid)
+        {
+            errors.Add(field, invalid);
+            return null;
+        }
+
         return parsed.Value;
     }
 
@@ -191,6 +216,12 @@ internal sealed record BranchDraft(
         if (parsed.IsFailure)
         {
             errors.Add(field, parsed.Error.Code);
+            return null;
+        }
+
+        if (FormattedError(text) is string invalid)
+        {
+            errors.Add(field, invalid);
             return null;
         }
 

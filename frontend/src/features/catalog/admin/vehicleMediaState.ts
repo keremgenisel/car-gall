@@ -1,6 +1,7 @@
 import type { VehicleMedia, VehicleMediaItem } from '../../../shared/api/types'
 import { catalogKeys } from '../../../shared/i18n/i18n'
 import type { AppLocale } from '../../../shared/lib/locale'
+import { cleanLoaded } from '../../../shared/lib/cleanText'
 
 /**
  * Medya ekranının SAF mantığı. Bileşenin içinde karar vermek yerine burada: sıra, kapak,
@@ -18,7 +19,10 @@ export function toDraft(media: VehicleMedia): MediaDraft {
   const altText: Record<string, Record<string, string>> = {}
 
   for (const item of media.items) {
-    altText[item.mediaAssetId] = { ...item.altText }
+    // `0029` D11 · D12 — kayıtlı alt metin forma yüklenirken temizlenir.
+    altText[item.mediaAssetId] = Object.fromEntries(
+      Object.entries(item.altText).map(([code, text]) => [code, cleanLoaded(text, 'singleLine')]),
+    )
   }
 
   return { order: media.items.map((item) => item.mediaAssetId), altText }

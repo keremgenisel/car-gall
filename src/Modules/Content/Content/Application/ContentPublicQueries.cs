@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.Modules.Content.Contracts.Pages;
 using CarGallery.Modules.Content.Domain;
 using CarGallery.Modules.Content.Infrastructure;
@@ -15,7 +16,9 @@ internal sealed class ContentPublicQueries(ContentDbContext context, ContentLoca
     /// <inheritdoc />
     public async Task<ContentPagePublicDto?> FindBySlugAsync(string locale, string slug, CancellationToken cancellationToken)
     {
-        if (!locales.IsEnabled(locale))
+        // `0029` D1 (CLARIFY B6) — yasak karakterli slug sorguya gitmeden "bulunamadı" (AC-67): NUL
+        // PostgreSQL'de `500` üretirdi. C6'nın tek istisnası, yalnız reddetme.
+        if (!locales.IsEnabled(locale) || ContentRules.TextError(slug, TextKind.SingleLine) is not null)
         {
             return null;
         }
@@ -80,7 +83,8 @@ internal sealed class ContentPublicQueries(ContentDbContext context, ContentLoca
     /// <inheritdoc />
     public async Task<string?> FindCurrentSlugAsync(string locale, string oldSlug, CancellationToken cancellationToken)
     {
-        if (!locales.IsEnabled(locale))
+        // `0029` D1 — Host'un 301 araması da yasak karakterli slug'da sorguya gitmez (AC-67).
+        if (!locales.IsEnabled(locale) || ContentRules.TextError(oldSlug, TextKind.SingleLine) is not null)
         {
             return null;
         }

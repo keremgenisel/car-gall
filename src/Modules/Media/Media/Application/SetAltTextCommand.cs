@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.Media.Domain;
 using CarGallery.Modules.Media.Infrastructure;
@@ -47,10 +48,18 @@ internal sealed class SetAltTextCommand(MediaDbContext context, MediaOptions opt
             if (locale.IsFailure || !options.EnabledLocales.Contains(locale.Value.Code))
             {
                 return Result.Failure(Error.With(
-                    MediaErrors.LocaleNotEnabled, "locale", kod ?? string.Empty));
+                    MediaErrors.LocaleNotEnabled, "locale", TextRule.KeyOr(kod, string.Empty)));
             }
 
-            string kirpilmis = (metin ?? string.Empty).Trim();
+            // `0029` D5 — alt metin tek satırlı: kural önce ve alanın tek hatası; dil `locale` ile (AC-25).
+            TextCheck check = TextRule.Check(metin, TextKind.SingleLine);
+
+            if (!check.IsValid)
+            {
+                return Result.Failure(Error.With(check.Error!, "locale", locale.Value.Code));
+            }
+
+            string kirpilmis = check.IsEmpty ? string.Empty : check.Trimmed;
 
             if (kirpilmis.Length > MaximumLength)
             {

@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
 using CarGallery.Modules.VehicleReference.Domain;
@@ -43,14 +44,22 @@ internal static class ReferenceErrors
 
         foreach ((string code, string? value) in raw ?? new Dictionary<string, string?>())
         {
-            string field = $"displayNames.{code}";
+            string field = TextRule.FieldKey("displayNames", code);
 
             if (!locales.IsEnabled(code))
             {
                 return Result.Failure<Dictionary<string, string?>>(Field(LocaleNotEnabled, field));
             }
 
-            string? trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            // `0029` D5 — görünen ad tek satırlı; kural önce, görünmez değer boş (D4).
+            TextCheck check = TextRule.Check(value, TextKind.SingleLine);
+
+            if (!check.IsValid)
+            {
+                return Result.Failure<Dictionary<string, string?>>(Field(check.Error!, field));
+            }
+
+            string? trimmed = check.IsEmpty ? null : check.Trimmed;
 
             if (trimmed is { Length: > ReferenceNames.DisplayNameMaxLength })
             {

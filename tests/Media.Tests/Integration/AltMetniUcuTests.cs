@@ -160,4 +160,20 @@ public sealed class AltMetniUcuTests(MedyaOrtami ortam)
         return await new MediaAssetQueries(context, new MediaUrlResolver(ayarlar))
             .FindAsync(id, CancellationToken.None);
     }
+
+    [Fact(DisplayName = "0029/AC-25: ar alt metni U+0000 taşıyınca text.invalid_characters, locale ar; varlığın alt metni değişmez")]
+    public async Task Reddedilir_YasakKarakter_AltMetinDegismez()
+    {
+        Guid id = await HazirlaAsync();
+        Assert.True((await YazAsync(id, new Dictionary<string, string> { ["tr"] = "beyaz araç" })).IsSuccess);
+
+        Result sonuc = await YazAsync(id, new Dictionary<string, string> { ["tr"] = "yeni metin", ["ar"] = "صورة\u0000" });
+
+        Assert.True(sonuc.IsFailure);
+        Assert.Equal("text.invalid_characters", sonuc.Error.Code);
+        Assert.Equal("ar", sonuc.Error.Parameters!["locale"]);
+        MediaAssetDto? okunan = await OkuAsync(id);
+        Assert.NotNull(okunan);
+        Assert.Equal("beyaz araç", Assert.Single(okunan.AltText).Value);
+    }
 }

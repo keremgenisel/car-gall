@@ -229,6 +229,107 @@ salt-okur bir sayım.
   Sonuç PR'a yazılır. Bir davranış beklenenden farklıysa D8'e dokunan değişiklik Proje Yöneticisine
   gider (AP-08).
 
+### Verilen kararlar — plan turu (DEV, 2026-11-29)
+
+R/C/AC'ye dokunmayan uygulama kararları. Bir kararı değiştiren her şey Proje Yöneticisine gider (AP-08).
+
+- **P0 — Çerçeve doğrulaması (yapıldı, D8 değişmiyor).** Geçici bir Host sondasıyla, `main` @ `0cd4b13`,
+  .NET 10, `/api/leads` üzerinde ölçüldü. Sonda commit'lenmedi.
+  1. Bağlama hatası `BadHttpRequestException`, `StatusCode = 400`.
+     - Tip uyuşmazlığı, iç içe tip hatası ve yarım JSON: iç istisna `JsonException`, `Path` dolu
+       (`$.locale`, `$.fullName`).
+     - Boş gövde: iç istisna ve yol yok ("Implicit body inferred … no body was provided").
+  2. `415` (`text/plain`) ve `413` istisna olarak fırlamaz. Çerçeve bu kodları kendisi yazar, işleyiciye
+     istisna ulaşmaz.
+     - `413` yalnız Kestrel'de oluşur: TestServer gövde sınırı uygulamıyor, 40 MB'lık gövde bağlandı.
+       AC-37'nin `413`'ü Kestrel'li bir test Host'uyla ölçülür (`WebApplicationFactory.UseKestrel`,
+       `MaxRequestBodySize` küçük).
+  3. Günlük. Bugün `ThrowOnBadRequest=true` (Development) iken `ExceptionHandlerMiddleware` `Error`
+     düzeyinde "UnhandledException" yazar ve istisnayı iliştirir. `false` (Production) iken
+     `RequestDelegateFactory` `Debug` düzeyinde "InvalidJsonRequestBody" yazar ve `JsonException`'ı
+     iliştirir.
+     - Bir `IExceptionHandler` istisnayı **işlediğinde** (`true` döndüğünde) iki kayıt da yazılmaz
+       (.NET 10 varsayılanı).
+     - `ExceptionHandlerOptions.SuppressDiagnosticsCallback` var. Varsayılana güvenilmez, açıkça kurulur (P5).
+     - Sondadaki iletilerde değer yoktu. Ama sözlük anahtarı yolda yer alır (`$.openingHours.ISARET-…`)
+       ve iletiye girer. Bu yüzden işlenen istisnanın kaydı bastırılır.
+- **P1 — Metin kuralı (D2–D4, D7).** `BuildingBlocks/Text/TextRule.cs`: `TextRule.Check(string?, TextKind)`.
+  `TextKind` `SingleLine` ya da `MultiLine`'dır.
+  - Sonuç: normalleştirilmiş değer (CR → LF), kırpılmış hâli, `IsEmpty` ve hata (`text.invalid_characters`
+    ya da yok).
+  - Tek geçiş: yasak karakter, CR çevirisi, görünürlük (`White_Space`, `Cf`, B9 listesi) ve kırpılmış
+    uzunluk aynı döngüde hesaplanır.
+  - Kırpma kümesi yalnız boşluk, sekme, CR ve LF'dir. NEL (U+0085), VT ve FF `char.IsWhiteSpace` olsa da
+    kenarda da yasaktır: `Trim()` onları sessizce yutardı (AC-7).
+  - Hangi değerin saklanacağı (kırpılmış ya da yalnız normalleştirilmiş) modülün bugünkü davranışıdır (D3).
+- **P2 — Kapılar (D5, D6).** Her modül kuralı bugünkü kapısından çağırır:
+  - `Dealership`: `BranchDraft.Texts`, `Gallery` profil metinleri;
+  - `Content`: `ContentRules.Normalize`'ın yerini alır, `FieldErrors` toplar;
+  - `Identity`: `StaffCommands`, giriş `loginId`;
+  - `VehicleReference`: `ReferenceCommands`;
+  - `VehicleCatalog`: `VehicleWriteRules`, satış geri alma;
+  - `Media`: `SetAltTextCommand`;
+  - `Leads`: istek doğrulaması;
+  - `Notifications`: bülten e-postası.
+
+  D6'nın sınıfı kapıda alan başına yazılır. Varsayılan tek satırdır.
+- **P3 — Biçimli alanlar (D5).** Biçimli alanda önce bugünkü ayrıştırıcı koşar. Ayrıştırıcı kabul ederse
+  kural koşar ve yasak karakter varsa `text.invalid_characters` döner. Gözlenen sonuç D5'in sırasıyla
+  aynıdır: ayrıştırıcının reddettiği değer bugünkü kodunu korur (AC-27, AC-28 ve CLARIFY B4 testleri
+  değişmez).
+- **P4 — Veritabanından önce (D5 B7, AC-65, AC-69).** Kural ve bellek içi denetimler veritabanına giden
+  her denetimden önce koşar. Tekillik, tip kodu ve ad aramaları kural hatasında hiç çağrılmaz.
+  - Giriş: `loginId` kuralı `LoginCommand`'ın ilk satırıdır. Hesap kilidi sayacının (`identity.login_attempts`)
+    anahtarı kurulmadan ve her sorgudan önce koşar.
+  - IP başına istek sınırlayıcı (`LoginRateLimitPolicy`) gövde okunmadan önce ara katmanda koşar ve her
+    isteği sayar. Bu bugünkü davranıştır ve değişmez (PM'e soruldu).
+- **P5 — Bağlama çevirisi (D8, D9).** `Host/Errors/BindingErrorHandler : IExceptionHandler`. Yalnız şunu
+  işler: `/api/` altında ve `BadHttpRequestException { StatusCode: 400 }`.
+  - Yanıt: `422` ve `{type, status, errorCode: request.invalid_body, field?, traceId}`. `traceId` bugünkü
+    `ProblemDetails` ile aynı kaynaktan gelir.
+  - `field`: `BindingErrorPath.From(JsonException.Path)` (B3 kalıbı, en çok 128 karakter). İç istisna
+    `JsonException` değilse alan yoktur: sorgu, rota, başlık ve boş gövde (B2). İleti hiç ayrıştırılmaz.
+  - Günlük: `Information`, `"{Method} {Route} {Field}"`. `Route` uç şablonudur
+    (`RouteEndpoint.RoutePattern.RawText`); şablon yoksa `-`.
+  - `RouteHandlerOptions.ThrowOnBadRequest = true` her ortamda kurulur.
+  - `ExceptionHandlerOptions.SuppressDiagnosticsCallback` bu işleyicinin işlediği istisna için tanılamayı
+    açıkça bastırır (P0-3).
+- **P6 — Vitrin slug okumaları (D1 B6, AC-67).** Yasak karakterli slug modülün kapısında sorgudan önce
+  `null` döner, yani bugünkü "bulunamadı" ve belge 404'ü. Kapı şu okumalardır:
+  - `Content`: `FindBySlugAsync`, `FindCurrentSlugAsync` (Host'un 301 araması dahil) ve sayfa ucu;
+  - `VehicleCatalog`: detay okuması ve `FindFirstImageAsync`.
+- **P7 — Panel temizliği (D11).** `shared/lib/cleanText.ts`:
+  - `cleanText(value, multiline)`: saf işlev, yasak karakter yoksa aynı dize örneği döner;
+  - `cleanInputChange(event, multiline)`: imleci D11'e göre hesaplar; değer değişmediyse hiçbir şey yapmaz.
+  - Panel formlarının metin girdileri bu yardımcıyı `onChange`'de çağırır. Kayıtlı değer forma yüklenirken
+    `cleanText`'ten geçer (tuzak 6).
+  - Durumsuz bir yardımcıdır ve abonelik yoktur. Yine de imleç geri yüklemesini taşıyan bileşen
+    StrictMode'lu vitest'le ölçülür.
+- **P8 — Form eşlemeleri ve katalog (D10, D13).**
+  - Her form ailesinin kataloğuna `…text_invalid_characters` ve `request.invalid_body` genel metni eklenir.
+  - `contentErrors.ts`'e katalog yedeği eklenir (B8).
+  - `VehicleCatalog` dil başına metin hatalarına `locale` ekler; form `locale`'in alanını işaretler.
+- **P9 — Testler.**
+  - `BuildingBlocks.Tests` (varsa, yoksa uygun test projesi): kural birim testleri (AC-47'nin sunucu
+    karşılığı, AC-58, AC-62, AC-68).
+  - Host: `PanelDogrulamaTests` (AC-1–AC-29, AC-59, AC-63–AC-69) ve `BaglamaHatasiTests` (iki ortam
+    teorisi, AC-30–AC-39, AC-53, AC-54, AC-60, AC-61). Günlük yakalayıcı `0028`'in desenidir.
+  - vitest: `cleanText` (AC-47, AC-55), imleç (AC-56, StrictMode) ve form eşlemeleri.
+  - e2e: AC-44–AC-46 ve AC-43'ün talep formu yarısı.
+- **P10 — AC-57'nin `main` sütunu.** Aynı Host testi `main`'in temiz bir worktree'sinde, yalnız durum kodunu
+  yazan ölçüm kipinde, iki ortamda koşar. Çıktı PR'a eklenir. Tahmin yoktur.
+- **P11 — Sahibin veritabanı (D12).** 5080'in veritabanında `default_transaction_read_only` oturumunda
+  yalnız `SELECT` koşar: D6'nın metin kolonlarında yasak karakter taşıyan satırlar tablo başına sayılır.
+
+### Uygulama planı
+
+1. Plan ve P0 (bu bölüm).
+2. `TextRule` ve birim testleri.
+3. Host bağlama çevirisi (P5) ve iki ortamlı testler.
+4. Modül kapıları (P2–P4, P6) ve Host testleri. Bilerek değişen testler.
+5. Panel: temizlik (P7), eşlemeler ve katalog (P8); vitest.
+6. e2e, AC-57 ölçümü (P10), sahibin veritabanı (P11), belgeler (D14), ilk paket.
+
 ### Bilinen tuzaklar
 
 1. **`Trim()` denetim karakterini kırpmaz.** `"\u0001"` boş sayılmaz. "Boş" kuralı `Trim()`'e
@@ -426,6 +527,12 @@ bir işlev büyür.
     çok **128** karakterse yazılır. Uymuyorsa ya da kök `$` ise `field` **yoktur**. Gelen JSON'un
     anahtarları yolda yer alır. Kalıp, bir anahtarın içine konmuş değeri (ör. `"ISARET-7f3a9c"`)
     yanıta taşımayı engeller (AC-61, AC-62);
+    *(AP-08, Proje Yöneticisi kararı, 2026-11-29; QA 2 BULGU-2:)* "Gelen JSON'un anahtarları yolda yer alır"
+    cümlesi düzeltildi: **sözlük anahtarı istemciden gelir ve `field`'a girmez.** Yol gövdenin TİPİYLE yürünür;
+    yalnız gövde tipinin özellikleri (adı tipten) ve liste indeksleri yazılır. Sözlükte, serbest JSON'da ya da
+    tipte karşılığı olmayan segmentte yol kesilir (`openingHours.ISARET7f3a9c` → `openingHours`, `names.X` →
+    `names`). Kalıp tire içermeyen bir anahtarı (`ISARET7f3a9c`) durdurmuyordu (ölçüldü). Panelin genel
+    hata satırı (D10) değişmez;
   - *(CLARIFY B2:)* **sorgu, rota ve başlık parametresi** bağlama hatalarında `field` **yoktur** ve
     istisna iletisi ayrıştırılmaz (`?version=abc` → `field` yok);
   - eksik gövde, gövde başında bozuk JSON, eksik zorunlu sorgu parametresi ve yolu belirsiz her durumda
@@ -582,6 +689,12 @@ olsun?** (D11)
   okunur.
 - **AC-5.** Adres `"Bağdat Cad.\r\nNo:5\rKat 2"` kabul edilir ve `"Bağdat Cad.\nNo:5\nKat 2"` olarak okunur.
 - **AC-6.** Adres `"Bağdat \uD800Cad."` (eşleşmeyen yarım vekil) `422` `text.invalid_characters`'tır.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* Yarım vekil telde yalnız JSON kaçışıyla (`\ud800`) gelir
+  ve System.Text.Json onu gövdeyi okurken reddeder. Bu yüzden Host düzeyinde beklenen `422`
+  `request.invalid_body` + `field` = `addresses.tr`'dir (D8). *(QA 2 BULGU-2 ile, PM kararı (a):)* `addresses`
+  sözlük olduğu için `field` = `addresses`'tır. `text.invalid_characters` birim testinde
+  kalır. Global dönüştürücü yazılmaz. Panelin bu `422`'yi formun genel hata satırında gösterdiği (D10) bir
+  vitest satırıyla ölçülür.
   `500` dönmez.
 - **AC-7.** U+007F ve U+0085 taşıyan tr adres ayrı ayrı `422` `text.invalid_characters`'tır.
 - **AC-8.** Adres `"‏  ​"` (yalnız biçim ve boşluk karakteri) iken tr adresi **boştur**:
@@ -639,8 +752,14 @@ olsun?** (D11)
   anahtar kümesini taşır. Şube değişmez.
 - **AC-31.** İki ortamda da `openingHours.monday` = `"x"` iken `422` döner,
   `field` = `openingHours.monday`.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29; QA 2 BULGU-2:)* `openingHours` sözlüktür; gün adı istemcinin
+  yazdığı anahtardır ve `field` ilk sözlük segmentinde kesilir: beklenen `field` = `openingHours`. D10'a göre
+  hata zaten formun genel satırına düşer; kullanıcı için kayıp yoktur. Host'a alan bilgisi konmaz.
 - **AC-32.** İki ortamda da `openingHours.monday` = `[{"start":9,"end":"18:00"}]` iken
   `field` = `openingHours.monday.0.start`'tır.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29; QA 2 BULGU-2:)* `openingHours` sözlüktür; gün adı istemcinin
+  yazdığı anahtardır ve `field` ilk sözlük segmentinde kesilir: beklenen `field` = `openingHours`. D10'a göre
+  hata zaten formun genel satırına düşer; kullanıcı için kayıp yoktur. Host'a alan bilgisi konmaz.
 - **AC-33.** İki ortamda da, `Content-Type: application/json` ile gönderilen boş gövde ve `{"version":`
   (yarım JSON) `422` `request.invalid_body` döner ve `field` taşımaz.
 - **AC-34.** Mimari test: D2'nin karakter kümesi kodda **tek yerde** tanımlıdır (`BuildingBlocks`).
@@ -724,6 +843,14 @@ olsun?** (D11)
   dizesini taşımaz. Ölçülen kayıtlar: bütün kategoriler, en düşük düzey `Trace`, ileti, kapsam
   değerleri ve iliştirilmiş istisnanın mesajı. Her istek için uç ve `field`'ı taşıyan en az bir kayıt
   vardır.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* Trace, bütün kategoriler; `Microsoft.AspNetCore.Hosting.Diagnostics`
+  yalnız uygulamanın kendi filtresiyle ölçülür. Çerçevenin istek günlüğü ("Request starting/finished") URL'yi
+  sorgu dizesiyle yazar. Host bu kategoriyi her sağlayıcı için Warning'e sabitler (post-configure).
+  *(QA 2 BULGU-1, Proje Yöneticisi kararı, 2026-11-29:)* Sağlayıcısız bir kod kuralı, sağlayıcıya özgü bir
+  yapılandırma kuralı karşısında değerlendirilmiyordu. Testler: `Microsoft.AspNetCore` ve `Microsoft` önekleri
+  (sağlayıcısız, Console'a ve yakalayıcıya özgü) Information/Trace'e çekilince istek günlüğü yazılmaz ve
+  sorgudaki işaret hiçbir kayda girmez. Tam kategori adıyla (`Microsoft.AspNetCore.Hosting.Diagnostics`)
+  yazılan kural bilinçli açmadır ve kayıt yazılır (`docs/deploy.md`).
 - **AC-55.** *(b)* Birim testi (vitest): ar bir metin, içinde RLM, LRM, ALM, ZWJ, ZWNJ, LRI, RLI, FSI, PDI ve
   NBSP ile, tek satırlık ve çok satırlık bir alana yapıştırılır. Alanın değeri girdiyle **kod birimi
   kod birimi aynıdır** ve UTF-8 baytları da aynıdır. Aynı metnin ortasına bir U+0000 eklenince sonuç
@@ -764,11 +891,16 @@ olsun?** (D11)
   yok) `422` `request.invalid_body` döner ve gövde `field` taşımaz. Sayfa silinmez.
 - **AC-61.** *(B3)* İki ortamda da şube kaydetme gövdesinde `"openingHours":{"ISARET-7f3a9c":"x"}` iken
   `422` döner. Gövde ve AC-54'ün kurgusuyla yakalanan günlük kayıtları `ISARET-7f3a9c`'yi taşımaz.
+  *(AP-08, QA 2 BULGU-2:)* `field` = `openingHours` (sözlükte kesilir). Tiresiz anahtarlarla da ölçülür:
+  `ISARET7f3a9c` (haftalık saat), `AyseYilmaz05321234567` (şube adı), `GIZLI4242` (araç rengi ve alt metin);
+  `field` kesik ve 2901 kaydı anahtarı taşımaz.
 - **AC-62.** *(B3)* Birim testi: yol çeviricisi
   - `$.specialHours[0].from` → `specialHours.0.from`;
   - `$` → yok;
   - 129 karakterlik bir yol → yok;
   - `$.openingHours['a b']` ve `$.x-y` (kalıba uymayan anahtar) → yok.
+  *(AP-08, QA 2 BULGU-2:)* Çevirici gövde tipiyle çalışır: `$.openingHours['a b']` → `openingHours` (sözlükte
+  kesilir); `$.x-y` → yok (tipte karşılığı olmayan ilk segment); gövde tipi bilinmiyorsa → yok.
 - **AC-63.** *(B5)* Şube kaydetmede tr adı `"Kadıköy Şubesi\t"` kabul edilir ve `"Kadıköy Şubesi"` saklanır.
   `" Kadıköy Şubesi\r\n"` de aynı sonucu verir.
 - **AC-64.** *(B5)* İçerik sayfasında tr başlığı `"Hakkımızda\t"` kabul edilir ve saklanan değer `main`'deki
@@ -776,12 +908,19 @@ olsun?** (D11)
 - **AC-65.** *(B6)* İki ortamda da `POST /api/identity/sessions` `loginId` = `"yonetici\u0000"` ile
   `422` döner. `identity` şemasının giriş denemeleri tablosuna satır yazılmaz, hız sınırı sayacı artmaz ve
   `500` dönmez. `loginId` = `"yonetici\uD800"` için de aynı.
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* "Sayaç" hesap başına kilit sayacıdır
+  (`identity.login_attempts`): hesap kilidi sayacı artmaz. IP hız sınırı her isteği sayar (değişmez):
+  ara katmandadır ve gövdeden önce koşar. NUL'lu istek seli de hız sınırına takılır.
 - **AC-66.** *(B6)* `POST /api/newsletter/subscriptions` `email` = `"a\u0000@b.com"` ile `422` döner. Kod,
   e-postanın bugünkü biçim kodudur (D5) ya da `text.invalid_characters`'tır, `500` değildir. Abonelik
   oluşmaz.
 - **AC-67.** *(B6)* İki ortamda da `GET /api/content/pages/%00x?locale=tr`, ilan detayının slug'ı `%01x` olan
   okuması, `/tr/%00` ve `/tr/cars/%00x` belgeleri `404` döner, `500` dönmez. Bu isteklerde EF Core'un
   `Microsoft.EntityFrameworkCore.Database.Command` kategorisinde komut kaydı yoktur (sorguya gidilmez).
+  *(AP-08, Proje Yöneticisi kararı, 2026-11-29:)* Kestrel `%00`'ı uygulamadan önce `400` ile reddeder
+  (TestServer isteği hiç kuramaz). `%00`'lı yollar için beklenen: Kestrel üzerinden `400`, `500` yok, yanıt
+  gövdesinde `%00`'dan sonraki parça (`x`) yok. `%01` ile içerik ve belge yolları `404` döner ve EF komutu
+  yoktur.
 - **AC-68.** *(B9)* Birim testi: yalnız U+3164, yalnız U+115F, yalnız U+1160, yalnız U+FFA0, yalnız U+2800 ve
   bunların boşlukla karışımı **boştur**. Yalnız U+0301 boş değildir (D4'ün bilinçli sınırı). Host'ta tr
   adresi `"\u3164"` olan şube açma `branch.default_locale_address_required` alır.

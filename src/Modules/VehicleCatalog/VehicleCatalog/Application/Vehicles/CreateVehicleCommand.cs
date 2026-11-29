@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.Dealership.Contracts.Events;
 using CarGallery.Modules.VehicleCatalog.Application.Showcase;
@@ -53,6 +54,12 @@ internal sealed class CreateVehicleCommand(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        // `0029` D5 — şasi tek satırlı metin: yasak karakter `text.invalid_characters`, şase kuralından önce.
+        if (TextRule.Check(request.Vin, TextKind.SingleLine).Error is string vinInvalid)
+        {
+            return Failure(vinInvalid, VehicleFieldNames.Vin);
+        }
 
         Result<Vin> vin = Vin.Create(request.Vin);
 

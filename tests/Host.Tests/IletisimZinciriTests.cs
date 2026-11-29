@@ -245,11 +245,23 @@ public sealed class IletisimZinciriTests : IAsyncLifetime
         Assert.Equal(adres, oge.GetProperty("address").GetString());
     }
 
-    [Fact(DisplayName = "0028/AC-92, QA 2 BULGU-3: Adresi yalnız denetim karakteri (`\\u0001\\u0002`) olan koordinatsız şubenin `map`'i null; belgedeki öğesi `hasMap` taşımaz")]
+    [Fact(DisplayName = "0028/AC-92, QA 2 BULGU-3, 0029/AC-51 (tohum): Kayıtlı adresi yalnız denetim karakteri (`\\u0001\\u0002`) olan koordinatsız şubenin `map`'i null; belgedeki öğesi `hasMap` taşımaz")]
     public async Task Okuma_BosSorgu()
     {
         await KurAsync();
-        string ad = await SubeAcAsync(await YoneticiAsync(), "\u0001\u0002");
+        // `0029` (Context tablosu, CLARIFY B4) — API artık bu adresi `422` ile reddediyor: kayıtlı veri
+        // (D12) tohumla, doğrudan veritabanına yazılır; okuma ölçüsü aynen kalır.
+        string ad = await SubeAcAsync(await YoneticiAsync(), "Geçici Cad. 1");
+        await using (NpgsqlConnection baglanti = new(container.GetConnectionString()))
+        {
+            await baglanti.OpenAsync();
+            await using NpgsqlCommand komut = new(
+                "UPDATE dealership.branches SET addresses = jsonb_set(addresses, '{tr}', to_jsonb(@adres::text)) WHERE names->>'tr' = @ad",
+                baglanti);
+            komut.Parameters.AddWithValue("adres", "\u0001\u0002");
+            komut.Parameters.AddWithValue("ad", ad);
+            Assert.Equal(1, await komut.ExecuteNonQueryAsync());
+        }
 
         Assert.Equal(JsonValueKind.Null, (await PublicSubeAsync(ad)).GetProperty("map").ValueKind);
         Assert.DoesNotContain("hasMap", (await DepartmentAsync(ad)).EnumerateObject().Select(p => p.Name));

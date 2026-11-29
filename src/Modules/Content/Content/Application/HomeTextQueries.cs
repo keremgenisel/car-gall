@@ -65,7 +65,9 @@ internal sealed class HomeTextQueries(ContentDbContext context, ContentLocaleOpt
             Dolu(satir.EmptyBody));
     }
 
-    private static string? Dolu(string value) => ContentRules.Normalize(value) is { Length: > 0 } dolu ? dolu : null;
+    // `0029` C6 · D12 — vitrin okuması değişmez: kayıtlı veride bir denetim karakteri olsa da değer "dolu"
+    // okunur (yazma kuralı `ContentRules.Normalize`'dadır, okuma bugünkü boşluk kuralıyla).
+    private static string? Dolu(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private Task<HomeTexts> LoadAsync(CancellationToken cancellationToken) =>
         context.HomeTexts.AsNoTracking().FirstAsync(item => item.Id == HomeTexts.SingletonId, cancellationToken);

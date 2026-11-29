@@ -61,10 +61,8 @@ public sealed class OzelGunZinciriTests : IAsyncLifetime
             {
                 services.AddSingleton<IClock>(saat);
 
-                // QA 2 BULGU-7 — Development ortamında minimal API'ler bağlama hatasını istisna olarak
-                // fırlatır (`ThrowOnBadRequest` varsayılanı Development'ta true) ve `UseExceptionHandler`
-                // onu 500'e çevirir. Üretimin değeri (false → boş gövdeli 400) burada kurulur.
-                services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+                // `0029` D8 · D9 — `ThrowOnBadRequest`'in elle kurulumu kalktı: değeri Host kurar (her ortamda
+                // true) ve bağlama hatası tek yerde `422`'ye çevrilir. Ortam farkı `BaglamaHatasiTests`'te.
             });
         });
 
@@ -351,22 +349,22 @@ public sealed class OzelGunZinciriTests : IAsyncLifetime
         Assert.Equal("special_hours.too_many", problem.GetProperty("specialHours").GetString());
     }
 
-    public static TheoryData<string> TipUyusmazliklari() =>
-    [
-        "\"x\"",
-        "{}",
-        "123",
-        """[{"from":123,"intervals":[]}]""",
-        """[{"from":"2027-01-01","intervals":"x"}]""",
-        """[{"from":"2027-01-01","intervals":[{"start":9,"end":"13:00"}]}]""",
-        """[{"from":"2027-01-01","through":[],"intervals":[]}]""",
-        """[{"from":"2027-01-01","intervals":[["09:00","13:00"]]}]""",
-        """[1, "x", true]""",
-    ];
+    public static TheoryData<string, string> TipUyusmazliklari() => new()
+    {
+        { "\"x\"", "specialHours" },
+        { "{}", "specialHours" },
+        { "123", "specialHours" },
+        { """[{"from":123,"intervals":[]}]""", "specialHours.0.from" },
+        { """[{"from":"2027-01-01","intervals":"x"}]""", "specialHours.0.intervals" },
+        { """[{"from":"2027-01-01","intervals":[{"start":9,"end":"13:00"}]}]""", "specialHours.0.intervals.0.start" },
+        { """[{"from":"2027-01-01","through":[],"intervals":[]}]""", "specialHours.0.through" },
+        { """[{"from":"2027-01-01","intervals":[["09:00","13:00"]]}]""", "specialHours.0.intervals.0" },
+        { """[1, "x", true]""", "specialHours.0" },
+    };
 
-    [Theory(DisplayName = "0027/D14, QA 2 BULGU-7: Tip uyuşmazlığı (`from: 123`, `intervals: \"x\"`, dizi yerine metin…) `500` DEĞİL: `400` ya da `422`; şube değişmez")]
+    [Theory(DisplayName = "0027/D14, QA 2 BULGU-7, 0029/AC-30, AC-32: Tip uyuşmazlığı (`from: 123`, `intervals: \"x\"`, dizi yerine metin…) tam `422` `request.invalid_body`, `field` bağlanamayan değerin yolu; şube değişmez")]
     [MemberData(nameof(TipUyusmazliklari))]
-    public async Task TipUyusmazligi_500Degil(string liste)
+    public async Task TipUyusmazligi_500Degil(string liste, string alan)
     {
         DateTimeOffset an = Zaman("2026-11-27T09:00:00Z");
         HttpClient yonetici = await YoneticiAsync(an);
@@ -375,9 +373,10 @@ public sealed class OzelGunZinciriTests : IAsyncLifetime
 
         HttpResponseMessage yanit = await KaydetAsync(yonetici, sube, govde => govde["specialHours"] = JsonNode.Parse(liste));
 
-        Assert.True(
-            yanit.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity,
-            $"{liste} → {(int)yanit.StatusCode}: {await yanit.Content.ReadAsStringAsync()}");
+        // `0029` D8 — `400` ya da `422` kabulü kalktı (Context tablosu): tek biçim.
+        JsonElement problem = await ProblemAsync(yanit, HttpStatusCode.UnprocessableEntity);
+        Assert.Equal("request.invalid_body", problem.GetProperty("errorCode").GetString());
+        Assert.Equal(alan, problem.GetProperty("field").GetString());
         Assert.Equal(once, (await GovdeAsync(yonetici, sube)).ToJsonString());
     }
 

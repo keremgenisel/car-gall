@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
 using CarGallery.Modules.Content.Domain;
@@ -45,7 +46,7 @@ internal sealed class HomeTextCommands(ContentDbContext context, ContentLocaleOp
                 input.Locale,
                 HomeTextField.All.ToDictionary(
                     alan => alan.Key,
-                    alan => ContentRules.Normalize(input.Values.GetValueOrDefault(alan.Key)),
+                    alan => ContentRules.Normalize(input.Values.GetValueOrDefault(alan.Key), alan.Kind),
                     StringComparer.Ordinal));
         }
 
@@ -78,15 +79,21 @@ internal sealed class HomeTextCommands(ContentDbContext context, ContentLocaleOp
         {
             if (!locales.IsEnabled(input.Locale))
             {
-                errors.Add(input.Locale, ContentErrors.LocaleNotEnabled);
+                errors.Add(TextRule.KeyOr(input.Locale, "locales"), ContentErrors.LocaleNotEnabled);
                 continue;
             }
 
             foreach (HomeTextField alan in HomeTextField.All)
             {
-                string deger = ContentRules.Normalize(input.Values.GetValueOrDefault(alan.Key));
+                string? ham = input.Values.GetValueOrDefault(alan.Key);
+                string deger = ContentRules.Normalize(ham, alan.Kind);
 
-                if (ContentRules.Length(deger) > alan.MaxLength)
+                // `0029` D5 · D6 — metin kuralı önce; açıklamalar çok satırlı, başlıklar tek satırlı.
+                if (ContentRules.TextError(ham, alan.Kind) is string invalid)
+                {
+                    errors.Add($"{input.Locale}.{alan.Key}", invalid);
+                }
+                else if (ContentRules.Length(deger) > alan.MaxLength)
                 {
                     errors.Add($"{input.Locale}.{alan.Key}", alan.TooLongCode);
                 }

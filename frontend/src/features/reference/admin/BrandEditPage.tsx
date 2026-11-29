@@ -15,6 +15,7 @@ import { ModelSection } from './ModelSection'
 import { ReferenceBanner, type BannerState } from './ReferenceBanner'
 import { ReferenceField } from './ReferenceField'
 import { displayNamesOf, displayNamesPayload, rejectionOf } from './referenceForm'
+import { cleanLoaded } from '../../../shared/lib/cleanText'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -52,7 +53,8 @@ export function BrandEditPage({ brandId }: { readonly brandId: string }) {
       .then((detail) => {
         setLoad({ kind: 'ready', detail })
         setValues({
-          canonicalName: detail.brand.canonicalName,
+          // `0029` D11 · D12 — kayıtlı değer forma yüklenirken temizlenir.
+          canonicalName: cleanLoaded(detail.brand.canonicalName, 'singleLine'),
           displayNames: displayNamesOf(detail.brand.displayNames, enabledLocales()),
         })
       })

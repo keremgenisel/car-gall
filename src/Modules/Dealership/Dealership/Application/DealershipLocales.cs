@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.Dealership.Domain;
 
@@ -29,7 +30,7 @@ internal sealed record DealershipLocales(Locale Default, IReadOnlyList<Locale> E
 
             if (locale is null)
             {
-                errors.Add($"{field}.{code}", LocaleNotEnabled);
+                errors.Add(TextRule.FieldKey(field, code), LocaleNotEnabled);
                 continue;
             }
 

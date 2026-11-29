@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.Modules.Dealership.Contracts.Events;
 using CarGallery.Modules.VehicleCatalog.Application.Showcase;
@@ -40,7 +41,16 @@ internal sealed class VehicleWriteRules(
     /// </summary>
     internal Result ValidateColor(IReadOnlyDictionary<string, string> color)
     {
-        if (color.Values.Any(value => value.Length > MaximumColorLength))
+        // `0029` D5 · D10 — renk dil başına tek satırlı metin: kural uzunluktan önce, hata `locale`'i taşır.
+        foreach ((string code, string value) in color)
+        {
+            if (TextRule.Check(value, TextKind.SingleLine).Error is string invalid)
+            {
+                return Result.Failure(LocalizedError(invalid, VehicleFieldNames.Color, code));
+            }
+        }
+
+        if (color.Values.Any(value => TextRule.Check(value, TextKind.SingleLine).Trimmed.Length > MaximumColorLength))
         {
             return Failure(VehicleErrors.TextTooLong, VehicleFieldNames.Color);
         }
@@ -50,19 +60,20 @@ internal sealed class VehicleWriteRules(
             return Failure(VehicleErrors.LocaleNotEnabled, VehicleFieldNames.Color);
         }
 
-        return color.Values.Any(value => !string.IsNullOrWhiteSpace(value))
+        return color.Values.Any(value => !TextRule.Check(value, TextKind.SingleLine).IsEmpty)
             ? Result.Success()
             : Failure(VehicleErrors.CoreFieldMissing, VehicleFieldNames.Color);
     }
 
-    /// <summary>Anahtarların hepsi bu noktada etkin; elenen tek şey BOŞ değer.</summary>
+    /// <summary>Anahtarların hepsi bu noktada etkin; elenen tek şey BOŞ değer (D4: görünmez de boş).</summary>
     internal static LocalizedText BuildColor(IReadOnlyDictionary<string, string> color) =>
         LocalizedText.From(
             color
-                .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
+                .Select(pair => (pair.Key, Check: TextRule.Check(pair.Value, TextKind.SingleLine)))
+                .Where(pair => !pair.Check.IsEmpty)
                 .Select(pair => new KeyValuePair<Locale, string>(
                     Locale.Create(pair.Key).Value,
-                    pair.Value.Trim())));
+                    pair.Check.Trimmed)));
 
     /// <summary>
     /// Çekirdek slug'ların BİÇİM denetimi; varlık denetimi ayrı (C6).
@@ -238,22 +249,51 @@ internal sealed class VehicleWriteRules(
 
     /// <summary>
     /// İlan metni: etkin locale ve locale BAŞINA uzunluk (R10, R11, AC-20).
-    /// Uzunluk sınırını `Listing` uyguluyor; buradaki iş locale denetimi.
+    ///
+    /// <para>`0029` **D5** · **D10** — metin kuralı (sınıf <paramref name="kind"/>) ve, verildiyse, uzunluk
+    /// burada DİL BAŞINA denetlenir; hata `field`'ı değiştirmez ve `locale` parametresini taşır (önceden
+    /// var olan kusur: form tr'deki hatayı üç dilin alanında birden gösteriyordu). `Listing`'in kendi
+    /// sınırı yerinde kalır (ikinci savunma).</para>
     /// </summary>
-    internal Result<LocalizedText> BuildListingText(IReadOnlyDictionary<string, string> values, string field)
+    internal Result<LocalizedText> BuildListingText(
+        IReadOnlyDictionary<string, string> values,
+        string field,
+        TextKind kind = TextKind.SingleLine,
+        int? maximumLength = null)
     {
         if (values.Keys.Any(code => !locales.IsEnabled(code)))
         {
             return Result.Failure<LocalizedText>(Error.With(VehicleErrors.LocaleNotEnabled, "field", field));
         }
 
-        return Result.Success(LocalizedText.From(
-            values
-                .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
-                .Select(pair => new KeyValuePair<Locale, string>(
-                    Locale.Create(pair.Key).Value,
-                    pair.Value.Trim()))));
+        List<KeyValuePair<Locale, string>> kept = [];
+
+        foreach ((string code, string value) in values)
+        {
+            TextCheck check = TextRule.Check(value, kind);
+
+            if (!check.IsValid)
+            {
+                return Result.Failure<LocalizedText>(LocalizedError(check.Error!, field, code));
+            }
+
+            if (maximumLength is int limit && check.Trimmed.Length > limit)
+            {
+                return Result.Failure<LocalizedText>(LocalizedError(VehicleErrors.TextTooLong, field, code));
+            }
+
+            if (!check.IsEmpty)
+            {
+                kept.Add(new KeyValuePair<Locale, string>(Locale.Create(code).Value, check.Trimmed));
+            }
+        }
+
+        return Result.Success(LocalizedText.From(kept));
     }
+
+    /// <summary>`0029` D10 — dil başına alanın hatası: <c>field</c> bugünkü gibi, ek olarak <c>locale</c>.</summary>
+    internal static Error LocalizedError(string code, string field, string locale) =>
+        new(code, new Dictionary<string, string>(StringComparer.Ordinal) { ["field"] = field, ["locale"] = locale });
 
     internal static Result Failure(string code, string field) =>
         Result.Failure(Error.With(code, "field", field));

@@ -1,4 +1,5 @@
 using CarGallery.BuildingBlocks;
+using CarGallery.BuildingBlocks.Text;
 
 namespace CarGallery.Modules.Dealership.Domain;
 
@@ -86,40 +87,22 @@ internal sealed class Gallery : Entity<Guid>
         IReadOnlyDictionary<string, string?>? socialLinkInput = null)
     {
         FieldErrors errors = new();
-        string unvan = (commercialName ?? string.Empty).Trim();
-        string? vergi = Optional(taxNumber);
-        string? sicil = Optional(tradeRegistryNumber);
 
-        if (unvan.Length == 0)
+        // `0029` D2–D6 — dört metin de tek satırlı; kural uzunluktan önce, görünmez değer boş.
+        string? unvan = Text(commercialName, "commercialName", DealershipLimits.CommercialName, CommercialNameTooLong, errors);
+        string? vergi = Text(taxNumber, "taxNumber", DealershipLimits.RegistryNumber, TaxNumberTooLong, errors);
+        string? sicil = Text(tradeRegistryNumber, "tradeRegistryNumber", DealershipLimits.RegistryNumber, TradeRegistryNumberTooLong, errors);
+
+        if (unvan is null && !errors.HasField("commercialName"))
         {
             errors.Add("commercialName", CommercialNameRequired);
-        }
-        else if (unvan.Length > DealershipLimits.CommercialName)
-        {
-            errors.Add("commercialName", CommercialNameTooLong);
-        }
-
-        if (vergi is { Length: > DealershipLimits.RegistryNumber })
-        {
-            errors.Add("taxNumber", TaxNumberTooLong);
-        }
-
-        if (sicil is { Length: > DealershipLimits.RegistryNumber })
-        {
-            errors.Add("tradeRegistryNumber", TradeRegistryNumberTooLong);
         }
 
         List<KeyValuePair<Locale, string>> adlar = [];
 
         foreach ((Locale locale, string? value) in displayNames)
         {
-            string ad = (value ?? string.Empty).Trim();
-
-            if (ad.Length > DealershipLimits.DisplayName)
-            {
-                errors.Add($"displayName.{locale.Code}", DisplayNameTooLong);
-            }
-            else if (ad.Length > 0)
+            if (Text(value, $"displayName.{locale.Code}", DealershipLimits.DisplayName, DisplayNameTooLong, errors) is string ad)
             {
                 adlar.Add(new KeyValuePair<Locale, string>(locale, ad));
             }
@@ -142,7 +125,7 @@ internal sealed class Gallery : Entity<Guid>
             ReplaceSocialLinks(hesaplar);
         }
 
-        CommercialName = unvan;
+        CommercialName = unvan!;
         TaxNumber = vergi;
         TradeRegistryNumber = sicil;
         DisplayNames = LocalizedText.From(adlar);
@@ -151,10 +134,27 @@ internal sealed class Gallery : Entity<Guid>
         return Result.Success();
     }
 
-    private static string? Optional(string? value)
+    /// <summary>
+    /// `0029` **D5** — tek satırlı metin: yasak karakter → <c>text.invalid_characters</c>, boş → <c>null</c>,
+    /// sınırı aşan → <paramref name="tooLong"/>. Geçerli değer kırpılmış hâlidir (bugünkü gibi).
+    /// </summary>
+    private static string? Text(string? value, string field, int limit, string tooLong, FieldErrors errors)
     {
-        string trimmed = (value ?? string.Empty).Trim();
-        return trimmed.Length == 0 ? null : trimmed;
+        TextCheck check = TextRule.Check(value, TextKind.SingleLine);
+
+        if (!check.IsValid)
+        {
+            errors.Add(field, check.Error!);
+            return null;
+        }
+
+        if (check.Trimmed.Length > limit)
+        {
+            errors.Add(field, tooLong);
+            return null;
+        }
+
+        return check.IsEmpty ? null : check.Trimmed;
     }
 
     /// <summary>
@@ -191,7 +191,7 @@ internal sealed class Gallery : Entity<Guid>
 
         foreach ((string code, string? value) in input)
         {
-            string field = $"socialLinks.{code}";
+            string field = TextRule.FieldKey("socialLinks", code);
             SocialPlatform? platform = SocialPlatform.Find(code);
 
             if (platform is null)

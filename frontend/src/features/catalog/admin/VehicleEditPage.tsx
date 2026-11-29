@@ -17,7 +17,9 @@ import type {
 } from '../../../shared/api/types'
 import { SUPPORTED_LOCALES } from '../../../shared/lib/locale'
 import { adminPath, vehicleMediaPath } from '../../../shared/lib/route'
-import { Button, Card, ErrorState, Field, Skeleton } from '../../../shared/ui'
+import { Button, Card, ErrorState, Skeleton } from '../../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../../shared/ui/PanelField'
 import { ListingActionBar } from './ListingActionBar'
 import { SaleReversalHistory } from './SaleReversalHistory'
 import { OptionalFieldInput } from './OptionalFieldInput'
@@ -57,6 +59,8 @@ type Submission =
       readonly kind: 'failed'
       readonly messageKey: string
       readonly field: string | null
+      /** `0029` D10 — dil başına metin hatasının dili (`listingTitle` · `listingDescription`). */
+      readonly locale: string | null
       /** `0016a` AC-29 — sunucunun bildirdiği eksik parça KODLARI (C10 sırasıyla). */
       readonly parts: readonly string[]
     }
@@ -149,6 +153,7 @@ export function VehicleEditPage({
         kind: 'failed',
         messageKey: vehicleMessageKey(errorCode, locale),
         field: cause instanceof ApiError ? cause.field : null,
+        locale: cause instanceof ApiError ? (cause.parameters['locale'] ?? null) : null,
         parts:
           cause instanceof ApiError && cause.parameters['parts'] !== undefined
             ? cause.parameters['parts'].split(',').filter((part) => part !== '')
@@ -209,8 +214,13 @@ export function VehicleEditPage({
   }
 
   const submitting = submission.kind === 'submitting'
-  const errorKeyFor = (field: string) =>
-    submission.kind === 'failed' && submission.field === field ? submission.messageKey : undefined
+  /** `0029` D10 · AC-41 — dili verilen alan yalnız KENDİ dilinin hatasını gösterir. */
+  const errorKeyFor = (field: string, locale?: string) =>
+    submission.kind === 'failed' &&
+    submission.field === field &&
+    (locale === undefined || submission.locale === null || submission.locale === locale)
+      ? submission.messageKey
+      : undefined
 
   /**
    * Formun İŞARETLEYEBİLECEĞİ alanlar. Sunucu başka bir alana işaret ederse — ör. salt
@@ -394,7 +404,7 @@ export function VehicleEditPage({
             onChange={(drivetrainType) => setValues({ ...values, drivetrainType })}
           />
 
-          <Field
+          <PanelField
             id="vehicle-model-year"
             label={t('vehicle.form.field.modelYear')}
             type="number"
@@ -403,7 +413,7 @@ export function VehicleEditPage({
             onChange={(modelYear) => setValues({ ...values, modelYear })}
           />
 
-          <Field
+          <PanelField
             id="vehicle-mileage"
             label={t('vehicle.form.field.mileage')}
             type="number"
@@ -412,7 +422,7 @@ export function VehicleEditPage({
             onChange={(mileageKilometers) => setValues({ ...values, mileageKilometers })}
           />
 
-          <Field
+          <PanelField
             id="vehicle-color"
             label={t('vehicle.form.field.color')}
             hint={t('vehicle.edit.field.color.hint', {
@@ -464,7 +474,7 @@ export function VehicleEditPage({
           </div>
 
           {values.priceOnRequest ? null : (
-            <Field
+            <PanelField
               id="vehicle-price"
               label={t('vehicle.form.field.price')}
               type="number"
@@ -487,11 +497,11 @@ export function VehicleEditPage({
 
             {SUPPORTED_LOCALES.map((item) => (
               <div className="admin-form__group-item" key={item}>
-                <Field
+                <PanelField
                   id={`vehicle-title-${item}`}
                   label={t('vehicle.edit.field.title', { locale: t(`app.locale.${item}`) })}
                   value={values.listingTitle[item] ?? ''}
-                  errorKey={errorKeyFor('listingTitle')}
+                  errorKey={errorKeyFor('listingTitle', item)}
                   onChange={(text) =>
                     setValues({
                       ...values,
@@ -499,11 +509,11 @@ export function VehicleEditPage({
                     })
                   }
                 />
-                <Field
+                <PanelField
                   id={`vehicle-description-${item}`}
                   label={t('vehicle.edit.field.description', { locale: t(`app.locale.${item}`) })}
                   value={values.listingDescription[item] ?? ''}
-                  errorKey={errorKeyFor('listingDescription')}
+                  errorKey={errorKeyFor('listingDescription', item)}
                   onChange={(text) =>
                     setValues({
                       ...values,

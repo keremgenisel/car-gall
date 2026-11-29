@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useLocale } from '../../app/localeContext'
 import { ApiError } from '../../shared/api/client'
 import { login } from '../../shared/api/identity'
-import { Button, Card, Field } from '../../shared/ui'
+import { Button, Card } from '../../shared/ui'
+// `0029` D11 — bilerek doğrudan (barrel değil): temizlik kodu vitrinin ilk paketine girmesin.
+import { PanelField } from '../../shared/ui/PanelField'
 import {
   EMPTY_LOGIN_FORM,
   afterFailedLogin,
@@ -107,7 +109,7 @@ export function LoginPage({ onSignedIn }: Props) {
             {shouldShowLockHint(failedAttempts) ? <LoginLocked /> : null}
 
             <form className="admin-form" onSubmit={onSubmit} noValidate>
-              <Field
+              <PanelField
                 id="login-id"
                 label={t('login.field.loginId')}
                 type="email"
@@ -116,7 +118,7 @@ export function LoginPage({ onSignedIn }: Props) {
                 onChange={(loginId) => setValues({ ...values, loginId })}
               />
 
-              <Field
+              <PanelField
                 id="login-password"
                 label={t('login.field.password')}
                 type="password"

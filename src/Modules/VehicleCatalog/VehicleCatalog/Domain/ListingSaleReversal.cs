@@ -1,3 +1,4 @@
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 
 namespace CarGallery.Modules.VehicleCatalog.Domain;
@@ -86,7 +87,16 @@ internal sealed class ListingSaleReversal : Entity<SaleReversalId>
     /// </summary>
     internal static Result<string> NormalizeReason(string? reason)
     {
-        string kirpilmis = (reason ?? string.Empty).Trim();
+        // `0029` D5 · D6 — gerekçe çok satırlı: kural önce ve alanın tek hatası (`field` = `reason`, AC-24);
+        // CR → LF; görünmez değer boştur (D4).
+        TextCheck check = TextRule.Check(reason, TextKind.MultiLine);
+
+        if (!check.IsValid)
+        {
+            return Result.Failure<string>(Error.With(check.Error!, "field", "reason"));
+        }
+
+        string kirpilmis = check.IsEmpty ? string.Empty : check.Trimmed;
 
         if (kirpilmis.Length == 0)
         {

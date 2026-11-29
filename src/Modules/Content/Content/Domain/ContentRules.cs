@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using CarGallery.BuildingBlocks.Text;
 using CarGallery.Modules.Content.Contracts.Pages;
 
 namespace CarGallery.Modules.Content.Domain;
@@ -21,9 +22,20 @@ internal static partial class ContentRules
     internal const int HomeTitleMax = 120;
     internal const int HomeDescriptionMax = 500;
 
-    /// <summary>D32 — yalnız boşluktan oluşan değer boştur; <c>null</c> da boştur.</summary>
-    internal static string Normalize(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? string.Empty : value;
+    /// <summary>
+    /// D32 — yalnız boşluktan oluşan değer boştur; <c>null</c> da boştur. `0029` **D3**, **D4** — ortak metin
+    /// kuralına taşındı: görünmez karakterden oluşan değer de boştur ve çok satırlı alanda CR → LF. Dolu
+    /// değer bugünkü gibi KIRPILMADAN saklanır (`" a "` → `" a "`). Önce <see cref="TextError"/> sorulur:
+    /// yasak karakterli değer buraya hiç gelmez.
+    /// </summary>
+    internal static string Normalize(string? value, TextKind kind = TextKind.MultiLine)
+    {
+        TextCheck check = TextRule.Check(value, kind);
+        return !check.IsValid || check.IsEmpty ? string.Empty : check.Normalized;
+    }
+
+    /// <summary>`0029` **D5** — alanın ilk denetimi: yasak karakter → <c>text.invalid_characters</c>, yoksa <c>null</c>.</summary>
+    internal static string? TextError(string? value, TextKind kind) => TextRule.Check(value, kind).Error;
 
     /// <summary>Karakter sayısı (Unicode skaler değeri).</summary>
     internal static int Length(string value) => value.EnumerateRunes().Count();

@@ -448,3 +448,31 @@ describe('0020/AC-58: Panelin araç formundaki şube seçicisi kapatılmış şu
     expect(vi.mocked(updateVehicle).mock.calls[0][1]).toMatchObject({ branchId: KAPALI.branchId })
   })
 })
+
+describe('0029/AC-41: dil başına ilan metni hatası yalnız o dilin alanında', () => {
+  for (const code of ['text.invalid_characters', 'vehicle.text_too_long']) {
+    it(`${code}, field listingDescription, locale en → yalnız en açıklama alanı işaretli`, async () => {
+      vi.mocked(updateVehicle).mockRejectedValue(
+        new ApiError(code, null, 422, 'listingDescription', {
+          field: 'listingDescription',
+          locale: 'en',
+        }),
+      )
+
+      ekran()
+
+      await screen.findByTestId('vehicle-edit-form')
+      fireEvent.click(screen.getByRole('button', { name: 'Değişiklikleri kaydet' }))
+
+      await waitFor(() =>
+        expect(screen.getByLabelText('Açıklama (English)').getAttribute('aria-invalid')).toBe(
+          'true',
+        ),
+      )
+      expect(screen.getByLabelText('Açıklama (Türkçe)').getAttribute('aria-invalid')).toBeNull()
+      expect(screen.getByLabelText('Açıklama (العربية)').getAttribute('aria-invalid')).toBeNull()
+      expect(screen.queryByTestId('vehicle-edit-error-banner')).toBeNull()
+      expect(document.body.textContent).not.toContain(code)
+    })
+  }
+})

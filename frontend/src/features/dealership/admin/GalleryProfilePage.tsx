@@ -11,6 +11,7 @@ import { Button, ErrorState, Skeleton } from '../../../shared/ui'
 import { DealershipField } from './DealershipField'
 import { GalleryLogoSection } from './GalleryLogoSection'
 import { fieldErrorsOf, isConflict, localizedPayload } from './dealershipForm'
+import { cleanInputValue, cleanLoaded } from '../../../shared/lib/cleanText'
 
 type Load =
   | { readonly kind: 'loading' }
@@ -31,17 +32,19 @@ interface Values {
   readonly socialLinks: Readonly<Record<string, string>>
 }
 
+/** `0029` D11 · D12 — kayıtlı değer forma yüklenirken temizlenir. */
 function valuesOf(gallery: AdminGallery, locales: readonly string[]): Values {
+  const line = (value: string | null | undefined) => cleanLoaded(value ?? '', 'singleLine')
   return {
-    commercialName: gallery.commercialName,
-    taxNumber: gallery.taxNumber ?? '',
-    tradeRegistryNumber: gallery.tradeRegistryNumber ?? '',
+    commercialName: line(gallery.commercialName),
+    taxNumber: line(gallery.taxNumber),
+    tradeRegistryNumber: line(gallery.tradeRegistryNumber),
     displayNames: Object.fromEntries(
-      locales.map((code) => [code, gallery.displayNames[code] ?? '']),
+      locales.map((code) => [code, line(gallery.displayNames[code])]),
     ),
     // `0024` AC-2 — kayıtlı hesap dolu, olmayan boş gelir; altı alan her zaman var (D5).
     socialLinks: Object.fromEntries(
-      Object.keys(SOCIAL_PLATFORM_NAMES).map((code) => [code, gallery.socialLinks[code] ?? '']),
+      Object.keys(SOCIAL_PLATFORM_NAMES).map((code) => [code, line(gallery.socialLinks[code])]),
     ),
   }
 }
@@ -193,7 +196,9 @@ export function GalleryProfilePage() {
               className="admin-form__control"
               dir="auto"
               value={current.commercialName}
-              onChange={(event) => setValues({ ...current, commercialName: event.target.value })}
+              onChange={(event) =>
+                setValues({ ...current, commercialName: cleanInputValue(event.target) })
+              }
             />
           )}
         </DealershipField>
@@ -209,7 +214,9 @@ export function GalleryProfilePage() {
               className="admin-form__control"
               dir="ltr"
               value={current.taxNumber}
-              onChange={(event) => setValues({ ...current, taxNumber: event.target.value })}
+              onChange={(event) =>
+                setValues({ ...current, taxNumber: cleanInputValue(event.target) })
+              }
             />
           )}
         </DealershipField>
@@ -226,7 +233,7 @@ export function GalleryProfilePage() {
               dir="ltr"
               value={current.tradeRegistryNumber}
               onChange={(event) =>
-                setValues({ ...current, tradeRegistryNumber: event.target.value })
+                setValues({ ...current, tradeRegistryNumber: cleanInputValue(event.target) })
               }
             />
           )}
@@ -252,7 +259,10 @@ export function GalleryProfilePage() {
                   onChange={(event) =>
                     setValues({
                       ...current,
-                      displayNames: { ...current.displayNames, [code]: event.target.value },
+                      displayNames: {
+                        ...current.displayNames,
+                        [code]: cleanInputValue(event.target),
+                      },
                     })
                   }
                 />
@@ -288,7 +298,10 @@ export function GalleryProfilePage() {
                   onChange={(event) =>
                     setValues({
                       ...current,
-                      socialLinks: { ...current.socialLinks, [code]: event.target.value },
+                      socialLinks: {
+                        ...current.socialLinks,
+                        [code]: cleanInputValue(event.target),
+                      },
                     })
                   }
                 />
