@@ -76,7 +76,7 @@ public sealed class FieldSettingsEndpointTests(ShowcaseDatabase database)
         finally
         {
             // Assert patlarsa koleksiyondaki sonraki testler kirli durumu devralmasın.
-            await SetBodyTypeVisibilityAsync(FieldPublicVisibility.Visible);
+            await database.ResetSettingsAsync();
         }
     }
 

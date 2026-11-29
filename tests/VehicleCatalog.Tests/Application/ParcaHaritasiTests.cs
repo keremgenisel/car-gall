@@ -280,7 +280,7 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarAsync(FieldFormState.Optional, FieldPublicVisibility.Visible);
+            await database.ResetSettingsAsync();
         }
     }
 
@@ -339,7 +339,7 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarAsync(FieldFormState.Optional, FieldPublicVisibility.Visible);
+            await database.ResetSettingsAsync();
         }
 
         Assert.Equal(Beklenen(Ac5), (await YonetimHaritasiAsync(arac.Id))!.Select(item => (item.Part, item.State)));
@@ -359,7 +359,7 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarAsync(FieldFormState.Optional, FieldPublicVisibility.Visible);
+            await database.ResetSettingsAsync();
         }
     }
 
@@ -436,7 +436,7 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         }
         finally
         {
-            await AyarAsync(FieldFormState.Optional, FieldPublicVisibility.Visible);
+            await database.ResetSettingsAsync();
         }
     }
 
