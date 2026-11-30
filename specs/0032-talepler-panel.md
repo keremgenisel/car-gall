@@ -1160,6 +1160,11 @@ Talepte müşterinin adı, telefonu ve e-postası var.
     taşımaz (D11'in yakalayıcısı).
   - Kestrel'li Host'ta `/api/admin/leads/%00x` `400` döner, `500` dönmez ve yanıt gövdesi `x`'i
     içermez (`0029` AC-67).
+  - *AP-08 notu (Proje Yöneticisi kararı, 2026-11-30):* ASP.NET Core'un istek kapsamı o isteğin her
+    kaydına `RequestPath` yazar. Kimlik işareti için o kapsam ölçüden hariç tutulur; gerekçe C11 ve
+    CLARIFY B2 (yol yalnız kimlik taşır). Mesaj, şablon argümanları, olay adı ve istisna metni
+    ölçülür. Kişisel işaretler ve sorgu işareti kapsamlar dâhil her yerde ölçülür. Pozitif kontrol:
+    D11 kataloğunun S7 ve S8 satırları.
 
 ### CLARIFY (QA 1, 2026-11-30)
 
