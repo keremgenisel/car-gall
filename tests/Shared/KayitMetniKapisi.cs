@@ -244,7 +244,6 @@ internal sealed class KayitMetniKapisi(IReadOnlyCollection<Assembly> taranan, IR
         throw new DoldurulamazException($"üye türü {gercek.FullName} doldurulamıyor ve izin listesinde değil (QA 2 BULGU-6b)");
     }
 
-    /// <summary>Kişisel değer taşıyamayan ya da yalnız tür adını basan üye türleri (BULGU-6b izin listesi).</summary>
     /// <summary>Dizi ya da tek tür parametreli, diziden atanabilen arayüzse öğe türü.</summary>
     private static Type? OgeTuru(Type tur)
     {
@@ -258,6 +257,7 @@ internal sealed class KayitMetniKapisi(IReadOnlyCollection<Assembly> taranan, IR
             : null;
     }
 
+    /// <summary>Kişisel değer taşıyamayan ya da yalnız tür adını basan üye türleri (BULGU-6b izin listesi).</summary>
     internal static bool IzinListesinde(Type tur) =>
         tur.IsPrimitive
         || tur.IsEnum

@@ -24,11 +24,15 @@ public sealed class TalepPaneliMimariTests
                 && SolutionLayout.ProjectReferences(project).Any(reference => SolutionLayout.ModuleNameOf(reference) == "Leads"));
     }
 
-    [Fact(DisplayName = "0032/AC-93: leads ve notifications şemalarında yeni migration yok")]
+    /// <summary>
+    /// `0033` test tablosu — Leads listesine bu kartın tek migration'ı eklendi (AC-56, AC-62); Notifications listesi
+    /// DEĞİŞMEZ.
+    /// </summary>
+    [Fact(DisplayName = "0032/AC-93, 0033/AC-56: leads'te yalnız 0033'ün migration'ı eklendi; notifications şemasında yeni migration yok")]
     public void Migration_Yok()
     {
         Assert.Equal(
-            ["20260922080303_InitialLeads", "20260922080321_AddLeadDeleteGuard", "20261119115756_LeadPrivacyNotice"],
+            ["20260922080303_InitialLeads", "20260922080321_AddLeadDeleteGuard", "20261119115756_LeadPrivacyNotice", "20261130143957_LeadAnonymization"],
             Migrations("Leads", "Leads"));
         Assert.Equal(
             ["20261004171733_InitialNotifications", "20261004171816_SeedNotificationTemplates", "20261119120312_NewsletterSubscriptions", "20261119120332_SeedNewsletterTemplates"],
