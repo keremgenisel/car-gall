@@ -129,6 +129,63 @@ public sealed class AnonimlestirmeSemaTests(LeadsDatabase database)
         await KopyalaAsync(kaynak, "ac11-gecerli", "anonymized_at = now(), anonymized_by_staff_id = gen_random_uuid(), full_name = NULL, phone = NULL, email = NULL, message = NULL");
     }
 
+    /// <summary>
+    /// Kapı sabotaj kümesi (Proje Yöneticisi şartı): tetikleyiciyi atlatmaya çalışan olağan yazım biçimleri. Her biri
+    /// silinmiş satıra (ya da silinmemiş satırda farklı değere) iletişim yazmaya çalışır; hepsi reddedilir. Eşleri
+    /// <see cref="Tetikleyici_TemizBicimler"/>'de.
+    /// </summary>
+    [Theory(DisplayName = "0033/AC-7, AC-63 (kapı biçimleri): upsert, MERGE, CTE, satır kurucusu, alt sorgu, işlev, hazır komut, UPDATE ONLY, geri doldurma + silme kaydını sıfırlama, büyük harfe çevirme — hepsi tetikleyiciyle reddedilir")]
+    [InlineData("tek kolon", "UPDATE leads.leads SET email = 'geri@ornek.com' WHERE id = '{id}'", true)]
+    [InlineData("satır kurucusu", "UPDATE leads.leads SET (full_name, phone) = ('Geri Ad', '+905320000001') WHERE id = '{id}'", true)]
+    [InlineData("CTE + FROM", "WITH k AS (SELECT id FROM leads.leads WHERE id = '{id}') UPDATE leads.leads l SET phone = '+905320000002' FROM k WHERE l.id = k.id", true)]
+    [InlineData("alt sorgudan değer", "UPDATE leads.leads SET message = (SELECT 'geri ' || now()::text) WHERE id = '{id}'", true)]
+    [InlineData("upsert", "INSERT INTO leads.leads SELECT * FROM leads.leads WHERE id = '{id}' ON CONFLICT (id) DO UPDATE SET email = 'upsert@ornek.com'", true)]
+    [InlineData("MERGE", "MERGE INTO leads.leads l USING (SELECT '{id}'::uuid AS id) k ON l.id = k.id WHEN MATCHED THEN UPDATE SET full_name = 'Merge Ad'", true)]
+    [InlineData("işlev içinden", "CREATE OR REPLACE FUNCTION pg_temp.geri_yaz(k uuid) RETURNS void LANGUAGE sql AS $$ UPDATE leads.leads SET email = 'islev@ornek.com' WHERE id = k $$; SELECT pg_temp.geri_yaz('{id}')", true)]
+    [InlineData("hazır komut", "PREPARE geri_yaz(text) AS UPDATE leads.leads SET email = $1 WHERE id = '{id}'; EXECUTE geri_yaz('hazir@ornek.com')", true)]
+    [InlineData("UPDATE ONLY", "UPDATE ONLY leads.leads SET phone = '+905320000003' WHERE id = '{id}'", true)]
+    [InlineData("geri doldur + kaydı sıfırla", "UPDATE leads.leads SET email = 'geri@ornek.com', anonymized_at = NULL, anonymized_by_staff_id = NULL WHERE id = '{id}'", true)]
+    [InlineData("yalnız kaydı sıfırla", "UPDATE leads.leads SET anonymized_at = NULL, anonymized_by_staff_id = NULL WHERE id = '{id}'", true)]
+    [InlineData("silinmemiş satırda büyük harf", "UPDATE leads.leads SET email = upper(email) WHERE id = '{canli}'", true)]
+    public async Task Tetikleyici_KapiBicimleri(string ad, string sql, bool reddedilir)
+    {
+        await database.ResetAsync();
+        Guid id = await SilinmisAsync($"kapi-{ad.Length}-{Guid.NewGuid():N}"[..30]);
+        Guid canli = await KaydetAsync(Dolu($"canli-{Guid.NewGuid():N}"[..30]));
+        string komut = sql.Replace("{id}", id.ToString(), StringComparison.Ordinal).Replace("{canli}", canli.ToString(), StringComparison.Ordinal);
+
+        PostgresException? hata = await Record.ExceptionAsync(() => SqlAsync(komut)) as PostgresException;
+
+        Assert.True(reddedilir == (hata is not null), $"{ad}: {hata?.MessageText ?? "kabul edildi"}");
+        Assert.True(hata!.MessageText is "leads.contact_immutable" or "leads.anonymization_immutable", $"{ad}: {hata.MessageText}");
+        Assert.Equal((null, null, null, null), await IletisimAsync(id));
+        Assert.Equal("ayse@ornek.com", (await SatirAsync(canli)).Eposta);
+    }
+
+    /// <summary>Eşler: değer taşımayan ya da değeri değiştirmeyen yazımlar ve diğer kolonlar serbest.</summary>
+    [Theory(DisplayName = "0033/AC-8, AC-9 (kapı eşleri): NULL'a yazma, aynı değeri yeniden yazma, durum ve aydınlatma kolonları kabul edilir")]
+    [InlineData("silinmiş satırda NULL'a yaz", "UPDATE leads.leads SET email = NULL, phone = NULL WHERE id = '{id}'")]
+    [InlineData("silinmemiş satırda aynı değer", "UPDATE leads.leads SET email = email, full_name = full_name WHERE id = '{canli}'")]
+    [InlineData("silinmemiş satırda NULL'a yaz", "UPDATE leads.leads SET message = NULL WHERE id = '{canli}'")]
+    [InlineData("durum kolonu", "UPDATE leads.leads SET status = status WHERE id = '{id}'")]
+    public async Task Tetikleyici_TemizBicimler(string ad, string sql)
+    {
+        await database.ResetAsync();
+        Guid id = await SilinmisAsync($"es-{ad.Length}-{Guid.NewGuid():N}"[..30]);
+        Guid canli = await KaydetAsync(Dolu($"es-canli-{Guid.NewGuid():N}"[..30]));
+        string komut = sql.Replace("{id}", id.ToString(), StringComparison.Ordinal).Replace("{canli}", canli.ToString(), StringComparison.Ordinal);
+
+        await SqlAsync(komut);
+
+        Assert.Equal((null, null, null, null), await IletisimAsync(id));
+    }
+
+    private async Task<(string?, string?, string?, string?)> IletisimAsync(Guid id)
+    {
+        (_, _, string? ad, string? tel, string? eposta, string? mesaj) = await SatirAsync(id);
+        return (ad, tel, eposta, mesaj);
+    }
+
     /// <summary>AC-74 — ret yalnız kararlı kodu taşır: <c>MessageText</c>, <c>Detail</c>, <c>Hint</c> hiçbir değeri içermez.</summary>
     private static void KodYalniz(PostgresException hata, string kod, params string[] degerler)
     {

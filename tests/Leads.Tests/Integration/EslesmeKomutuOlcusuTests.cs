@@ -63,7 +63,7 @@ public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
     /// P3 (c) — B9'un üç biçimi ve DEV'in üç biçimi: kırmızı beklenenler ölçüde bulgu üretir; yalnız koşulda kişisel
     /// kolon taşıyan biçim temiz.
     /// </summary>
-    [Fact(DisplayName = "0033/AC-24 (pozitif kontrol, B9 + DEV): türetilmiş tabloda email, en dış projeksiyonda email, skaler alt sorgu, CASE ve fonksiyon içinde kolon yakalanır; yalnız koşulda email geçen komut temiz")]
+    [Fact(DisplayName = "0033/AC-24 (pozitif kontrol, B9 + DEV, 19 biçim): türetilmiş tablo, en dış projeksiyon, skaler alt sorgu, CASE, fonksiyon, GROUP BY anahtarı, UNION, birleştirme, alt dize, COALESCE, MAX ve projeksiyonda karşılaştırma yakalanır; yalnız koşulda, sıralamada, JOIN ON'da ve sayımda email geçen komut temiz")]
     public async Task Projeksiyon_Bicimleri()
     {
         await database.ResetAsync();
@@ -80,6 +80,17 @@ public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
             ("DEV-3 fonksiyon içinde ad (uzunluk)", true, c => c.Leads.Select(l => new { l.Id, Uzunluk = l.Contact.FullName!.Length }).TagWith(Etiket).ToListAsync()),
             ("DEV-4 türetilmiş tabloda mesaj, dışta yalnız kimlik", true, c => c.Leads.Select(l => new { l.Id, l.Contact.Message }).Distinct().OrderBy(x => x.Id).Select(x => x.Id).TagWith(Etiket).ToListAsync()),
             ("DEV-5 EXISTS koşulunda email (temiz)", false, c => c.Leads.Where(l => c.Leads.Any(o => o.Id != l.Id && o.Contact.Email == l.Contact.Email)).Select(l => l.Id).TagWith(Etiket).ToListAsync()),
+            ("DEV-6 GROUP BY email, anahtar seçilir", true, c => c.Leads.GroupBy(l => l.Contact.Email).Select(g => g.Key).TagWith(Etiket).ToListAsync()),
+            ("DEV-7 ORDER BY email, yalnız kimlik (temiz)", false, c => c.Leads.OrderBy(l => l.Contact.Email).Select(l => l.Id).TagWith(Etiket).ToListAsync()),
+            ("DEV-8 projeksiyonda eşitlik karşılaştırması", true, c => c.Leads.Select(l => new { l.Id, Ayni = l.Contact.Email == "bicim@ornek.com" }).TagWith(Etiket).ToListAsync()),
+            ("DEV-9 projeksiyonda IS NOT NULL", true, c => c.Leads.Select(l => new { l.Id, Var = l.Contact.Phone != null }).TagWith(Etiket).ToListAsync()),
+            ("DEV-10 iki projeksiyonun birleşimi (UNION)", true, c => c.Leads.Select(l => l.Contact.Email).Union(c.Leads.Select(l => l.Contact.Phone)).TagWith(Etiket).ToListAsync()),
+            ("DEV-11 JOIN ON email, yalnız kimlikler (temiz)", false, c => (from a in c.Leads join b in c.Leads on a.Contact.Email equals b.Contact.Email where a.Id != b.Id select new { A = a.Id, B = b.Id }).TagWith(Etiket).ToListAsync()),
+            ("DEV-12 ad + telefon birleştirme", true, c => c.Leads.Select(l => l.Contact.FullName + " " + l.Contact.Phone).TagWith(Etiket).ToListAsync()),
+            ("DEV-13 email'in alt dizesi", true, c => c.Leads.Select(l => l.Contact.Email!.Substring(0, 3)).TagWith(Etiket).ToListAsync()),
+            ("DEV-14 COALESCE(phone, email)", true, c => c.Leads.Select(l => l.Contact.Phone ?? l.Contact.Email).TagWith(Etiket).ToListAsync()),
+            ("DEV-15 email koşullu sayım (temiz)", false, c => c.Leads.TagWith(Etiket).CountAsync(l => l.Contact.Email != null && l.Contact.Email.ToLower() == "x")),
+            ("DEV-16 MAX(email)", true, c => c.Leads.TagWith(Etiket).MaxAsync(l => l.Contact.Email)),
         ];
 
         foreach ((string ad, bool kirmizi, Func<LeadsDbContext, Task> sorgu) in bicimler)
