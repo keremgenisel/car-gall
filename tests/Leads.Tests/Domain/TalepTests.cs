@@ -102,7 +102,8 @@ public sealed class TalepTests
             .Olustur()
             .Value;
 
-        talep.Anonymize();
+        // `0033` D2 — yeni imza; dönüşün başarılı olduğu da ölçülür (test tablosu).
+        Assert.True(talep.Anonymize(Guid.NewGuid(), LeadBuilder.VarsayilanAn.AddDays(1)).IsSuccess);
 
         Assert.True(talep.IsAnonymized());
         Assert.Null(talep.Contact.FullName);

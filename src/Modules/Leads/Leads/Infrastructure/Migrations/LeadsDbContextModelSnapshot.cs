@@ -80,6 +80,15 @@ namespace CarGallery.Modules.Leads.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("AnonymizedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anonymized_at");
+
+                    b.Property<Guid?>("AnonymizedByStaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("anonymized_by_staff_id");
+
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("branch_id");
@@ -193,6 +202,10 @@ namespace CarGallery.Modules.Leads.Infrastructure.Migrations
 
                     b.ToTable("leads", "leads", t =>
                         {
+                            t.HasCheckConstraint("ck_leads_anonymization_pair", "(anonymized_at IS NULL) = (anonymized_by_staff_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_leads_anonymized_contact_empty", "anonymized_at IS NULL OR (full_name IS NULL AND phone IS NULL AND email IS NULL AND message IS NULL)");
+
                             t.HasCheckConstraint("ck_leads_privacy_notice", "(privacy_notice_status = 'published' AND privacy_notice_version_id IS NOT NULL) OR (privacy_notice_status IN ('not_published', 'not_recorded') AND privacy_notice_version_id IS NULL)");
                         });
                 });

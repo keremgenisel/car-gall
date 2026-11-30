@@ -108,6 +108,25 @@ internal sealed class LeadConfiguration : IEntityTypeConfiguration<Lead>
 
         builder.HasIndex(lead => lead.BranchId).HasDatabaseName("ix_leads_branch_id");
 
+        // `0033` D3 — kim/ne zaman satırın kendisinde. Personel kimliği modüller arası SOFT referans: foreign key yok
+        // (Yasak Listesi 2).
+        // D4 — `anonymized_at` eşzamanlılık belirteci: güncelleme `WHERE id = @id AND anonymized_at IS NULL` olur; aynı
+        // anda okuyan ikinci istek `DbUpdateConcurrencyException` alır → `409`. `FOR UPDATE` yok (`0007` AC-9).
+        builder.Property(lead => lead.AnonymizedAt).HasColumnName("anonymized_at").IsConcurrencyToken();
+        builder.Property(lead => lead.AnonymizedByStaffId).HasColumnName("anonymized_by_staff_id");
+
+        // D3 — iki kolon ya birlikte boş ya birlikte dolu; silinmiş satırda dört iletişim kolonu boş. Tetikleyici
+        // (iletişim yalnız boşaltılabilir, silme kaydı değişmez) migration'da: EF modeli tetikleyiciyi taşımaz.
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint(
+                "ck_leads_anonymization_pair",
+                "(anonymized_at IS NULL) = (anonymized_by_staff_id IS NULL)");
+            table.HasCheckConstraint(
+                "ck_leads_anonymized_contact_empty",
+                "anonymized_at IS NULL OR (full_name IS NULL AND phone IS NULL AND email IS NULL AND message IS NULL)");
+        });
+
         builder.Ignore(lead => lead.DomainEvents);
     }
 }

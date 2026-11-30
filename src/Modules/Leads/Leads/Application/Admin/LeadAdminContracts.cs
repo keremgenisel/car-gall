@@ -45,7 +45,19 @@ internal sealed record LeadAdminVehicleDto(Guid ListingId, Guid? VehicleId, stri
     public override string ToString() => "LeadAdminVehicleDto [gizli]";
 }
 
-/// <summary>`0032` D5 — detay. <c>IdempotencyKey</c> ve <c>PrivacyNoticeVersionId</c> dönmez.</summary>
+/// <summary>
+/// `0033` D6 — aynı e-posta ya da telefonla bırakılmış diğer talep; TAM OLARAK bu dört alan. Ad, iletişim ve
+/// <c>isAnonymized</c> yok (şart (a)).
+/// </summary>
+internal sealed record LeadAdminRelatedLeadDto(Guid Id, string Type, DateTimeOffset CapturedAt, string VehicleModelName)
+{
+    public override string ToString() => "LeadAdminRelatedLeadDto [gizli]";
+}
+
+/// <summary>
+/// `0032` D5 — detay. <c>IdempotencyKey</c> ve <c>PrivacyNoticeVersionId</c> dönmez. `0033` D6 — silme anı
+/// (<c>AnonymizedAt</c>) ve aynı iletişimle bırakılmış diğer talepler (<c>RelatedLeads</c>).
+/// </summary>
 internal sealed record LeadAdminDetailDto(
     Guid Id,
     string Type,
@@ -57,7 +69,9 @@ internal sealed record LeadAdminDetailDto(
     string PrivacyNoticeStatus,
     LeadAdminContactDto Contact,
     bool IsAnonymized,
-    LeadAdminVehicleDto Vehicle)
+    LeadAdminVehicleDto Vehicle,
+    DateTimeOffset? AnonymizedAt,
+    IReadOnlyList<LeadAdminRelatedLeadDto> RelatedLeads)
 {
     public override string ToString() => "LeadAdminDetailDto [gizli]";
 }

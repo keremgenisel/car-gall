@@ -81,7 +81,8 @@ public sealed class AydinlatmaMetniBagiTests(LeadsDatabase database) : IAsyncLif
         {
             await using LeadsDbContext context = database.CreateContext();
             Lead talep = await context.Leads.SingleAsync(lead => lead.Id == new LeadId(id));
-            talep.Anonymize();
+            // `0033` D2 — yeni imza; iddia değişmez (test tablosu).
+            talep.Anonymize(Guid.NewGuid(), DateTimeOffset.UtcNow);
             await context.SaveChangesAsync();
         }
 

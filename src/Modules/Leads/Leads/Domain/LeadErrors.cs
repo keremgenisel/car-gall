@@ -37,5 +37,8 @@ internal static class LeadErrors
     internal const string UnknownQueryParameter = "lead.unknown_query_parameter";
     internal const string EmptyModelName = "lead.empty_model_name";
 
+    /// <summary>`0033` D1, D2, D19 — talebin kişisel bilgileri zaten silinmiş (`409`, alan yok).</summary>
+    internal const string AlreadyAnonymized = "lead.already_anonymized";
+
     internal static Error ForField(string code, string field) => Error.With(code, "field", field);
 }

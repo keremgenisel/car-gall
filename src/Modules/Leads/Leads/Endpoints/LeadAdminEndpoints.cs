@@ -12,8 +12,9 @@ using Microsoft.Extensions.Primitives;
 namespace CarGallery.Modules.Leads.Endpoints;
 
 /// <summary>
-/// `0032` D1 — panelin talep okuma yüzeyi: liste, Pano'nun dar okuması ve detay. Yalnız <c>GET</c> (C1), hepsi
-/// <see cref="AdminSurface.LeadsPolicy"/> taşır (D2). <c>no-store</c> işleyicide yazılır (D9).
+/// `0032` D1 — panelin talep okuma yüzeyi: liste, Pano'nun dar okuması ve detay; hepsi
+/// <see cref="AdminSurface.LeadsPolicy"/> taşır (D2). `0033` D1 — tek yazma ucu kişisel bilgileri silmedir ve
+/// <see cref="AdminSurface.ManagerPolicy"/> taşır. <c>no-store</c> işleyicide yazılır (D9).
 ///
 /// <para><b>Rota kısıtı yok</b> (D5): <c>{id}</c> dize olarak bağlanır. <c>{id:guid}</c> olsaydı kılavuz olmayan
 /// kimlik yönlendirmede eşleşmez ve yetkisiz role de <c>404</c> dönerdi; politika her durumda işleyiciden önce
@@ -51,6 +52,16 @@ internal sealed partial class LeadAdminEndpoints
             .WithName("FindLead")
             .Produces<LeadAdminDetailDto>()
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        // `0033` D1 — yalnız Yönetici. Grup politikası (LeadsPolicy) da çalışır; ManagerPolicy onu daraltır.
+        // Politika işleyiciden önce: yetkisiz rol her kimlikte aynı gövdesiz `403`'ü alır (`0032` D5).
+        leads.MapPost("/{id}/anonymize", AnonymizeAsync)
+            .RequireAuthorization(AdminSurface.ManagerPolicy)
+            .WithName("AnonymizeLead")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 
@@ -111,6 +122,45 @@ internal sealed partial class LeadAdminEndpoints
         return TypedResults.Ok(detail);
     }
 
+    /// <summary>
+    /// `0033` D1 — kişisel bilgileri siler. Gövde OKUNMAZ (C5); içerik türü ve uzunluk sınanmaz. Kimlik ayrıştırması
+    /// sorgudan önce durur. Günlük satırı yalnız kaydı yazan istekte, <c>SaveChanges</c>'tan sonra (D5).
+    /// </summary>
+    private static async Task<IResult> AnonymizeAsync(
+        string id,
+        HttpContext httpContext,
+        AnonymizeLead anonymize,
+        ILogger<LeadAdminEndpoints> logger,
+        CancellationToken cancellationToken)
+    {
+        NoStore(httpContext);
+        if (TaninmayanParametre(httpContext.Request.Query, []))
+        {
+            return LeadProblems.From(new Error(LeadErrors.UnknownQueryParameter));
+        }
+
+        if (!Guid.TryParse(id, out Guid leadId))
+        {
+            return LeadProblems.From(new Error(LeadErrors.NotFound));
+        }
+
+        // D2 — silen personel oturumun kimliğidir (`0032` D12 ile aynı kaynak). Yönetici politikası kimliği olan
+        // bir personel oturumu ister; kimliği okunamayan oturum silemez.
+        if (!Guid.TryParse(httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier), out Guid staffId) || staffId == Guid.Empty)
+        {
+            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        Result result = await anonymize.HandleAsync(leadId, staffId, cancellationToken);
+        if (result.IsFailure)
+        {
+            return LeadProblems.From(result.Error);
+        }
+
+        LogAnonymized(logger, leadId, staffId);
+        return TypedResults.NoContent();
+    }
+
     /// <summary>D9 — kişisel veri öndeki bir önbellekte durmaz (C6).</summary>
     private static void NoStore(HttpContext httpContext) => httpContext.Response.Headers.CacheControl = "no-store";
 
@@ -127,6 +177,13 @@ internal sealed partial class LeadAdminEndpoints
 
     [LoggerMessage(EventId = 3201, EventName = "lead.detail_viewed", Level = LogLevel.Information, Message = "lead.detail_viewed: talep {LeadId}, personel {StaffId}")]
     private static partial void LogDetailViewed(ILogger logger, Guid leadId, string staffId);
+
+    /// <summary>
+    /// `0033` D5 — silme kaydı: yalnız talep ve personel kimliği. Silinen değeri taşımaz (R4). Yedekten geri
+    /// yüklemede hangi taleplerin yeniden silineceğini söyleyen tek kaynak bu satırdır (D10).
+    /// </summary>
+    [LoggerMessage(EventId = 3202, EventName = "lead.anonymized", Level = LogLevel.Information, Message = "lead.anonymized: talep {LeadId}, personel {StaffId}")]
+    private static partial void LogAnonymized(ILogger logger, Guid leadId, Guid staffId);
 }
 
 /// <summary>`0032` — <see cref="LeadAdminEndpoints"/>'in kayıt uzantısı (uzantı yöntemi statik sınıf ister).</summary>

@@ -101,10 +101,13 @@ public sealed class KaliciligTests(LeadsDatabase database)
 
         await KaydetAsync(talep);
 
+        // `0033` D2 — yeni imza; `anonymized_at` ve `anonymized_by_staff_id` de kalıcı (test tablosu).
+        Guid silen = Guid.NewGuid();
+        DateTimeOffset an = new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
         await using (LeadsDbContext context = database.CreateContext())
         {
             Lead izlenen = await context.Leads.SingleAsync(item => item.Id == talep.Id);
-            izlenen.Anonymize();
+            Assert.True(izlenen.Anonymize(silen, an).IsSuccess);
             await context.SaveChangesAsync();
         }
 
@@ -112,6 +115,8 @@ public sealed class KaliciligTests(LeadsDatabase database)
 
         Assert.NotNull(okunan);
         Assert.True(okunan.IsAnonymized());
+        Assert.Equal(an, okunan.AnonymizedAt);
+        Assert.Equal(silen, okunan.AnonymizedByStaffId);
         Assert.Equal(LeadType.InformationRequest, okunan.Type);
         Assert.Equal(LeadBuilder.VarsayilanSubeId, okunan.BranchId);
         Assert.Equal("tr", okunan.SubmittedLocale.Code);
