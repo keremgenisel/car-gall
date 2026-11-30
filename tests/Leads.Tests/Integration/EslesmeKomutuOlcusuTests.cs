@@ -1,0 +1,335 @@
+// EF major upgrade'inde ilk kırılacak yer; kırılırsa ölçüyü yeniden kur, gevşetme.
+//
+// `0033` AC-24, AC-57 (Proje Yöneticisi şartı P3, P4) — eşleşme komutunun YAPISAL ölçüsü. EF'in iç API'si
+// (`IQueryTranslationPostprocessorFactory`, `SelectExpression`) yalnız bu dosyada kullanılır; EF1001 uyarısı yalnız
+// burada kapatılır.
+#pragma warning disable EF1001
+
+using System.Collections.Concurrent;
+using System.Data.Common;
+using System.Linq.Expressions;
+using CarGallery.Modules.Leads.Application.Admin;
+using CarGallery.Modules.Leads.Domain;
+using CarGallery.Modules.Leads.Infrastructure;
+using CarGallery.Modules.VehicleCatalog.Contracts.Listings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Query.Internal;
+
+namespace CarGallery.Modules.Leads.Tests.Integration;
+
+/// <summary>
+/// `0033` D21 — eşleşme komutu kişisel kolonları YALNIZ KOŞULDA kullanır, hiçbir <c>SELECT</c> listesinde (en dıştaki
+/// sorgu, türetilmiş tablo, skaler alt sorgu, <c>EXISTS</c>) seçmez; tek değer parametresi kaynak kimliğidir.
+///
+/// <para><b>Ölçü yapısaldır</b> (0030 dersi: dize araması olağan biçimi kaçırır). Ölçü bağlamında EF'in çeviri son
+/// işlemcisi sarılır ve SON <c>SelectExpression</c> yakalanır; ağacın her <c>SelectExpression</c>'ının projeksiyonu
+/// gezilir. Parametreler <c>DbCommandInterceptor</c> ile komutun kendisinden okunur.</para>
+///
+/// <para><b>Sessiz yeşil yok</b> (P3 (a)): sarmalayıcı kaç kez çağrıldığını sayar. Etiketli komut için çağrı sayısı 0
+/// ise ölçü KIRMIZIDIR: EF sarmalayıcıyı çağırmayı bırakırsa (sürüm yükseltmesi) ölçü kendiliğinden yeşil kalmaz.
+/// Sorgu önbelleği ölçüyü atlatmasın diye ölçü bağlamı iç hizmet sağlayıcısını önbelleğe almaz.</para>
+/// </summary>
+[Collection(LeadsDatabaseCollection.Name)]
+public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
+{
+    private static readonly string[] KisiselKolonlar = ["full_name", "phone", "email", "message"];
+
+    [Fact(DisplayName = "0033/AC-24, AC-57: gerçek eşleşme komutu kişisel kolonu hiçbir SELECT listesinde seçmez; tek Guid parametresi kaynak kimliği, dize parametresi yok, tamsayı parametreleri ≤ 20; ölçü komutu gerçekten gördü")]
+    public async Task GercekKomut_Temiz()
+    {
+        await database.ResetAsync();
+        Guid kaynak = await KaydetAsync("kaynak@ornek.com", "+905321110001");
+        Guid ilgili = await KaydetAsync("KAYNAK@ornek.com", "+905321110002");
+
+        Olcum olcum = new();
+        LeadAdminDetailDto? detay;
+        await using (LeadsDbContext context = OlcuBaglami(olcum))
+        {
+            detay = await new LeadAdminQueries(context, new AracYok()).FindAsync(kaynak, CancellationToken.None);
+        }
+
+        // Pozitif kontrol: eşleşme gerçekten koştu ve ilgili talebi buldu.
+        Assert.NotNull(detay);
+        Assert.Equal([ilgili], detay.RelatedLeads.Select(oge => oge.Id));
+
+        Assert.Empty(olcum.ProjeksiyonBulgulari(LeadAdminQueries.RelatedLeadsTag));
+        Assert.Empty(olcum.ParametreBulgulari(LeadAdminQueries.RelatedLeadsTag, kaynak));
+    }
+
+    /// <summary>
+    /// P3 (c) — B9'un üç biçimi ve DEV'in üç biçimi: kırmızı beklenenler ölçüde bulgu üretir; yalnız koşulda kişisel
+    /// kolon taşıyan biçim temiz.
+    /// </summary>
+    [Fact(DisplayName = "0033/AC-24 (pozitif kontrol, B9 + DEV): türetilmiş tabloda email, en dış projeksiyonda email, skaler alt sorgu, CASE ve fonksiyon içinde kolon yakalanır; yalnız koşulda email geçen komut temiz")]
+    public async Task Projeksiyon_Bicimleri()
+    {
+        await database.ResetAsync();
+        await KaydetAsync("bicim@ornek.com", "+905321110003");
+        const string Etiket = "0033 olcu-bicim";
+
+        (string Ad, bool Kirmizi, Func<LeadsDbContext, Task> Sorgu)[] bicimler =
+        [
+            ("B9-1 türetilmiş tabloda SELECT l0.email", true, c => c.Leads.Select(l => new { l.Id, l.Contact.Email }).Distinct().Select(x => x.Id).TagWith(Etiket).ToListAsync()),
+            ("B9-2 en dış projeksiyonda email", true, c => c.Leads.Select(l => l.Contact.Email).TagWith(Etiket).ToListAsync()),
+            ("B9-3 yalnız koşulda email (temiz)", false, c => c.Leads.Where(l => l.Contact.Email != null && l.Contact.Email.ToLower() == "bicim@ornek.com").Select(l => l.Id).TagWith(Etiket).ToListAsync()),
+            ("DEV-1 skaler alt sorgu email seçer", true, c => c.Leads.Select(l => new { l.Id, Diger = c.Leads.Where(o => o.Id != l.Id).Select(o => o.Contact.Email).FirstOrDefault() }).TagWith(Etiket).ToListAsync()),
+            ("DEV-2 CASE içinde telefon", true, c => c.Leads.Select(l => l.Contact.Phone == null ? "yok" : l.Contact.Phone).TagWith(Etiket).ToListAsync()),
+            ("DEV-3 fonksiyon içinde ad (uzunluk)", true, c => c.Leads.Select(l => new { l.Id, Uzunluk = l.Contact.FullName!.Length }).TagWith(Etiket).ToListAsync()),
+            ("DEV-4 türetilmiş tabloda mesaj, dışta yalnız kimlik", true, c => c.Leads.Select(l => new { l.Id, l.Contact.Message }).Distinct().OrderBy(x => x.Id).Select(x => x.Id).TagWith(Etiket).ToListAsync()),
+            ("DEV-5 EXISTS koşulunda email (temiz)", false, c => c.Leads.Where(l => c.Leads.Any(o => o.Id != l.Id && o.Contact.Email == l.Contact.Email)).Select(l => l.Id).TagWith(Etiket).ToListAsync()),
+        ];
+
+        foreach ((string ad, bool kirmizi, Func<LeadsDbContext, Task> sorgu) in bicimler)
+        {
+            Olcum olcum = new();
+            await using (LeadsDbContext context = OlcuBaglami(olcum))
+            {
+                await sorgu(context);
+            }
+
+            string[] bulgular = [.. olcum.ProjeksiyonBulgulari(Etiket)];
+            Assert.True(kirmizi == bulgular.Length > 0, $"{ad}: beklenen {(kirmizi ? "kırmızı" : "temiz")}; {string.Join(" / ", bulgular)}");
+        }
+    }
+
+    /// <summary>P4 — parametre kuralının pozitif kontrolü: dize parametresi ve yabancı Guid kırmızı; eşi temiz.</summary>
+    [Fact(DisplayName = "0033/AC-57 (pozitif kontrol): e-postayı parametre olarak geçiren komut ve kaynak olmayan Guid parametresi yakalanır; yalnız kaynak kimliği ve 20'lik sınır taşıyan komut temiz")]
+    public async Task Parametre_Bicimleri()
+    {
+        await database.ResetAsync();
+        Guid kaynak = await KaydetAsync("param@ornek.com", "+905321110004");
+        const string Etiket = "0033 olcu-param";
+        string eposta = "param@ornek.com";
+        Guid yabanci = Guid.NewGuid();
+        LeadId kaynakKimligi = new(kaynak);
+        LeadId yabanciKimlik = new(yabanci);
+
+        (string Ad, bool Kirmizi, Func<LeadsDbContext, Task> Sorgu)[] bicimler =
+        [
+            ("e-posta parametre", true, c => c.Leads.Where(l => l.Contact.Email == eposta).Select(l => l.Id).TagWith(Etiket).ToListAsync()),
+            ("kaynak olmayan Guid", true, c => c.Leads.Where(l => l.Id == yabanciKimlik).Select(l => l.Id).TagWith(Etiket).ToListAsync()),
+            ("yalnız kaynak ve sınır (temiz)", false, c => c.Leads.Where(l => l.Id == kaynakKimligi).Select(l => l.Id).Take(20).TagWith(Etiket).ToListAsync()),
+        ];
+
+        foreach ((string ad, bool kirmizi, Func<LeadsDbContext, Task> sorgu) in bicimler)
+        {
+            Olcum olcum = new();
+            await using (LeadsDbContext context = OlcuBaglami(olcum))
+            {
+                await sorgu(context);
+            }
+
+            string[] bulgular = [.. olcum.ParametreBulgulari(Etiket, kaynak)];
+            Assert.True(kirmizi == bulgular.Length > 0, $"{ad}: beklenen {(kirmizi ? "kırmızı" : "temiz")}; {string.Join(" / ", bulgular)}");
+        }
+    }
+
+    /// <summary>P3 (a) — etiketli komut hiç görülmezse ölçü kırmızıdır (silinmiş kaynakta eşleşme komutu çalışmaz: AC-23).</summary>
+    [Fact(DisplayName = "0033/AC-23, AC-24 (P3 a): silinmiş kaynakta eşleşme komutu çalışmaz; ölçü bunu 'görülmedi' diye kırmızı bildirir, sessizce temiz demez")]
+    public async Task Gorulmeyen_Kirmizi()
+    {
+        await database.ResetAsync();
+        Guid kaynak = await KaydetAsync("silinen@ornek.com", "+905321110005");
+        await using (LeadsDbContext silme = database.CreateContext())
+        {
+            Lead talep = await silme.Leads.SingleAsync(l => l.Id == new LeadId(kaynak));
+            Assert.True(talep.Anonymize(Guid.NewGuid(), DateTimeOffset.UtcNow).IsSuccess);
+            await silme.SaveChangesAsync();
+        }
+
+        Olcum olcum = new();
+        await using (LeadsDbContext context = OlcuBaglami(olcum))
+        {
+            LeadAdminDetailDto? detay = await new LeadAdminQueries(context, new AracYok()).FindAsync(kaynak, CancellationToken.None);
+            Assert.Empty(detay!.RelatedLeads);
+        }
+
+        Assert.Equal(0, olcum.CagriSayisi(LeadAdminQueries.RelatedLeadsTag));
+        Assert.Contains(olcum.ProjeksiyonBulgulari(LeadAdminQueries.RelatedLeadsTag), bulgu => bulgu.Contains("görülmedi", StringComparison.Ordinal));
+        Assert.Contains(olcum.ParametreBulgulari(LeadAdminQueries.RelatedLeadsTag, kaynak), bulgu => bulgu.Contains("görülmedi", StringComparison.Ordinal));
+    }
+
+    private LeadsDbContext OlcuBaglami(Olcum olcum)
+    {
+        DbContextOptionsBuilder<LeadsDbContext> builder = new();
+        builder.UseNpgsql(database.ConnectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", LeadsDbContext.Schema))
+            .ReplaceService<IQueryTranslationPostprocessorFactory, YakalayanSonIslemciFabrikasi>()
+            .AddInterceptors(new KomutYakalayici(olcum))
+            .EnableServiceProviderCaching(false)
+            .ConfigureWarnings(uyari => uyari.Ignore(CoreEventId.ManyServiceProvidersCreatedWarning));
+        Olcum.Gecerli.Value = olcum;
+        return new LeadsDbContext(builder.Options);
+    }
+
+    private async Task<Guid> KaydetAsync(string eposta, string telefon)
+    {
+        Lead talep = new LeadBuilder()
+            .Ad("Ölçü Adı")
+            .Telefon(telefon)
+            .Eposta(eposta)
+            .Mesaj("ölçü")
+            .IdempotentlikAnahtari(Guid.NewGuid().ToString("N"))
+            .Olustur()
+            .Value;
+        await using LeadsDbContext context = database.CreateContext();
+        context.Leads.Add(talep);
+        await context.SaveChangesAsync();
+        return talep.Id.Value;
+    }
+
+    /// <summary>Bir ölçünün kaydı: yakalanan son <c>SelectExpression</c>'lar ve komutlar (etiketiyle).</summary>
+    private sealed class Olcum
+    {
+        internal static readonly AsyncLocal<Olcum?> Gecerli = new();
+
+        internal ConcurrentQueue<SelectExpression> Secimler { get; } = new();
+
+        internal ConcurrentQueue<(string Metin, (string Ad, object? Deger)[] Parametreler)> Komutlar { get; } = new();
+
+        internal int CagriSayisi(string etiket) => Secimler.Count(secim => secim.Tags.Contains(etiket));
+
+        internal IEnumerable<string> ProjeksiyonBulgulari(string etiket)
+        {
+            SelectExpression[] secimler = [.. Secimler.Where(secim => secim.Tags.Contains(etiket))];
+            if (secimler.Length == 0)
+            {
+                return [$"'{etiket}' etiketli komut ölçüde görülmedi (çağrı sayısı 0): ölçü kanıt üretmedi"];
+            }
+
+            return secimler.SelectMany(ProjeksiyonGezgini.Bulgular);
+        }
+
+        internal IEnumerable<string> ParametreBulgulari(string etiket, Guid kaynak)
+        {
+            (string Metin, (string Ad, object? Deger)[] Parametreler)[] komutlar = [.. Komutlar.Where(komut => komut.Metin.Contains($"-- {etiket}", StringComparison.Ordinal))];
+            if (komutlar.Length == 0)
+            {
+                return [$"'{etiket}' etiketli komut görülmedi (çağrı sayısı 0): ölçü kanıt üretmedi"];
+            }
+
+            List<string> bulgular = [];
+            foreach ((_, (string Ad, object? Deger)[] parametreler) in komutlar)
+            {
+                (string Ad, object? Deger)[] guidler = [.. parametreler.Where(p => p.Deger is Guid)];
+                if (guidler.Length != 1 || !Equals(guidler[0].Deger, kaynak))
+                {
+                    bulgular.Add($"Guid parametreleri yalnız kaynak kimliği olmalı: {string.Join(", ", guidler.Select(p => p.Ad))}");
+                }
+
+                bulgular.AddRange(parametreler
+                    .Where(p => p.Deger is not Guid && !(p.Deger is int sayi && sayi <= LeadAdminQueries.RelatedLimit))
+                    .Select(p => $"izin verilmeyen parametre {p.Ad} ({p.Deger?.GetType().Name ?? "null"})"));
+            }
+
+            return bulgular;
+        }
+    }
+
+    /// <summary>Her <c>SelectExpression</c>'ın projeksiyonunda kişisel kolon arar; koşullar (WHERE, JOIN ON) serbest.</summary>
+    private sealed class ProjeksiyonGezgini : ExpressionVisitor
+    {
+        private readonly List<string> bulgular = [];
+
+        internal static IEnumerable<string> Bulgular(SelectExpression secim)
+        {
+            ProjeksiyonGezgini gezgin = new();
+            gezgin.Visit(secim);
+            return gezgin.bulgular;
+        }
+
+        protected override Expression VisitExtension(Expression node)
+        {
+            if (node is SelectExpression secim)
+            {
+                foreach (ProjectionExpression projeksiyon in secim.Projection)
+                {
+                    foreach (ColumnExpression kolon in KolonToplayici.Topla(projeksiyon.Expression))
+                    {
+                        if (KisiselKolonlar.Contains(kolon.Name, StringComparer.Ordinal))
+                        {
+                            bulgular.Add($"SELECT listesinde kişisel kolon {kolon.TableAlias}.{kolon.Name} (projeksiyon '{projeksiyon.Alias}')");
+                        }
+                    }
+                }
+            }
+
+            return base.VisitExtension(node);
+        }
+    }
+
+    /// <summary>Bir projeksiyon ifadesindeki kolonlar; alt sorgunun İÇİNE girmez (onun projeksiyonu kendi yerinde ölçülür).</summary>
+    private sealed class KolonToplayici : ExpressionVisitor
+    {
+        private readonly List<ColumnExpression> kolonlar = [];
+
+        internal static IEnumerable<ColumnExpression> Topla(Expression ifade)
+        {
+            KolonToplayici toplayici = new();
+            toplayici.Visit(ifade);
+            return toplayici.kolonlar;
+        }
+
+        protected override Expression VisitExtension(Expression node)
+        {
+            switch (node)
+            {
+                case ColumnExpression kolon:
+                    kolonlar.Add(kolon);
+                    return node;
+                case SelectExpression:
+                    return node;
+                default:
+                    return base.VisitExtension(node);
+            }
+        }
+    }
+
+    /// <summary>Npgsql'in son işlemcisini sarar; her çağrıda sonucu geçerli ölçüye yazar.</summary>
+    private sealed class YakalayanSonIslemciFabrikasi(
+        QueryTranslationPostprocessorDependencies bagimliliklar,
+        RelationalQueryTranslationPostprocessorDependencies iliskisel) : IQueryTranslationPostprocessorFactory
+    {
+        private readonly NpgsqlQueryTranslationPostprocessorFactory ic = new(bagimliliklar, iliskisel);
+
+        public QueryTranslationPostprocessor Create(QueryCompilationContext queryCompilationContext) =>
+            new Sarmalayici(bagimliliklar, queryCompilationContext, ic.Create(queryCompilationContext));
+
+        private sealed class Sarmalayici(
+            QueryTranslationPostprocessorDependencies bagimliliklar,
+            QueryCompilationContext baglam,
+            QueryTranslationPostprocessor ic) : QueryTranslationPostprocessor(bagimliliklar, baglam)
+        {
+            public override Expression Process(Expression query)
+            {
+                Expression sonuc = ic.Process(query);
+                if (sonuc is ShapedQueryExpression { QueryExpression: SelectExpression secim })
+                {
+                    Olcum.Gecerli.Value?.Secimler.Enqueue(secim);
+                }
+
+                return sonuc;
+            }
+        }
+    }
+
+    private sealed class KomutYakalayici(Olcum olcum) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            olcum.Komutlar.Enqueue((command.CommandText, [.. command.Parameters.Cast<DbParameter>().Select(p => (p.ParameterName, p.Value))]));
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class AracYok : IListingVehicleQueries
+    {
+        public Task<Guid?> FindVehicleIdAsync(Guid listingId, CancellationToken cancellationToken) => Task.FromResult<Guid?>(null);
+    }
+}
