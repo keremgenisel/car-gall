@@ -45,4 +45,7 @@ internal static class NotificationErrors
 
     /// <summary>`0018` **D21** — dağıtım anında dönemin hiçbir ilanı Yayında değil; boş bülten çıkmaz (R9).</summary>
     internal const string NewsletterEmpty = "notification.newsletter_empty";
+
+    /// <summary>`0032` D23 — panel bülten özetinde tanınmayan sorgu parametresi (`422`). Gövde adı da değeri de taşımaz.</summary>
+    internal const string UnknownQueryParameter = "newsletter.unknown_query_parameter";
 }

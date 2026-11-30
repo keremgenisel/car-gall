@@ -1,3 +1,4 @@
+import type { AdminView } from './adminViews'
 import { isAppLocale, type AppLocale } from './locale'
 
 /**
@@ -16,45 +17,10 @@ export const LISTING_SEGMENT = 'cars'
 export const ADMIN_SEGMENT = 'admin'
 
 /**
- * 0010a — panele araç yüzeyi eklendi. `vehicles` liste, `vehicle-new` kayıt formu;
- * düzenleme adresi `0010b`'nin işi (X18).
+ * `0032` **D26** — panel görünümlerinin listesi ve erişim kümeleri panel parçasındaki `adminViews.ts`'te. Buradan
+ * YALNIZ TİP olarak alınır: dizi vitrinin ilk paketine girmez (D20).
  */
-export type AdminView =
-  /** `0031` D1 — Pano: panelin kökü (`/admin`), her rol için aynı ekran. */
-  | 'dashboard'
-  | 'staff'
-  | 'password'
-  | 'vehicles'
-  | 'vehicle-new'
-  | 'vehicle-edit'
-  /** 0012a **D17** — aracın medya yüzeyi: `/admin/vehicles/{id}/media`. */
-  | 'vehicle-media'
-  /**
-   * 0013 **D44** — personelin kendi ikinci adım ekranı: `/admin/two-factor`. Gezinmede
-   * her role basılıyor; yalnız kapılı durumda basılsaydı opsiyonel rolün kendi isteğiyle
-   * açması (R15) ve kurtarma kodu yenilemesi (D24) ulaşılamaz kalırdı.
-   */
-  | 'two-factor'
-  /** `0017` R24 — "İçerik" bölümü: sayfa listesi ve SSS (`/admin/content`). */
-  | 'content'
-  /** `0017` — bir içerik sayfasının düzenlemesi (`/admin/content/{id}`). */
-  | 'content-edit'
-  /** `0022` **D9** — İçerik bölümündeki ana sayfa metinleri (`/admin/content/home`). */
-  | 'content-home'
-  /** `0020` R1 — galeri profili (`/admin/gallery`); yalnız Yönetici (D2). */
-  | 'gallery'
-  /** `0020` R8 — şubeler listesi (`/admin/branches`). */
-  | 'branches'
-  /** `0020` R9 — yeni şube (`/admin/branches/new`). */
-  | 'branch-new'
-  /** `0020` R10–R12 — bir şubenin düzenlemesi ve durum eylemleri (`/admin/branches/{id}`). */
-  | 'branch-edit'
-  /** `0021` R5 — markalar ve modeller (`/admin/brands`); yalnız Yönetici (D4). */
-  | 'brands'
-  /** `0021` — bir markanın ekranı ve modelleri (`/admin/brands/{id}`). */
-  | 'brand-edit'
-  /** `0030` R1 — araç alanlarının form durumu ve görünürlüğü (`/admin/field-settings`); yalnız Yönetici (D5). */
-  | 'field-settings'
+export type { AdminView } from './adminViews'
 
 /**
  * `0018` **D26** — bülten teyit ve çıkış sayfalarının yol parçası:
@@ -111,6 +77,8 @@ export type Route =
       readonly branchId?: string
       /** `0021` — `brand-edit` görünümünün marka kimliği. */
       readonly brandId?: string
+      /** `0032` D13 — `lead-detail` görünümünün talep kimliği. */
+      readonly leadId?: string
     }
 
 /**
@@ -147,6 +115,9 @@ function adminViewOf(segment: string | undefined): AdminView {
     // `0030` — araç alanları.
     case 'field-settings':
       return 'field-settings'
+    // `0032` D13 — talepler.
+    case 'leads':
+      return 'leads'
     default:
       return 'dashboard'
   }
@@ -198,6 +169,13 @@ export function parseRoute(pathname: string): Route {
 
     if (sectionSegment === 'content' && slugSegment !== undefined) {
       return { kind: 'admin', view: 'content-edit', pageId: decodeURIComponent(slugSegment) }
+    }
+
+    // `0032` D13 — `/admin/leads/{id}` detay; daha uzun alt yol tanınmaz ve Pano'ya düşer (`0031` D3).
+    if (sectionSegment === 'leads' && slugSegment !== undefined) {
+      return tailSegment === undefined
+        ? { kind: 'admin', view: 'lead-detail', leadId: decodeURIComponent(slugSegment) }
+        : { kind: 'admin', view: 'dashboard' }
     }
 
     return { kind: 'admin', view: adminViewOf(sectionSegment) }
@@ -357,6 +335,11 @@ export function branchEditPath(branchId: string): string {
 /** `0021` — bir markanın panel adresi. */
 export function brandEditPath(brandId: string): string {
   return `/${ADMIN_SEGMENT}/brands/${encodeURIComponent(brandId)}`
+}
+
+/** `0032` D13 — talep detayının panel adresi. */
+export function leadDetailPath(leadId: string): string {
+  return `/${ADMIN_SEGMENT}/leads/${encodeURIComponent(leadId)}`
 }
 
 /** Düzenleme adresi (D29). Listeye dönüş `adminPath('vehicles')`. */

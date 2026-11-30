@@ -62,6 +62,8 @@ public static class LeadsModule
         // onun için bir varsayılan KAYDEDİLMEZ (AC-49, Bilinen tuzak 2).
         services.AddScoped<IPrivacyNoticeSource, PrivacyNoticeSource>();
         services.AddScoped<CaptureLead>();
+        // `0032` D4, D5, D24 — panelin okuma yüzeyi.
+        services.AddScoped<Application.Admin.LeadAdminQueries>();
 
         // Dağıtıcı modülün kendi kaydıdır: outbox tablosu bu modülün şemasındadır ve onu
         // okuyan da bu modülün DbContext'idir. Bugün abonesi yok (X3) — dağıtıcı yine de
@@ -96,7 +98,11 @@ public static class LeadsModule
         return services;
     }
 
-    public static void MapLeads(this IEndpointRouteBuilder builder) => builder.MapLeadEndpoints();
+    public static void MapLeads(this IEndpointRouteBuilder builder)
+    {
+        builder.MapLeadEndpoints();
+        builder.MapLeadAdminEndpoints();
+    }
 
     /// <summary>
     /// Boru hattındaki İSTEK sınırı — C17'nin talep sınırı DEĞİL.

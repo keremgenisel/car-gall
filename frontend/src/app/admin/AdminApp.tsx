@@ -9,6 +9,8 @@ import { adminPath, type AdminView } from '../../shared/lib/route'
 import { canAccess } from '../../shared/lib/adminAccess'
 import { returnTarget } from '../../shared/lib/adminSession'
 import { DashboardPage } from '../../features/dashboard/admin/DashboardPage'
+import { LeadDetailPage } from '../../features/leads/admin/LeadDetailPage'
+import { LeadListPage } from '../../features/leads/admin/LeadListPage'
 import { FieldSettingsPage } from '../../features/catalog/admin/FieldSettingsPage'
 import { VehicleEditPage } from '../../features/catalog/admin/VehicleEditPage'
 import { VehicleFormPage } from '../../features/catalog/admin/VehicleFormPage'
@@ -57,6 +59,7 @@ export function AdminApp({
   pageId,
   branchId,
   brandId,
+  leadId,
 }: {
   readonly view?: AdminView
   readonly vehicleId?: string
@@ -65,6 +68,8 @@ export function AdminApp({
   readonly branchId?: string
   /** `0021` — `brand-edit` görünümünün marka kimliği. */
   readonly brandId?: string
+  /** `0032` D13 — `lead-detail` görünümünün talep kimliği. */
+  readonly leadId?: string
 }) {
   const { locale, t } = useLocale()
   const [gate, setGate] = useState<Gate>({ kind: 'checking' })
@@ -235,6 +240,16 @@ export function AdminApp({
         >
           {t('admin.nav.vehicles')}
         </a>
+        {/* `0032` D13 — "Talepler" Araçlar'dan hemen sonra; yalnız erişen role (D2). */}
+        {canAccess(gate.session.role, 'leads') ? (
+          <a
+            className="admin-shell__nav-link"
+            href={adminPath('leads')}
+            aria-current={view === 'leads' || view === 'lead-detail' ? 'page' : undefined}
+          >
+            {t('admin.nav.leads')}
+          </a>
+        ) : null}
         {canAccess(gate.session.role, 'content') ? (
           <a
             className="admin-shell__nav-link"
@@ -324,6 +339,11 @@ export function AdminApp({
               olurdu — istek başarısız olmadı, izin yok (`docs/frontend.md` § 3).
             */}
             {view === 'staff' ? <StaffListPage session={gate.session} /> : null}
+            {/* `0032` D14, D15 — talepler. */}
+            {view === 'leads' ? <LeadListPage /> : null}
+            {view === 'lead-detail' && leadId !== undefined ? (
+              <LeadDetailPage key={leadId} leadId={leadId} />
+            ) : null}
           </>
         ) : (
           <div className="admin-page">

@@ -202,7 +202,21 @@ galeri-alanadi.com {
    (ilan detayı) için kenar önbelleği kapatılır ve uygulamanın `Cache-Control: no-store` başlığı
    korunur. Yönetici panelden bir alanı gizlediğinde ya da açtığında değişiklik bir sonraki istekte
    görünmelidir; kenarda önbelleğe alınırsa gizlenen bilgi önbellek süresince vitrinde kalır.
-8. **Duman testi:**
+8. **Talepler — KVKK (`0032` D11, D12, D19).** Panelde talep listesi ve detayı açıldı (Yönetici ve Satış
+   Danışmanı). Kuruluma açmadan önce:
+   - **Saklama süresi bir sahip sorusudur.** Talebin kişisel verisinin ne kadar tutulacağına hukuk karar
+     verir; avukata sorulacaklar listesine girer. Otomatik silme yok.
+   - **Panelde anonimleştirme yok** (`0032` X2). Bir kişi verisinin silinmesini isterse şimdilik veritabanında
+     o talebin `full_name`, `phone`, `email` ve `message` kolonları `NULL` yapılır. Satır silinmez: `leads`
+     tablosunda silme tetikleyicisi var. Panel anonim talebi "Anonimleştirildi" diye basar.
+   - **Erişim kaydı:** bir talep detayı her açıldığında uygulama günlüğüne `lead.detail_viewed` olayı
+     yazılır (yalnız talep ve personel kimliği). Bu satırların saklama süresi barındırmanın günlük
+     ayarına bağlıdır ve kişisel verinin saklama süresiyle birlikte kararlaştırılır.
+   - `/api/admin/leads/{id}` adresi erişim günlüğünde yalnız bir kimlik taşır; liste adresi yalnız
+     `?page=`. Ada göre arama yok (`0032` X4, D23).
+   - **`Microsoft.AspNetCore` `Debug`'a açılırsa istek yolu günlüğe girer;** panel yolları yalnız kimlik
+     taşır. Sorun giderme için açılan seviye iş bitince geri alınır.
+9. **Duman testi:**
 
    | İstek | Beklenen |
    |---|---|

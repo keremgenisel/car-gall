@@ -25,4 +25,10 @@ public sealed record LeadCaptured(
     Guid BranchId,
     Guid ListingId,
     string LeadType,
-    string SubmittedLocale) : IIntegrationEvent;
+    string SubmittedLocale) : IIntegrationEvent
+{
+    /// <summary>`0032` **D25** — kişisel olmayan dize taşıyan kayıt da kurala girer (ad ya da tipe bakarak ayırmak
+    /// kapının olağan biçimi kaçırmasına yol açardı). Outbox yükü <c>System.Text.Json</c>'la yazılır; bu ezme
+    /// onu değiştirmez (Host testi `0032/D25`).</summary>
+    public override string ToString() => "LeadCaptured [gizli]";
+}

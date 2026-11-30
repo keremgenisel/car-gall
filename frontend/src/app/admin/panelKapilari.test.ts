@@ -56,6 +56,8 @@ const SORGU_IZINLI: Readonly<Record<string, string>> = {
   'features/catalog/admin/VehicleListPage.tsx':
     'panel araç listesinin sayfa, sıralama ve arşiv durumu',
   'shared/lib/adminSession.ts': '`0031` D5 — dönüş adresi sorgu dizesini TAŞIR, yorumlamaz',
+  'features/leads/admin/LeadListPage.tsx':
+    '`0032` D14 — talep listesinin sayfası; adreste yalnız `?page=` (D23)',
 }
 
 /**

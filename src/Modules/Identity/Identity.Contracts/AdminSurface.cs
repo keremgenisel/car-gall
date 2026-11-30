@@ -27,6 +27,12 @@ public static class AdminSurface
     /// </summary>
     public const string ContentPolicy = "admin.content";
 
+    /// <summary>
+    /// `0032` **D2** — talep okuma yüzeyi ve Pano'nun talep/bülten kutusu: Yönetici ve Satış Danışmanı.
+    /// İçerik Editörü `403` alır. `Leads` ve `Notifications` rol kodu karşılaştırmaz (C4).
+    /// </summary>
+    public const string LeadsPolicy = "admin.leads";
+
     /// <summary>Kimlik doğrulama şemasının adı.</summary>
     public const string AuthenticationScheme = "cargallery.session";
 

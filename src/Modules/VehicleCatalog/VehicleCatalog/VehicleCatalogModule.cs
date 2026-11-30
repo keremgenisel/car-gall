@@ -96,6 +96,8 @@ public static class VehicleCatalogModule
 
         // 0018 D11 — bülten satırının değişken verisi; model ADI değil KİMLİĞİ döner (C12).
         services.AddScoped<IListingSummaryQueries, ListingSummaryQueries>();
+        // `0032` D6 — talep detayının araç bağlantısı (ilan → araç kimliği).
+        services.AddScoped<IListingVehicleQueries, ListingVehicleQueries>();
 
         // 0010a — yazma yüzeyi. Para birimi KURULUM BAŞINA SABİTTİR ve panelden
         // değiştirilemez (C3, P3): personel yalnız tutar girer.

@@ -19,6 +19,11 @@
       okuma, aynı istek, tek atlama (`Content` bu okumada kimseye uzanmaz — AC-46).
     -->
     <ProjectReference Include="../../Content/Content.Contracts/Content.Contracts.csproj" />
+    <!--
+      `0032` D2 — panel okuma uçları `AdminSurface.LeadsPolicy`'yi taşır. Bir sözleşme projesi
+      (`0009` AC-31): yalnız sabitler ve rol politikasının adı.
+    -->
+    <ProjectReference Include="../../Identity/Identity.Contracts/Identity.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

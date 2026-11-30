@@ -29,6 +29,12 @@ internal static class LeadErrors
     internal const string MissingIdempotencyKey = "lead.idempotency_key_missing";
     internal const string IdempotencyKeyTooLong = "lead.idempotency_key_too_long";
     internal const string RateLimited = "lead.rate_limited";
+
+    /// <summary>`0032` D5 — panel detayında bilinmeyen ya da kılavuz olmayan kimlik (`404`).</summary>
+    internal const string NotFound = "lead.not_found";
+
+    /// <summary>`0032` D23 — panel uçlarında tanınmayan sorgu parametresi (`422`). Gövde adı da değeri de taşımaz.</summary>
+    internal const string UnknownQueryParameter = "lead.unknown_query_parameter";
     internal const string EmptyModelName = "lead.empty_model_name";
 
     internal static Error ForField(string code, string field) => Error.With(code, "field", field);

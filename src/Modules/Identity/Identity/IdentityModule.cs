@@ -211,7 +211,14 @@ public static class IdentityModule
                 .RequireAuthenticatedUser()
                 .RequireRole(
                     StaffRoleCode.ToCode(StaffRole.Manager),
-                    StaffRoleCode.ToCode(StaffRole.ContentEditor)));
+                    StaffRoleCode.ToCode(StaffRole.ContentEditor)))
+            // `0032` D2 — talepler: Yönetici + Satış Danışmanı (SS1). İçerik Editörü `403` alır (AC-4).
+            .AddPolicy(AdminSurface.LeadsPolicy, policy => policy
+                .AddAuthenticationSchemes(AdminSurface.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireRole(
+                    StaffRoleCode.ToCode(StaffRole.Manager),
+                    StaffRoleCode.ToCode(StaffRole.SalesAdvisor)));
 
     /// <summary>
     /// R6'nın İKİNCİ yarısı: giriş ucu ayrıca kaynak IP bazlı hız sınırına tabidir.

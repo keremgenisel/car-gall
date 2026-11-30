@@ -153,7 +153,8 @@ public sealed partial class IzinMetniMimariTests
         int yaprak = Array.FindIndex(satirlar, line => line.Contains("YAPRAK", StringComparison.Ordinal));
 
         Assert.Equal(ModulReferanslari("Leads"), leadsGiden.Order(StringComparer.Ordinal));
-        Assert.Equal(["Content", "VehicleCatalog", "VehicleReference"], leadsGiden.Order(StringComparer.Ordinal));
+        // `0032` D2/D19 — Leads panel uçları için `Identity.Contracts`'a bağlandı (bilerek değişen test).
+        Assert.Equal(["Content", "Identity", "VehicleCatalog", "VehicleReference"], leadsGiden.Order(StringComparer.Ordinal));
         Assert.Equal(GelenReferanslar("Dealership"), dealershipGelen.Order(StringComparer.Ordinal));
         Assert.DoesNotContain("Content", satirlar[yaprak + 1], StringComparison.Ordinal);
         Assert.Contains(

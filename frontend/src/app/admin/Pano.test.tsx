@@ -90,6 +90,9 @@ function varsayilan(role: string): Yonlendirme {
       body: icerik(['draft', 'published'], ['published']),
     },
     '/api/admin/content/faq': { status: 200, body: icerik(['published']) },
+    // `0032` — dördüncü kutunun iki ucu (bilerek değişen yardımcı, spec tablosu).
+    '/api/admin/leads/recent': { status: 200, body: [] },
+    '/api/admin/newsletter/summary': { status: 200, body: { activeCount: 0, pendingCount: 0 } },
   }
 }
 
@@ -149,6 +152,22 @@ const KUTULAR = [
   'dashboard-vehicle-counts',
   'dashboard-recent-vehicles',
   'dashboard-draft-content',
+  // `0032` D16 — dördüncü kutu (bilerek değişen test, spec tablosu).
+  'dashboard-leads',
+] as const
+
+/** `0032` — İçerik Editörünün gördüğü üç kutu (talep kutusu yok). */
+const ARAC_VE_ICERIK_KUTULARI = [
+  'dashboard-vehicle-counts',
+  'dashboard-recent-vehicles',
+  'dashboard-draft-content',
+] as const
+
+/** `0032` D16 — kendi yükleniyor/hata hâli olan parçalar: üç kutu ve talep kutusunun iki parçası. */
+const PARCALAR = [
+  ...ARAC_VE_ICERIK_KUTULARI,
+  'dashboard-leads-recent',
+  'dashboard-leads-newsletter',
 ] as const
 
 afterEach(() => {
@@ -170,7 +189,7 @@ describe('0031 D2/D13 — Pano ve görünürlük', () => {
     )
   })
 
-  it("0031/AC-6: Yönetici kökte üç kutulu Pano'yu görür; adres /admin kalır", async () => {
+  it("0031/AC-6: Yönetici kökte dört kutulu Pano'yu görür; adres /admin kalır", async () => {
     const assign = adres('/admin')
     const replace = vi.spyOn(window.history, 'replaceState')
     fetchKur(varsayilan('manager'))
@@ -203,7 +222,7 @@ describe('0031 D2/D13 — Pano ve görünürlük', () => {
     adres('/admin')
     fetchKur(varsayilan('content_editor'))
     ekran('/admin')
-    for (const kutu of KUTULAR) {
+    for (const kutu of ARAC_VE_ICERIK_KUTULARI) {
       expect(await screen.findByTestId(kutu)).toBeTruthy()
     }
   })
@@ -308,6 +327,9 @@ describe('0031 D2/D13 — Pano ve görünürlük', () => {
 
 /** AC-34'ün tek listesi: görünüm, adres. `branch-new` ve `password` yükleme isteği yapmıyor. */
 const YUKLEYEN_GORUNUMLER: readonly string[] = [
+  // `0032` — iki yeni ekran (bilerek değişen test, spec tablosu).
+  '/admin/leads',
+  '/admin/leads/l1',
   '/admin/staff',
   '/admin/vehicles',
   '/admin/vehicle-new',
@@ -342,15 +364,17 @@ describe('0031 D8 — oturum düştü', () => {
     })
   }
 
-  for (const kutu of KUTULAR) {
+  // `0032` — talep kutusu iki satırla girer: iki ucu ayrı ayrı (bilerek değişen test, spec tablosu).
+  for (const [kutu, yol] of [
+    ['dashboard-vehicle-counts', '/api/admin/vehicles/summary'],
+    ['dashboard-recent-vehicles', '/api/admin/vehicles'],
+    ['dashboard-draft-content', '/api/admin/content/faq'],
+    ['dashboard-leads-recent', '/api/admin/leads/recent'],
+    ['dashboard-leads-newsletter', '/api/admin/newsletter/summary'],
+  ] as const) {
     it(`0031/AC-34: Pano kutusu ${kutu} gövdesiz 401 alınca kabuk bulunulan adrese gider`, async () => {
       const assign = adres('/admin')
       const yonlendirme = { ...varsayilan('manager') } as Record<string, Yanit>
-      const yol = {
-        'dashboard-vehicle-counts': '/api/admin/vehicles/summary',
-        'dashboard-recent-vehicles': '/api/admin/vehicles',
-        'dashboard-draft-content': '/api/admin/content/faq',
-      }[kutu]
       yonlendirme[yol] = { status: 401 }
       fetchKur(yonlendirme)
       ekran('/admin')
@@ -530,7 +554,7 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     ekran('/admin')
     expect(await screen.findByRole('heading', { level: 1, name: 'Pano' })).toBeTruthy()
     expect(screen.getByRole('navigation')).toBeTruthy()
-    for (const kutu of KUTULAR) {
+    for (const kutu of PARCALAR) {
       expect(screen.getByTestId(`${kutu}-loading`)).toBeTruthy()
     }
   })
@@ -656,15 +680,14 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     expect(cagrilar).toEqual([])
   })
 
-  it('0031/AC-61: uygulamanın kayıt defteri tam üç kayıt; talep ya da bülten kaydı yok', () => {
+  // `0032` D22 — `0031/AC-61`'in kilidi bilerek açıldı: tam DÖRT kayıt, sırası belli (bilerek değişen test).
+  it('0032/AC-73 (0031/AC-61): uygulamanın kayıt defteri tam dört kayıt; son kayıt talep ve bülten kutusu', () => {
     expect(DASHBOARD_TILES.map((kayit) => kayit.key)).toEqual([
       'vehicle-counts',
       'recent-vehicles',
       'draft-content',
+      'leads',
     ])
-    expect(DASHBOARD_TILES.some((kayit) => /lead|talep|newsletter|bulten/i.test(kayit.key))).toBe(
-      false,
-    )
   })
 
   it('0031/AC-62: kutu hatalarında durum kodu, hata kodu, traceId, uç yolu ve istisna metni görünmez', async () => {
@@ -683,9 +706,11 @@ describe('0031 D16–D19 — Pano kutuları', () => {
       '/api/admin/vehicles/summary': hata,
       '/api/admin/vehicles': hata,
       '/api/admin/content/pages': hata,
+      '/api/admin/leads/recent': hata,
+      '/api/admin/newsletter/summary': hata,
     })
     ekran('/admin')
-    for (const kutu of KUTULAR) {
+    for (const kutu of PARCALAR) {
       expect(await screen.findByTestId(`${kutu}-error`)).toBeTruthy()
     }
     const metin = document.body.textContent ?? ''
@@ -727,7 +752,8 @@ describe('0031 D16–D19 — Pano kutuları', () => {
     expect(icerikKutusu.querySelector('dl a')).toBeNull()
   })
 
-  it('0031/AC-70: dört kutu isteği hiç çözülmeyen sözlerle kurulunca dördü de yapılmıştır; hiçbiri öbürünü beklemez', async () => {
+  // `0032` — Yönetici artık altı istek atar (bilerek değişen test, spec tablosu).
+  it('0031/AC-70: kutu istekleri hiç çözülmeyen sözlerle kurulunca altısı da yapılmıştır; hiçbiri öbürünü beklemez', async () => {
     adres('/admin')
     fetchKur({
       '/api/admin/me': { status: 200, body: oturum('manager') },
@@ -735,6 +761,8 @@ describe('0031 D16–D19 — Pano kutuları', () => {
       '/api/admin/vehicles': 'asili',
       '/api/admin/content/pages': 'asili',
       '/api/admin/content/faq': 'asili',
+      '/api/admin/leads/recent': 'asili',
+      '/api/admin/newsletter/summary': 'asili',
     })
     ekran('/admin')
     await screen.findByTestId('dashboard')
@@ -748,6 +776,8 @@ describe('0031 D16–D19 — Pano kutuları', () => {
         [
           '/api/admin/content/faq',
           '/api/admin/content/pages',
+          '/api/admin/leads/recent',
+          '/api/admin/newsletter/summary',
           '/api/admin/vehicles',
           '/api/admin/vehicles/summary',
         ].sort(),

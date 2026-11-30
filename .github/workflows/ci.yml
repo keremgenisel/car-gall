@@ -117,8 +117,13 @@ jobs:
       # Entegrasyon testleri Testcontainers ile GERÇEK PostgreSQL kullanır;
       # SQLite in-memory ile EF testi yapılmaz (docs/testing.md § 1).
       # Mimari testler ve migration şema kontrolü de bu koşunun içindedir.
+      # 0032: kilitlenen bir test bu adımı 2 sa sessizce asılı tuttu. Tek test 10 dk'yı
+      # aşarsa blame-hang onu adıyla bildirip koşuyu durdurur; adım sınırı ikinci emniyet.
       - name: Test
-        run: dotnet test --no-build --configuration Release --logger "trx;LogFileName=test-results.trx"
+        timeout-minutes: 30
+        run: >-
+          dotnet test --no-build --configuration Release --logger "trx;LogFileName=test-results.trx"
+          --blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none
 
       # ADR 0008 / K8 — kapı DÜZELTMEZ, BİLDİRİR; bildirdiği yer okunabilir olmak zorunda.
       # Ölçüldü: `ITestOutputHelper` çıktısı GEÇEN testler için konsola basılmaz, yalnız
@@ -150,7 +155,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-test-results
-          path: '**/TestResults/*.trx'
+          path: |
+            **/TestResults/*.trx
+            **/TestResults/**/Sequence_*.xml
           if-no-files-found: warn
 
   frontend:

@@ -24,9 +24,13 @@ internal static class LeadProblems
     /// </summary>
     internal static JsonHttpResult<Dictionary<string, object?>> From(Error error)
     {
-        int status = error.Code == LeadErrors.RateLimited
-            ? StatusCodes.Status429TooManyRequests
-            : StatusCodes.Status422UnprocessableEntity;
+        // `0032` D10 — `lead.not_found` → `404`; geri kalan eşleme değişmedi.
+        int status = error.Code switch
+        {
+            LeadErrors.RateLimited => StatusCodes.Status429TooManyRequests,
+            LeadErrors.NotFound => StatusCodes.Status404NotFound,
+            _ => StatusCodes.Status422UnprocessableEntity,
+        };
 
         Dictionary<string, object?> body = new(StringComparer.Ordinal)
         {

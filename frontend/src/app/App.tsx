@@ -70,6 +70,7 @@ export function App({ locale }: { readonly locale: AppLocale }) {
             pageId={route.pageId}
             branchId={route.branchId}
             brandId={route.brandId}
+            leadId={route.leadId}
           />
         </Suspense>
       </LocaleProvider>

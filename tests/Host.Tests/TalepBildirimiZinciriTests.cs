@@ -106,6 +106,53 @@ public sealed class TalepBildirimiZinciriTests : IAsyncLifetime
         Assert.Equal(2, kayit);
     }
 
+    /// <summary>
+    /// `0032` D25 (Proje Yöneticisi şartı) — <c>LeadCaptured</c>'ın <c>ToString</c> ezmesi outbox yükünü
+    /// değiştirmez. Beklenen yük serileştiriciden DEĞİL, talep satırının kolonlarından kurulur. Bu test ezmeden
+    /// önce (main) ve sonra aynı hâliyle yeşil koşar; PR'da iki koşunun yük metni yan yana.
+    /// </summary>
+    [Fact(DisplayName = "0032/D25: LeadCaptured outbox yükü talep satırının değerleriyle birebir; anahtar kümesi ve sırası sabit")]
+    public async Task OutboxYuku_LeadCaptured_Degismez()
+    {
+        HttpClient client = factory!.CreateClient();
+        HttpResponseMessage yanit = await GonderAsync(client, "olay-yuku");
+        Assert.Equal(HttpStatusCode.Created, yanit.StatusCode);
+        Guid talep = (await yanit.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("leadId").GetGuid();
+
+        await using NpgsqlConnection connection = new(container.GetConnectionString());
+        await connection.OpenAsync();
+        await using NpgsqlCommand komut = new(
+            """
+            SELECT o.payload::text,
+                   (o.payload - 'OccurredAt') = jsonb_build_object(
+                       'EventId', o.id, 'LeadId', l.id, 'BranchId', l.branch_id, 'ListingId', l.listing_id,
+                       'LeadType', 'information_request', 'SubmittedLocale', l.submitted_locale),
+                   -- Yük .NET'in 100 ns çözünürlüğünü taşır, `timestamptz` mikrosaniye tutar: iki yuvarlama 1 µs
+                   -- ayrışabilir (CI'da ölçüldü: `.9327136`). Eşitlik o tolerans içinde ölçülür.
+                   abs(extract(epoch FROM ((o.payload ->> 'OccurredAt')::timestamptz - o.occurred_at))) <= 0.000001,
+                   o.type
+            FROM leads.outbox_messages o
+            JOIN leads.leads l ON (o.payload ->> 'LeadId')::uuid = l.id
+            WHERE l.id = @talep
+            """,
+            connection);
+        komut.Parameters.AddWithValue("talep", talep);
+        await using NpgsqlDataReader satir = await komut.ExecuteReaderAsync();
+        Assert.True(await satir.ReadAsync());
+
+        string yuk = satir.GetString(0);
+        Assert.True(satir.GetBoolean(1), yuk);
+        Assert.True(satir.GetBoolean(2), yuk);
+        Assert.Equal("CarGallery.Modules.Leads.Contracts.Events.LeadCaptured", satir.GetString(3));
+
+        // Anahtar kümesi tam olarak yedi; jsonb'nin kanonik sırasıyla.
+        using System.Text.Json.JsonDocument belge = System.Text.Json.JsonDocument.Parse(yuk);
+        Assert.Equal(
+            ["LeadId", "EventId", "BranchId", "LeadType", "ListingId", "OccurredAt", "SubmittedLocale"],
+            belge.RootElement.EnumerateObject().Select(alan => alan.Name));
+        Assert.DoesNotContain("[gizli]", yuk, StringComparison.Ordinal);
+    }
+
     private async Task<int> BekleAsync(string sorgu, int beklenen)
     {
         for (int deneme = 0; deneme < 60; deneme++)

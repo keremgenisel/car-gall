@@ -23,7 +23,12 @@ internal sealed record CaptureLeadCommand(
     /// C17'nin sayacını bölen OPAK anahtar (bugün ziyaretçinin IP'si). Application onu
     /// yalnız bir dize olarak görür; nereden geldiği uç katmanın bilgisidir.
     /// </summary>
-    string ClientKey);
+    string ClientKey)
+{
+    /// <summary>`0032` **D25** — kişisel veri günlüğe ve hata metnine sızmasın: derleyicinin ürettiği metin bütün
+    /// dize üyelerini basardı. Değerin yolu üyelerin kendisidir, <c>ToString</c> değil.</summary>
+    public override string ToString() => "CaptureLeadCommand [gizli]";
+}
 
 /// <summary>
 /// R1–R17'nin tek uygulama yolu. Sıra rastgele değil: önce ziyaretçinin kendi girdisi

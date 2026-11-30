@@ -114,14 +114,14 @@ ANA VERİ
 
 ÇEKİRDEK
   VehicleCatalog  ──►  Dealership, VehicleReference, Media
-  Leads           ──►  VehicleCatalog, VehicleReference, Content
+  Leads           ──►  VehicleCatalog, VehicleReference, Content, Identity
 
 SENKRON OKUNAN DESTEK
   Content             ◄──── Leads   (yalnız OKUMA, tek atlama — 0019)
 
 YAPRAK (hiçbir modül onlara senkron bağımlı değil)
   Notifications · Audit · Engagement
-  Notifications   ──►  Leads, Dealership, VehicleCatalog, VehicleReference   (yalnız OKUMA, tek atlama)
+  Notifications   ──►  Leads, Dealership, VehicleCatalog, VehicleReference, Identity   (yalnız OKUMA, tek atlama)
 ```
 
 `Content` **2026-11-19'da yapraktan çıktı** (spec `0019` / D8, Takım Yöneticisi (ajan)
@@ -611,3 +611,4 @@ altındaki ADR'lerdedir.
 | Favoriler tarayıcıda | Favori verisi sunucuya hiç gitmez (sahip kararı S3); `Engagement` doğmadı. Kayıt tek anahtarda, dilden bağımsız; her yazma o anki kaydı yeniden okur ve ekranda görünen hâlin eylemini uygular. Depo kullanılamazsa favori arayüzü basılmaz. Ekranlar mevcut detay okumasını slug başına kullanır — backend sözleşmesi değişmez (`frontend-003` D4, D9, D14, D15) |
 | Alan görünürlüğü | Okuma modeli tüm taşınabilir opsiyonel değerleri taşır; görünürlük detay sorgusunda, her istekte uygulanır. Panelden değişiklik yeniden yansıtma istemez (`0030` D8; `0010b` C4'ten ayrılış) |
 | Pano'nun araç sayıları | Yönetim özetinin `statusCounts` ve `archivedCount` alanları `archived` bayrağından BAĞIMSIZDIR ve tek gruplu komuttan gelir (kova anahtarı aracın bayrağı; komutla üretilemeyen tutarsız satır `draft` sayılır ve `Warning` yazılır). Bu, `0012b` D35'in "liste ve sayaç aynı evreni sayar" kuralına bilinçli bir istisnadır: iki alan liste ekranında gösterilmez, envanterin tamamını anlatır. Var olan üç alan bayrağa bağlı kalır (`0031` D16, D17) |
+| Panelde talep okuma yüzeyi | `0032`: `0005` D1'in koşulu (koruma) sağlandı. `AdminSurface.LeadsPolicy` (Yönetici + Satış Danışmanı); yalnız okuma: liste, Pano'nun dar son talepler okuması, detay, bülten sayıları. Kişisel veri liste projeksiyonunda yalnız ad; telefon, e-posta ve mesaj detayda. Günlüğe girmez (çalışma anı ölçüsü, D11); detay açılışı kimlikle `lead.detail_viewed`. Yazma, durum akışı ve anonimleştirme ayrı kart (`0032` D1, D2, D11, D12, X1, X2) |
