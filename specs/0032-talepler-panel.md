@@ -32,6 +32,8 @@
 > - **(d)** sabotaj kataloğu en az 20 satır; DEV kendi biçimleriyle genişletir, QA 2 ayrıca dener:
 >   D11 → **AC-104**.
 >
+> Ek karar (2026-11-30): kılavuz olmayan kimlik yetkili role `404` döner: D5 → **AC-105**.
+>
 > Var olan numaralar değişmedi. AC-1–AC-4, AC-6, AC-12, AC-13, AC-22, AC-23, AC-72, AC-74 ve AC-75
 > şartlara göre yeniden yazıldı.
 
@@ -319,6 +321,14 @@ Kurallar:
   kılavuz olmayan kimlik için **aynı** `403`'ü alır; oturumsuz istek her durumda `401`.
   `{id:guid}` kısıtı kalsaydı kılavuz olmayan kimlik yönlendirmede eşleşmez ve yetkisiz role de
   `404` dönerdi: biçim bilgisi sızardı ve "her durumda `403`" kuralı bozulurdu.
+- **Kılavuz olmayan kimlik** (Proje Yöneticisi kararı, 2026-11-30): yetkili role `abc`, `%01x` ve
+  2 000 karakterlik bir dize `404 lead.not_found` döner. `400`, `422` ya da `500` dönmez.
+  - Ayrıştırma `Guid.TryParse` ile olur ve sorgudan önce durur: EF komutu çalışmaz.
+  - Gövde ve günlük kimliği yansıtmaz. Gövde AC-22'ninkiyle bayt bayt aynıdır.
+  - `%00` uygulamaya ulaşmaz: Kestrel isteği `400` ile reddeder (`0029` AC-67; TestServer bu isteği
+    kuramaz, ölçü Kestrel'li Host'ta).
+  - Kestrel'in istek satırı sınırını (8 KB) aşan bir adres `414` alır. Bu, uygulamanın davranışı
+    değildir; 2 000 karakter bu yüzden sınırın altında seçildi.
 - `recent` sabit bir parçadır ve parametreli `{id}` rotasından önce eşleşir (ASP.NET Core rota
   önceliği). `recent` adlı bir talep kimliği olamaz.
 - Komut sınırı: `leads` şemasında 1, `vehicle_catalog` şemasında en çok 1.
@@ -879,6 +889,16 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 - **AC-103.** (c) Oturumsuz istek aynı üç kimlik için aynı `401`'i alır.
 - **AC-104.** (d) PR'daki sabotaj tablosu en az 20 satırdır: S1–S20 ve DEV'in eklediği satırlar.
   Her satırda AC-39'un kırmızı sonucu vardır. QA 2'nin ayrı denemeleri ayrı bir bölümde yazılıdır.
+- **AC-105.** *(Proje Yöneticisi kararı, 2026-11-30)* Kılavuz olmayan kimlikler, hem TestServer'da
+  hem Kestrel'li Host'ta:
+  - Yönetici için `GET /api/admin/leads/abc`, `/api/admin/leads/%01x` ve 2 000 karakterlik bir
+    kimlik `404` döner, `errorCode: "lead.not_found"`. `400`, `422` ya da `500` dönmez.
+  - Gövde AC-22'nin gövdesiyle bayt bayt aynıdır; kimliğin hiçbir parçasını içermez.
+  - Bu isteklerde EF komut kaydı yoktur.
+  - İşaretli bir kimlikle yapılan istekte, `Trace` seviyesinde yakalanan hiçbir günlük kaydı işareti
+    taşımaz (D11'in yakalayıcısı).
+  - Kestrel'li Host'ta `/api/admin/leads/%00x` `400` döner, `500` dönmez ve yanıt gövdesi `x`'i
+    içermez (`0029` AC-67).
 
 ---
 
