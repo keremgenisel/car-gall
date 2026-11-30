@@ -785,5 +785,18 @@
   "admin.dashboard.leads.newsletter.active": "مشتركون نشطون",
   "admin.dashboard.leads.newsletter.pending": "بانتظار التأكيد",
   "admin.dashboard.leads.newsletter.error": "تعذّر جلب أعداد النشرة",
-  "leads.type.trade_in": "مقايضة"
+  "leads.type.trade_in": "مقايضة",
+  "leads.anonymize.button": "حذف البيانات الشخصية",
+  "leads.anonymize.title": "هل تريد حذف البيانات الشخصية؟",
+  "leads.anonymize.removed": "سيُحذف: الاسم والهاتف والبريد الإلكتروني والرسالة.",
+  "leads.anonymize.kept": "سيبقى: السيارة والفرع والتاريخ.",
+  "leads.anonymize.irreversible": "لا يمكن التراجع عن هذا الإجراء.",
+  "leads.anonymize.cancel": "إلغاء",
+  "leads.anonymize.confirm": "حذف البيانات الشخصية",
+  "leads.anonymize.submitting": "جارٍ الحذف…",
+  "leads.anonymize.deletedOn": "حُذفت في {date}",
+  "leads.anonymize.already": "بيانات هذا الطلب محذوفة بالفعل",
+  "leads.anonymize.forbidden": "ليست لديك صلاحية لهذا الإجراء",
+  "leads.anonymize.failed": "تعذّر الحذف. حاول مرة أخرى.",
+  "leads.related.title": "طلبات أخرى بالبريد الإلكتروني أو الهاتف نفسه"
 }

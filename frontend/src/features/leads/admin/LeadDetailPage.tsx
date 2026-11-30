@@ -1,12 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocale } from '../../../app/localeContext'
 import { ApiError } from '../../../shared/api/client'
 import { fetchBranchList } from '../../../shared/api/dealershipAdmin'
-import { fetchLead, type LeadDetail } from '../../../shared/api/leadsAdmin'
+import { fetchCurrentSession } from '../../../shared/api/identity'
+import { anonymizeLead, fetchLead, type LeadDetail } from '../../../shared/api/leadsAdmin'
 import { formatDateTime, formatMoney } from '../../../shared/i18n/format'
 import { leaveIfSessionLost } from '../../../shared/lib/adminSession'
-import { adminPath, vehicleEditPath } from '../../../shared/lib/route'
+import { intlLocale } from '../../../shared/lib/locale'
+import { adminPath, leadDetailPath, vehicleEditPath } from '../../../shared/lib/route'
 import { EmptyState, ErrorState, Skeleton } from '../../../shared/ui'
+import { Button } from '../../../shared/ui/Button'
+import { Dialog } from '../../../shared/ui/Dialog'
 import { leadTypeKey } from './leadTypeKey'
 import './leads.css'
 
@@ -23,13 +27,33 @@ type Load =
  *
  * <p>Telefon `tel:`, e-posta `mailto:`; ikisi de `dir="ltr"` ve `<bdi>` ile yalıtılır (RTL). Anonim talepte dört
  * kişisel alan yerine tek bir not basılır; bağlantı yok (R4).</p>
+ *
+ * <p>`0033` D13 — Yönetici silinmemiş talepte "Kişisel bilgileri sil" düğmesini görür; onay görünümü silinecekleri,
+ * kalacakları ve geri alınamazlığı söyler (ad basılmaz). Sonuçtan sonra detay YERİNDE yeniden okunur: ekran
+ * yükleniyor hâline düşmez, görünüm açıksa açık kalır. Aynı iletişimle bırakılmış talepler bağlantı olarak listelenir
+ * (D6); eşleşme sunucudadır.</p>
  */
-export function LeadDetailPage({ leadId }: { readonly leadId: string }) {
+export function LeadDetailPage({
+  leadId,
+  role,
+}: {
+  readonly leadId: string
+  readonly role: string
+}) {
   const { locale, t } = useLocale()
   const [attempt, setAttempt] = useState(0)
   const key = `${locale}:${leadId}:${attempt}`
   const [result, setResult] = useState<{ readonly key: string; readonly value: Load } | null>(null)
   const [branches, setBranches] = useState<ReadonlyMap<string, string>>(new Map())
+  // D20 — düğmenin görünürlüğü oturumun rol kodundan; silme ucunun `403`'ünden sonra `me` yeniden okunur.
+  const [currentRole, setCurrentRole] = useState(role)
+  const [confirming, setConfirming] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [dialogNote, setDialogNote] = useState<'failed' | 'forbidden' | null>(null)
+  const [pageNote, setPageNote] = useState<'already' | 'forbidden' | null>(null)
+  const inFlight = useRef(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  const focusTitle = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -81,7 +105,96 @@ export function LeadDetailPage({ leadId }: { readonly leadId: string }) {
     return () => controller.abort()
   }, [locale])
 
+  /**
+   * D13 — detayı YERİNDE yeniden okur: sonuç aynı anahtara yazılır, ekran yükleniyor hâline düşmez (açık görünüm
+   * kapanmaz). Detay `403` alırsa `admin-no-access` (`0032` D17), `404` "bulunamadı".
+   */
+  const reload = useCallback(async () => {
+    try {
+      const lead = await fetchLead(leadId, locale)
+      setResult({ key, value: { kind: 'ready', lead } })
+    } catch (cause: unknown) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
+      const status = cause instanceof ApiError ? cause.status : null
+      setResult({
+        key,
+        value:
+          status === 404
+            ? { kind: 'missing' }
+            : status === 403
+              ? { kind: 'forbidden' }
+              : { kind: 'error' },
+      })
+    }
+  }, [key, leadId, locale])
+
   const state: Load = result !== null && result.key === key ? result.value : { kind: 'loading' }
+
+  // D13 — `204`'ten sonra odak sayfa başlığına: düğme kaybolduğu için açan öğeye dönülemez.
+  useEffect(() => {
+    if (state.kind === 'ready' && focusTitle.current) {
+      focusTitle.current = false
+      title.current?.focus()
+    }
+  }, [state])
+
+  async function confirm() {
+    // AC-41 — çift tıklama tek istek: kilit eşzamanlı (state bir sonraki render'a kadar eski kalır).
+    if (inFlight.current) {
+      return
+    }
+
+    inFlight.current = true
+    setSubmitting(true)
+    setDialogNote(null)
+
+    try {
+      await anonymizeLead(leadId, locale)
+      focusTitle.current = true
+      setConfirming(false)
+      setPageNote(null)
+      await reload()
+    } catch (cause: unknown) {
+      if (leaveIfSessionLost(cause)) {
+        return
+      }
+
+      const status = cause instanceof ApiError ? cause.status : null
+      const code = cause instanceof ApiError ? cause.errorCode : null
+
+      if (status === 409) {
+        setConfirming(false)
+        setPageNote('already')
+        await reload()
+      } else if (status === 404) {
+        setConfirming(false)
+        await reload()
+      } else if (status === 403 && code !== 'identity.no_session') {
+        // AC-76 — görünüm kapanmaz, istek yinelenmez; detay ve `me` yeniden okunur.
+        setDialogNote('forbidden')
+        setPageNote('forbidden')
+        await Promise.all([
+          reload(),
+          fetchCurrentSession(locale)
+            .then((session) => setCurrentRole(session.role))
+            .catch((sessionCause: unknown) => {
+              if (leaveIfSessionLost(sessionCause)) {
+                return
+              }
+            }),
+        ])
+      } else {
+        // AC-44, AC-77 — ağ hatası, `5xx` ve köken reddi (`403 identity.no_session`, gezinme yok): görünüm açık.
+        setDialogNote('failed')
+      }
+    } finally {
+      inFlight.current = false
+      setSubmitting(false)
+    }
+  }
 
   if (state.kind === 'forbidden') {
     return (
@@ -137,6 +250,7 @@ export function LeadDetailPage({ leadId }: { readonly leadId: string }) {
   }
 
   const { lead } = state
+  const canAnonymize = currentRole === 'manager' && !lead.isAnonymized
   const fiyat = lead.vehicle.price
   const fiyatMetni =
     fiyat === null
@@ -147,14 +261,48 @@ export function LeadDetailPage({ leadId }: { readonly leadId: string }) {
 
   return (
     <div className="admin-page" data-testid="lead-detail">
-      <h1 className="admin-page__title">{t('leads.detail.title')}</h1>
+      <h1 className="admin-page__title" ref={title} tabIndex={-1}>
+        {t('leads.detail.title')}
+      </h1>
+
+      {pageNote !== null ? (
+        <p
+          className="lead-detail__note"
+          role="status"
+          data-testid={`lead-anonymize-note-${pageNote}`}
+        >
+          {t(pageNote === 'already' ? 'leads.anonymize.already' : 'leads.anonymize.forbidden')}
+        </p>
+      ) : null}
+
+      {canAnonymize ? (
+        <div className="lead-detail__actions">
+          <Button
+            variant="secondary"
+            data-testid="lead-anonymize"
+            onClick={() => {
+              setDialogNote(null)
+              setConfirming(true)
+            }}
+          >
+            {t('leads.anonymize.button')}
+          </Button>
+        </div>
+      ) : null}
 
       <section className="lead-detail__section" aria-labelledby="lead-contact">
         <h2 className="lead-detail__heading" id="lead-contact">
           {t('leads.detail.contact')}
         </h2>
         {lead.isAnonymized ? (
-          <p data-testid="lead-anonymized">{t('leads.detail.anonymized')}</p>
+          <div data-testid="lead-anonymized">
+            <p className="lead-detail__anonymized">{t('leads.detail.anonymized')}</p>
+            {lead.anonymizedAt !== null ? (
+              <p data-testid="lead-anonymized-at">
+                {t('leads.anonymize.deletedOn', { date: formatDate(lead.anonymizedAt, locale) })}
+              </p>
+            ) : null}
+          </div>
         ) : (
           <dl className="lead-detail__fields">
             <Satir ad={t('leads.detail.name')} testId="lead-name">
@@ -239,8 +387,92 @@ export function LeadDetailPage({ leadId }: { readonly leadId: string }) {
           </Satir>
         </dl>
       </section>
+
+      {lead.relatedLeads.length > 0 ? (
+        <section
+          className="lead-detail__section"
+          aria-labelledby="lead-related"
+          data-testid="lead-related"
+        >
+          <h2 className="lead-detail__heading" id="lead-related">
+            {t('leads.related.title')}
+          </h2>
+          <ul className="lead-related">
+            {lead.relatedLeads.map((related) => (
+              <li key={related.id}>
+                <a
+                  className="lead-related__link"
+                  href={leadDetailPath(related.id)}
+                  data-testid={`lead-related-${related.id}`}
+                >
+                  <span>{formatDateTime(related.capturedAt, locale)}</span>
+                  <span>{t(leadTypeKey(related.type))}</span>
+                  <span dir="auto">{related.vehicleModelName}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <Dialog
+        open={confirming}
+        onClose={() => {
+          if (!inFlight.current) {
+            setConfirming(false)
+          }
+        }}
+        label={t('leads.anonymize.title')}
+        className="lead-anonymize"
+        testId="lead-anonymize-dialog"
+      >
+        <h2 className="lead-anonymize__title">{t('leads.anonymize.title')}</h2>
+        <p className="lead-anonymize__subject">
+          <span>{formatDateTime(lead.capturedAt, locale)}</span>
+          <span dir="auto">{lead.vehicle.modelName}</span>
+        </p>
+        <p>{t('leads.anonymize.removed')}</p>
+        <p>{t('leads.anonymize.kept')}</p>
+        <p className="lead-anonymize__warning">{t('leads.anonymize.irreversible')}</p>
+        {dialogNote !== null ? (
+          <p role="alert" data-testid={`lead-anonymize-${dialogNote}`}>
+            {t(dialogNote === 'failed' ? 'leads.anonymize.failed' : 'leads.anonymize.forbidden')}
+          </p>
+        ) : null}
+        <div className="lead-anonymize__buttons">
+          {/*
+            İlk odak "Vazgeç": `showModal()` görünümdeki İLK odaklanabilir öğeye odaklanır (tarayıcı). `autoFocus`
+            KULLANILMAZ: odağı Dialog açanı kaydetmeden önce taşır ve kapanınca odak açan düğmeye dönmezdi (ölçüldü).
+          */}
+          <Button
+            variant="secondary"
+            disabled={submitting}
+            data-testid="lead-anonymize-cancel"
+            onClick={() => setConfirming(false)}
+          >
+            {t('leads.anonymize.cancel')}
+          </Button>
+          <span className="lead-anonymize__danger">
+            <Button
+              disabled={submitting || currentRole !== 'manager'}
+              data-testid="lead-anonymize-confirm"
+              onClick={() => void confirm()}
+            >
+              {submitting ? t('leads.anonymize.submitting') : t('leads.anonymize.confirm')}
+            </Button>
+          </span>
+        </div>
+      </Dialog>
     </div>
   )
+}
+
+/** D13 — silme tarihi yalnız tarih, ekranın dilinde ve Latin rakamla (`intlLocale`). */
+function formatDate(iso: string, locale: Parameters<typeof intlLocale>[0]): string {
+  const value = new Date(iso)
+  return Number.isNaN(value.getTime())
+    ? ''
+    : new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'short' }).format(value)
 }
 
 function Satir({

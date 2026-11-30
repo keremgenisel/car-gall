@@ -342,7 +342,7 @@ export function AdminApp({
             {/* `0032` D14, D15 — talepler. */}
             {view === 'leads' ? <LeadListPage /> : null}
             {view === 'lead-detail' && leadId !== undefined ? (
-              <LeadDetailPage key={leadId} leadId={leadId} />
+              <LeadDetailPage key={leadId} leadId={leadId} role={gate.session.role} />
             ) : null}
           </>
         ) : (

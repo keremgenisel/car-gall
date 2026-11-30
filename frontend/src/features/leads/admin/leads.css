@@ -92,3 +92,78 @@
     gap: var(--space-1);
   }
 }
+
+/* `0033` D13 — silme düğmesi, onay görünümü ve aynı iletişimle bırakılmış talepler. Düğme sırası mantıksal
+   (flex satırı): RTL'de kendiliğinden aynalanır. 320 px'te görünüm ekran genişliğini aşmaz. */
+.lead-detail__actions {
+  display: flex;
+  margin-block-end: var(--space-5);
+}
+
+.lead-detail__note {
+  margin-block: 0 var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.lead-detail__anonymized {
+  margin: 0;
+  font-style: italic;
+}
+
+.lead-related {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lead-related__link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.lead-related__link > span {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.lead-anonymize {
+  max-inline-size: min(32rem, calc(100vw - 2 * var(--space-4)));
+}
+
+.lead-anonymize__title {
+  margin-block: 0 var(--space-3);
+  font-size: var(--font-size-lg);
+}
+
+.lead-anonymize__subject {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  color: var(--color-ink-muted);
+}
+
+.lead-anonymize__warning {
+  font-weight: var(--font-weight-semibold);
+}
+
+.lead-anonymize__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+
+.lead-anonymize__danger .ui-button {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-surface);
+}

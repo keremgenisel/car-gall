@@ -785,5 +785,18 @@
   "admin.dashboard.leads.newsletter.active": "Active subscribers",
   "admin.dashboard.leads.newsletter.pending": "Awaiting confirmation",
   "admin.dashboard.leads.newsletter.error": "Newsletter counts could not be loaded",
-  "leads.type.trade_in": "Trade-in"
+  "leads.type.trade_in": "Trade-in",
+  "leads.anonymize.button": "Delete personal details",
+  "leads.anonymize.title": "Delete personal details?",
+  "leads.anonymize.removed": "To be deleted: name, phone, email and message.",
+  "leads.anonymize.kept": "To be kept: vehicle, branch and date.",
+  "leads.anonymize.irreversible": "This cannot be undone.",
+  "leads.anonymize.cancel": "Cancel",
+  "leads.anonymize.confirm": "Delete personal details",
+  "leads.anonymize.submitting": "Deleting…",
+  "leads.anonymize.deletedOn": "Deleted on {date}",
+  "leads.anonymize.already": "This lead's details have already been deleted",
+  "leads.anonymize.forbidden": "You are not allowed to do this",
+  "leads.anonymize.failed": "Could not delete. Please try again.",
+  "leads.related.title": "Other leads left with the same email or phone"
 }
