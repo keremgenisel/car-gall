@@ -590,16 +590,30 @@ gerektirmezler.
 - **İki katman (QA 2 BULGU-1, Proje Yöneticisi kararı):**
   - **Katman 1** çalışma anındadır (`TalepGizlilikTests`). İşaretler ortak bir rastgele çekirdek taşır ve
     çekirdek büyük/küçük harf duyarsız aranır. Arama metnin kendisinde, URL-çözülmüş ve JSON-çözülmüş
-    hâlinde yapılır; telefon ayrıca yalnız rakamlara indirgenmiş metinde aranır.
+    hâlinde yapılır. Telefon ayrıca yalnız rakamlara indirgenmiş metinde, ülke kodu olmadan son 10 hanesiyle
+    aranır; ulusal (`0532…`) ve gruplanmış ulusal biçim de yakalanır (QA 2 BULGU-5a).
   - Katman 1'in yakalama alanı: `Console.Out` ve `Console.Error`, ortamın bütün Host'ları, danışmanla
     okuma, ilansız talebin detayı, reddedilen talep bırakma; anlık görüntüden önce 4 sn boşaltma beklenir.
   - **Katman 2** yapısaldır (`Architecture.Tests` `GunlukKisiselVeriKapisiTests`, Roslyn; `Leads` ve
-    `Notifications`). Günlük, konsol, `Debug`/`Trace`, `Activity`, `[LoggerMessage]`,
-    `LoggerMessage.Define` ve `throw` argümanlarında yasak olanlar: kişisel üye, kişisel ad, takma ad ve
-    kişisel tür. `EnableSensitiveDataLogging` her yerde yasak.
+    `Notifications`). Yasak olanlar şu argümanlarda aranır: günlük, konsol (`Console.Out`/`Console.Error`
+    dâhil), `Debug`/`Trace`, `Activity`, `[LoggerMessage]`, `LoggerMessage.Define` ve `throw`. Yasak olanlar:
+    kişisel üye, kişisel ad, takma ad ve kişisel tür. `EnableSensitiveDataLogging` her yerde yasak.
+  - Katman 2 iki dosya arası yolu da görür (QA 2 BULGU-5a). `[LoggerMessage]` yöntem adları bütün
+    dosyalardan toplanır; başka sınıftaki yöntemin nitelikli çağrısı (`Log.X(logger, …)`) sink sayılır.
+    `LoggerMessage.Define`'dan kurulan alanın çağrısı da sink sayılır.
   - **Bilinçli sınır:** Base64 ya da `ToCharArray` gibi dönüşümler çalışma anında yakalanmayabilir. Onları
     katman 2 kapatır; o da yalnız ad üzerinden görür. DTO'nun bütününü yazan biçim (S6, S12, S19) adla
     görünmez; onu D25'in ezmesi ve katman 1 yakalar.
+  - **Katman 2'nin bilinen sınırı (QA 2 BULGU-5b, AP-08, Proje Yöneticisi onayı):** takma ad yalnız yerel
+    değişken bildirimi ve atama üzerinden izlenir. Şu yollar katman 2'de yeşildir:
+    - lambda parametresi;
+    - ayrıştırma (`var (a, b) = …`);
+    - özellik deseni (`is { Email: var x }`);
+    - `foreach` değişkeni;
+    - `out var`;
+    - `StringBuilder.Append`.
+
+    Bu yollarda değerin kendisi yazılır ve katman 1 onu yakalar (katalog Y4–Y7, Y11, Y12).
 
 *Gerekçe:* `0009` AC-25'in metin taraması `Notifications`'ta kalır. Leads için metin taraması S6,
 S10, S11, S16 ve S19'u göremezdi (Tuzak 3).
@@ -856,7 +870,15 @@ ayrılış: var olan uç kişisel veri taşıyor.
 - Kapı tanınmayan üye türünü de işaretli değerle doldurur: `object`, `StringBuilder`, `Uri`, `MailAddress`,
   dize dizisi ve dize koleksiyonu arayüzleri, değer demetleri, `KeyValuePair` ve `BuildingBlocks` türleri
   (`PhoneNumber`, `Error`…).
-- Generic kayıtlar her tür parametresi `string` olarak kapatılıp taranır.
+- Generic kayıtlar her tür parametresi `string` olarak kapatılıp taranır; `struct` kısıtlı parametre `int`
+  ile kapatılır. Kapatılamayan tanım kapıyı kırmızıya düşürür, sessizce atlanmaz (QA 2 BULGU-6a).
+- Ölçülemeyen üye türü temiz sayılmaz (QA 2 BULGU-6b).
+  - Ek doldurulanlar: `Tuple<…>`, `JsonElement`, `Exception`, `ReadOnlyMemory<char>`/`Memory<char>`,
+    `IPAddress`.
+  - İzin listesi: sayısal ilkel türler, `decimal`, `Guid`, tarih/saat türleri, enum ve `ToString`'i ezmeyen
+    türler (yalnız tür adını basar).
+  - Ne doldurulabilen ne de izin listesinde olan bir üye türü kapıyı kırmızıya düşürür.
+  - QA 2'nin H1–H6'sı regresyon satırıdır; hepsi kırmızı.
 - QA 2'nin G0–G12'si `KayitMetniKapisiTests`'te regresyon satırıdır. G5 (`Error` üyesi) genişleyen kapıda
   kırmızıdır: `Error.Code` bir dize ve kural kişisel olmayan dizeyi de kapsar.
 - G10 (`ToString`'i ezen düz sınıf) kayıt değildir; kapsam dışı.

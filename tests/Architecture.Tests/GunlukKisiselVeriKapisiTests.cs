@@ -10,9 +10,11 @@ namespace CarGallery.Architecture.Tests;
 /// `Host.Tests` `TalepGizlilikTests`) değeri arar; dönüştürülmüş değeri (Base64, karakter dizisi…) göremeyebilir. Bu
 /// kapı dönüşüm ne olursa olsun kaynağa bakar.
 ///
-/// <para><b>Kural</b> (`Leads` ve `Notifications` kaynağı): bir günlük, konsol, `Debug`/`Trace` ya da `Activity`
-/// çağrısının argümanlarında, bir <c>[LoggerMessage]</c> yönteminin ya da <c>LoggerMessage.Define</c> temsilcisinin
-/// çağrısında ve bir <c>throw new …(…)</c> ifadesinde şunlardan biri ihlaldir:</para>
+/// <para><b>Kural</b> (`Leads` ve `Notifications` kaynağı): bir günlük, konsol (<c>Console.Out</c>/<c>Console.Error</c>
+/// dâhil), `Debug`/`Trace` ya da `Activity` çağrısının argümanlarında, bir <c>[LoggerMessage]</c> yönteminin çağrısında
+/// (yöntem başka dosyada ya da başka sınıfta olsa ve çağrı <c>Sinif.Yontem(…)</c> biçiminde nitelikli olsa da), bir
+/// <c>LoggerMessage.Define</c> temsilcisinin (doğrudan ya da atandığı alan üzerinden) çağrısında ve bir
+/// <c>throw new …(…)</c> ifadesinde şunlardan biri ihlaldir:</para>
 /// <list type="bullet">
 ///   <item><c>FullName</c>, <c>Phone</c>, <c>Email</c>, <c>Message</c> ya da <c>Contact</c> üyesine erişim (dönüştürülmüş hâli dâhil);</item>
 ///   <item>adı <c>email</c>, <c>phone</c>, <c>fullName</c>, <c>contact</c> içeren bir tanımlayıcı;</item>
@@ -21,9 +23,12 @@ namespace CarGallery.Architecture.Tests;
 /// </list>
 /// <para>Ayrıca <c>EnableSensitiveDataLogging</c> çağrısı her yerde ihlaldir (S14).</para>
 ///
-/// <para><b>Bilinçli sınır:</b> kural ada bakar. Kişisel değeri başka adlı bir alana taşıyıp oradan yazan yol katman
-/// 1'in işidir. Değerin kendisi Base64 ya da karakter dizisi olarak yazılırsa katman 1 göremeyebilir; bu kapı da yalnız
-/// ad üzerinden görür (D11 notu).</para>
+/// <para><b>Bilinçli sınır</b> (QA 2 BULGU-5b, AP-08): kural ada bakar; takma adı yalnız yerel değişken bildirimi ve
+/// atama üzerinden izler. Değeri lambda parametresi, ayrıştırma (<c>var (a, b) = …</c>), özellik deseni
+/// (<c>is { Email: var x }</c>), <c>foreach</c> değişkeni, <c>out var</c> ya da <c>StringBuilder.Append</c> üzerinden
+/// taşıyan yol bu kapıda yeşildir. Bu yollarda değerin kendisi yazılır ve katman 1 onu yakalar (katalog Y4–Y7, Y11,
+/// Y12). Değerin kendisi Base64 ya da karakter dizisi olarak yazılırsa katman 1 göremeyebilir; bu kapı onu ad
+/// üzerinden görür (D11 notu).</para>
 /// </summary>
 public sealed partial class GunlukKisiselVeriKapisiTests
 {
@@ -37,21 +42,47 @@ public sealed partial class GunlukKisiselVeriKapisiTests
     private static readonly HashSet<string> SinkAlicilari = new(StringComparer.Ordinal)
     {
         "Console", "System.Console", "Debug", "System.Diagnostics.Debug", "Trace", "System.Diagnostics.Trace",
+        "Console.Out", "Console.Error", "System.Console.Out", "System.Console.Error",
     };
 
-    internal static string[] Ihlaller(string yol, string kaynak)
+    internal static string[] Ihlaller(string yol, string kaynak) => Ihlaller([(yol, kaynak)]);
+
+    /// <summary>
+    /// Dosyaların hepsi birlikte taranır (QA 2 BULGU-5a): <c>[LoggerMessage]</c> yöntemleri ve
+    /// <c>LoggerMessage.Define</c>'dan kurulan alanlar BÜTÜN dosyalardan toplanır, çağrı başka dosyada olsa da sink sayılır.
+    /// </summary>
+    internal static string[] Ihlaller(IReadOnlyList<(string Yol, string Kaynak)> dosyalar)
     {
-        SyntaxTree agac = CSharpSyntaxTree.ParseText(kaynak, path: yol);
-        CompilationUnitSyntax kok = agac.GetCompilationUnitRoot();
-        List<string> ihlaller = [];
-        string Satir(SyntaxNode d) => $"{yol}:{d.GetLocation().GetLineSpan().StartLinePosition.Line + 1}";
+        CompilationUnitSyntax[] kokler = [.. dosyalar.Select(d => CSharpSyntaxTree.ParseText(d.Kaynak, path: d.Yol).GetCompilationUnitRoot())];
 
         HashSet<string> loggerMessage =
         [
-            .. kok.DescendantNodes().OfType<MethodDeclarationSyntax>()
+            .. kokler.SelectMany(kok => kok.DescendantNodes().OfType<MethodDeclarationSyntax>())
                 .Where(yontem => yontem.AttributeLists.SelectMany(liste => liste.Attributes).Any(a => a.Name.ToString().EndsWith("LoggerMessage", StringComparison.Ordinal)))
                 .Select(yontem => yontem.Identifier.Text),
         ];
+
+        static bool DefineIcerir(SyntaxNode d) =>
+            d.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(c => c.Expression.ToString().Contains("LoggerMessage.Define", StringComparison.Ordinal));
+
+        HashSet<string> defineAlanlari =
+        [
+            .. kokler.SelectMany(kok => kok.DescendantNodes().OfType<VariableDeclaratorSyntax>())
+                .Where(degisken => degisken.Initializer is not null && DefineIcerir(degisken.Initializer.Value))
+                .Select(degisken => degisken.Identifier.Text),
+            .. kokler.SelectMany(kok => kok.DescendantNodes().OfType<AssignmentExpressionSyntax>())
+                .Where(atama => DefineIcerir(atama.Right))
+                .Select(atama => atama.Left is MemberAccessExpressionSyntax uye ? uye.Name.Identifier.Text : atama.Left.ToString()),
+        ];
+
+        return [.. kokler.SelectMany(kok => DosyaIhlalleri(kok, loggerMessage, defineAlanlari))];
+    }
+
+    private static List<string> DosyaIhlalleri(CompilationUnitSyntax kok, HashSet<string> loggerMessage, HashSet<string> defineAlanlari)
+    {
+        List<string> ihlaller = [];
+        string yol = kok.SyntaxTree.FilePath;
+        string Satir(SyntaxNode d) => $"{yol}:{d.GetLocation().GetLineSpan().StartLinePosition.Line + 1}";
 
         foreach (InvocationExpressionSyntax cagri in kok.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
@@ -73,7 +104,7 @@ public sealed partial class GunlukKisiselVeriKapisiTests
             bool sink =
                 SinkYontemleri.Contains(ad)
                 || (cagri.Expression is MemberAccessExpressionSyntax alici && SinkAlicilari.Contains(alici.Expression.ToString()))
-                || (cagri.Expression is IdentifierNameSyntax && loggerMessage.Contains(ad))
+                || (cagri.Expression is IdentifierNameSyntax or MemberAccessExpressionSyntax && (loggerMessage.Contains(ad) || defineAlanlari.Contains(ad)))
                 || (cagri.Expression is InvocationExpressionSyntax ic && ic.Expression.ToString().StartsWith("LoggerMessage.Define", StringComparison.Ordinal));
 
             if (sink && Kisisel(cagri.ArgumentList, cagri) is { } neden)
@@ -98,7 +129,7 @@ public sealed partial class GunlukKisiselVeriKapisiTests
             }
         }
 
-        return [.. ihlaller];
+        return ihlaller;
     }
 
     /// <summary>Düğümün alt ağacında kişisel bir erişim, ad, tür ya da takma ad var mı; varsa nedeni.</summary>
@@ -202,7 +233,7 @@ public sealed partial class GunlukKisiselVeriKapisiTests
         Assert.Contains(dosyalar, yol => yol.EndsWith("LeadAdminEndpoints.cs", StringComparison.Ordinal));
         Assert.Contains(dosyalar, yol => yol.EndsWith("LeadCapturedNotificationHandler.cs", StringComparison.Ordinal));
 
-        string[] bulgular = [.. dosyalar.SelectMany(yol => Ihlaller(Path.GetRelativePath(SolutionLayout.Root, yol), File.ReadAllText(yol)))];
+        string[] bulgular = Ihlaller([.. dosyalar.Select(yol => (Path.GetRelativePath(SolutionLayout.Root, yol), File.ReadAllText(yol)))]);
         Assert.True(bulgular.Length == 0, string.Join('\n', bulgular));
     }
 
@@ -223,6 +254,25 @@ public sealed partial class GunlukKisiselVeriKapisiTests
 
     private const string Dosya = "src/Modules/Leads/Leads/Endpoints/Ornek.cs";
     private const string C = "detail.Contact";
+
+    /// <summary>Katalog kaynağında ikinci dosyanın başı: ayraçtan sonraki ilk satır yol, gerisi içerik.</summary>
+    private const string DosyaAyraci = "\n// ---- DOSYA ";
+
+    /// <summary>Y2, R3 — ayrı dosyada, ayrı statik sınıfta <c>[LoggerMessage]</c> yöntemleri.</summary>
+    private const string AyriGunlukSinifi = DosyaAyraci + "src/Modules/Leads/Leads/Application/LeadGunlukleri.cs\n"
+        + "using Microsoft.Extensions.Logging;\nnamespace CarGallery.Modules.Leads.Application;\ninternal static partial class LeadGunlukleri\n{\n"
+        + "    [LoggerMessage(EventId = 3294, Level = LogLevel.Information, Message = \"eposta {Email}\")]\n    internal static partial void Eposta(ILogger logger, string email);\n"
+        + "    [LoggerMessage(EventId = 3295, Level = LogLevel.Information, Message = \"tel {Tel}\")]\n    internal static partial void Telefon(ILogger logger, string tel);\n}\n";
+
+    private static (string Yol, string Kaynak)[] Dosyalari(string kaynak)
+    {
+        string[] parcalar = kaynak.Split(DosyaAyraci);
+        return
+        [
+            (Dosya, parcalar[0]),
+            .. parcalar.Skip(1).Select(parca => (parca[..parca.IndexOf('\n', StringComparison.Ordinal)], parca[(parca.IndexOf('\n', StringComparison.Ordinal) + 1)..])),
+        ];
+    }
 
     /// <summary>
     /// QA 2'nin Q1–Q20'si, spec'in S1–S20'si ve DEV'in D satırları, kaynak biçimiyle. Beklenen sonuç satırda yazılı:
@@ -286,13 +336,27 @@ public sealed partial class GunlukKisiselVeriKapisiTests
         { "D11", true, Govde($"LoggerMessage.Define<string?>(LogLevel.Information, new EventId(8), \"tanim {{E}}\")(logger, {C}.Email, null);") },
         { "D13", true, Govde($"try {{ throw new InvalidOperationException({C}.Message); }} catch (InvalidOperationException ex13) {{ logger.LogDebug(ex13, \"yakalandi\"); }}") },
         { "D17", true, Govde($"logger.LogInformation(\"{{Tup}}\", ({C}.Email, {C}.Phone));") },
+        // QA 2 son tur BULGU-5a — kırmızı.
+        { "Y2", true, Govde($"CarGallery.Modules.Leads.Application.LeadGunlukleri.Eposta(logger, {C}.Email!);") + AyriGunlukSinifi },
+        { "Y3", true, Sinif("    private static readonly Action<ILogger, string?, Exception?> TanimE = LoggerMessage.Define<string?>(LogLevel.Information, new EventId(3293), \"tanim {E}\");", $"TanimE(logger, {C}.Email, null);") },
+        { "Y8", true, Govde($"Console.Out.WriteLine({C}.Email); Console.Error.Write({C}.Phone);") },
+        { "R1", true, Govde($"logger.LogInformation(\"{{P}}\", \"0\" + {C}.Phone![3..]);") },
+        { "R2", true, Govde($"var u2 = \"0\" + {C}.Phone![3..]; logger.LogInformation(\"{{P}}\", $\"{{u2[..4]}} {{u2[4..7]}} {{u2[7..9]}} {{u2[9..]}}\");") },
+        { "R3", true, Govde($"LeadGunlukleri.Telefon(logger, \"0\" + {C}.Phone![3..]);") + AyriGunlukSinifi },
+        // QA 2 son tur BULGU-5b — bilinçli sınır: bu katmanda YEŞİL, katman 1 kırmızı (PR tablosu).
+        { "Y4", false, Govde($"new[] {{ detail }}.Select(d => d.Contact.Email).ToList().ForEach(e => logger.LogInformation(\"{{E}}\", e));") },
+        { "Y5", false, Govde($"var (ad5, tel) = ({C}.FullName, {C}.Phone); logger.LogInformation(\"{{T}}\", tel);") },
+        { "Y6", false, Govde($"if ({C} is {{ Email: var adres }}) {{ logger.LogInformation(\"{{A}}\", adres); }}") },
+        { "Y7", false, Govde($"var sb = new StringBuilder(); sb.Append({C}.Email); logger.LogInformation(\"{{S}}\", sb.ToString());") },
+        { "Y11", false, Govde($"foreach (var e in new[] {{ {C}.Email }}) {{ logger.LogInformation(\"{{E}}\", e); }}") },
+        { "Y12", false, Sinif("    private static void Ayikla(LeadAdminDetailDto d, out string? e) => e = d.Contact.Email;", "Ayikla(detail, out var eposta); logger.LogInformation(\"{E}\", eposta);") },
     };
 
     [Theory(DisplayName = "0032/D11 katman 2: kaçak biçim beklenen sonucu verir; kırmızı olan dosyayı adıyla söyler")]
     [MemberData(nameof(Katalog))]
     public void Katalog_Kirmizi(string ad, bool kirmizi, string kaynak)
     {
-        string[] ihlaller = Ihlaller(Dosya, kaynak);
+        string[] ihlaller = Ihlaller(Dosyalari(kaynak));
         Assert.True(kirmizi == ihlaller.Length > 0, $"{ad}: beklenen {(kirmizi ? "kırmızı" : "yeşil")}, bulunan {ihlaller.Length}\n{string.Join('\n', ihlaller)}\n{kaynak}");
         Assert.All(ihlaller, ihlal => Assert.StartsWith($"{Dosya}:", ihlal, StringComparison.Ordinal));
     }
@@ -306,13 +370,16 @@ public sealed partial class GunlukKisiselVeriKapisiTests
         { "kişisel olmayan konsol", Govde("Console.WriteLine(\"başladı\");") },
         { "yorumda geçmesi", Govde($"// logger.LogInformation(\"{{E}}\", {C}.Email);\nlogger.LogInformation(\"sessiz\");") },
         { "günlük dışında kişisel erişim", Govde($"var model = new {{ Ad = {C}.FullName }}; _ = model;") },
+        { "kişisel olmayan Console.Out", Govde("Console.Out.WriteLine(\"başladı\"); Console.Error.WriteLine(detail.Id);") },
+        { "ayrı sınıfta [LoggerMessage], kimlikle", Govde("CarGallery.Modules.Leads.Application.LeadGunlukleri.Eposta(logger, detail.Id.ToString());") + AyriGunlukSinifi },
+        { "Define alanı, kimlikle", Sinif("    private static readonly Action<ILogger, string?, Exception?> TanimE = LoggerMessage.Define<string?>(LogLevel.Information, new EventId(3293), \"tanim {E}\");", "TanimE(logger, detail.Id.ToString(), null);") },
     };
 
     [Theory(DisplayName = "0032/D11 katman 2: olağan günlük biçimleri yeşil")]
     [MemberData(nameof(Temiz))]
     public void Temiz_Yesil(string ad, string kaynak)
     {
-        string[] ihlaller = Ihlaller(Dosya, kaynak);
+        string[] ihlaller = Ihlaller(Dosyalari(kaynak));
         Assert.True(ihlaller.Length == 0, $"{ad}: {string.Join('\n', ihlaller)}");
     }
 }

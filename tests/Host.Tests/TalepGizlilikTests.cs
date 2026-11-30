@@ -98,6 +98,10 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
         Assert.True(isaret.Sizar(Uri.EscapeDataString(isaret.Eposta)));
         Assert.True(isaret.Sizar(System.Text.Json.JsonSerializer.Serialize(new { isaret.Telefon })));
         Assert.True(isaret.Sizar("+90 " + string.Join(' ', isaret.Telefon[3..].Chunk(3).Select(parca => new string(parca)))));
+        // QA 2 BULGU-5a — ulusal ve gruplanmış ulusal biçim (R1, R2).
+        string ulusal = "0" + isaret.Telefon[3..];
+        Assert.True(isaret.Sizar(ulusal));
+        Assert.True(isaret.Sizar($"{ulusal[..4]} {ulusal[4..7]} {ulusal[7..9]} {ulusal[9..]}"));
 
         // AC-109 — üretim kuralları korunuyor.
         Assert.DoesNotContain(kayitlar, kayit => kayit.Kategori == "Microsoft.AspNetCore.Hosting.Diagnostics");
@@ -137,11 +141,13 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
     /// <summary>
     /// QA 2 BULGU-1 — işaretler ORTAK bir rastgele çekirdek taşır; ölçü çekirdeği arar. Bu yüzden büyük harfe çevrilmiş,
     /// URL ya da JSON kodlanmış, bölünmüş (soyad, e-postanın yerel kısmı, mesajın başı) değerler de yakalanır. Telefon
-    /// rakam olduğu için ayrıca yalnız rakamlara indirgenmiş metinde aranır. Kimlik işaretinin çekirdeği ayrıdır.
+    /// rakam olduğu için ayrıca yalnız rakamlara indirgenmiş metinde, ülke kodu olmadan SON 10 HANESİYLE aranır: ulusal
+    /// biçim (<c>0532…</c>) ve gruplanmış ulusal biçim (<c>0532 867 43 26</c>) da yakalanır (QA 2 BULGU-5a). Kimlik
+    /// işaretinin çekirdeği ayrıdır.
     /// </summary>
     internal sealed record Isaretler(string Cekirdek, string KimlikCekirdegi, string Ad, string Telefon, string Eposta, string Mesaj, string Sorgu, string Kimlik)
     {
-        private string TelefonRakamlari => new([.. Telefon.Where(char.IsAsciiDigit)]);
+        private string TelefonRakamlari => new string([.. Telefon.Where(char.IsAsciiDigit)])[^10..];
 
         internal static Isaretler Yeni()
         {

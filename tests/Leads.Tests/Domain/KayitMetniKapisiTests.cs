@@ -116,18 +116,42 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
         Assert.False(KayitTanimi(typeof(G10)), "G10 bir kayıt değil (kapsam dışı)");
     }
 
+    /// <summary>
+    /// QA 2 son tur H1–H6 (BULGU-6): yeni doldurulan üye türleri ve struct kısıtlı generic kayıt. Hepsi kırmızı.
+    /// </summary>
+    [Fact(DisplayName = "0032/AC-107 (QA 2 H1–H6): Tuple, JsonElement, Exception, struct kısıtlı generic, ReadOnlyMemory<char> ve IPAddress üyeli ezmesiz kayıt yakalanır")]
+    public void YeniUyeTurleri_Yakalanir()
+    {
+        foreach (Type tur in new[] { typeof(QaH1), typeof(QaH2), typeof(QaH3), typeof(QaH4<>), typeof(QaH5), typeof(QaH6) })
+        {
+            string[] sizinti = [.. Sizintilar(tur)];
+            cikti.WriteLine($"{tur.Name}: {string.Join(" / ", sizinti)}");
+            Assert.True(sizinti.Length > 0 && sizinti.All(bulgu => bulgu.Contains("işareti basıyor", StringComparison.Ordinal)), $"{tur.Name}: beklenen basar; {string.Join(" / ", sizinti)}");
+        }
+    }
+
+    /// <summary>
+    /// QA 2 BULGU-6a ve 6b — kapı ölçemediği türü temiz saymaz: kapatılamayan generic tanım ve izin listesinde olmayan,
+    /// doldurulamayan üye türü kırmızı. Eşi: izin listesindeki türler (sayı, tarih, liste) temiz.
+    /// </summary>
+    [Fact(DisplayName = "0032/AC-107 (QA 2 BULGU-6): kapatılamayan generic kayıt ve doldurulamayan üye türü kırmızı; izin listesindeki üyeler temiz")]
+    public void Olculemeyen_Kirmizi()
+    {
+        Assert.Contains(Sizintilar(typeof(KapanmazKayit<>)), bulgu => bulgu.Contains("kapatılamadı", StringComparison.Ordinal));
+        Assert.Contains(Sizintilar(typeof(BilinmeyenUyeli)), bulgu => bulgu.Contains("izin listesinde değil", StringComparison.Ordinal));
+        Assert.Empty(Sizintilar(typeof(IzinliUyeli)));
+    }
+
     // ---------------------------------------------------------------- kapı
 
     /// <summary>
-    /// İki derlemenin kayıt türleri. Generic kayıtlar (QA 2 G1) her tür parametresi <c>string</c> olarak kapatılır:
-    /// açık tanım <c>ToString</c> çağrılamaz, kapalı hâli çağrılabilir.
+    /// İki derlemenin kayıt türleri; generic olanlar AÇIK tanımıyla döner. Kapatma <see cref="Sizintilar"/>'da yapılır:
+    /// kapatılamayan tanım orada bulgu olur, sessizce atlanmaz (QA 2 BULGU-6a).
     /// </summary>
     private static Type[] KayitTurleri() =>
         [
             .. Derlemeler.SelectMany(derleme => derleme.GetTypes())
                 .Where(KayitTanimi)
-                .Select(Kapat)
-                .OfType<Type>()
                 .OrderBy(tur => tur.FullName, StringComparer.Ordinal),
         ];
 
@@ -139,6 +163,10 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
             [typeof(StringBuilder)],
             modifiers: null) is not null;
 
+    /// <summary>
+    /// Generic kayıt tanımını kapatır (QA 2 G1, BULGU-6a): her tür parametresi <c>string</c>; <c>struct</c> kısıtlı
+    /// parametre <c>int</c>. Kısıt bunları da kabul etmezse <c>null</c> döner ve çağıran bunu kırmızı sayar.
+    /// </summary>
     private static Type? Kapat(Type tur)
     {
         if (!tur.IsGenericTypeDefinition)
@@ -146,13 +174,17 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
             return tur;
         }
 
+        Type[] argumanlar =
+        [
+            .. tur.GetGenericArguments().Select(parametre =>
+                parametre.GenericParameterAttributes.HasFlag(GenericParameterAttributes.NotNullableValueTypeConstraint) ? typeof(int) : typeof(string)),
+        ];
         try
         {
-            return tur.MakeGenericType([.. Enumerable.Repeat(typeof(string), tur.GetGenericArguments().Length)]);
+            return tur.MakeGenericType(argumanlar);
         }
         catch (ArgumentException)
         {
-            // Kısıt string'i kabul etmiyor: tanım kapatılamadı; kapı bunu da açıkça bildirir.
             return null;
         }
     }
@@ -167,13 +199,22 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
             [typeof(StringBuilder)],
             modifiers: null) is not null;
 
-    private static IEnumerable<string> Sizintilar(Type tur)
+    private static IEnumerable<string> Sizintilar(Type tanim)
     {
+        if (Kapat(tanim) is not { } tur)
+        {
+            return [$"{tanim.FullName}: generic kayıt kapatılamadı (string/int kısıtı karşılamıyor); kapı bu türü ölçemiyor"];
+        }
+
         List<string> isaretler = [];
         string metin;
         try
         {
             metin = Kur(tur, isaretler).ToString() ?? string.Empty;
+        }
+        catch (DoldurulamazException hata)
+        {
+            return [$"{tur.FullName}: {hata.Message}"];
         }
         catch (Exception hata) when (hata is not Xunit.Sdk.XunitException)
         {
@@ -209,10 +250,17 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
     }
 
     /// <summary>
-    /// Üyenin türüne göre işaretli değer (QA 2 BULGU-2). Tanınmayan tür boş kalmaz: dize, <c>object</c>,
-    /// <c>StringBuilder</c>, <c>Uri</c>, <c>MailAddress</c>, dize dizisi ve dize koleksiyonu arayüzleri doğrudan; değer
-    /// demetleri, <c>KeyValuePair</c>, iki derlemenin ve <c>BuildingBlocks</c>'un türleri (<c>PhoneNumber</c>, …) alan
-    /// alan kurulur.
+    /// Üyenin türüne göre işaretli değer (QA 2 BULGU-2, BULGU-6b):
+    /// <list type="bullet">
+    ///   <item>doğrudan doldurulanlar: dize, <c>object</c>, <c>StringBuilder</c>, <c>Uri</c>, <c>MailAddress</c>,
+    ///   <c>JsonElement</c>, <c>Exception</c> ve dize alan alt türleri, <c>ReadOnlyMemory&lt;char&gt;</c>,
+    ///   <c>Memory&lt;char&gt;</c>, <c>IPAddress</c>, dize dizisi ve dize koleksiyonu arayüzleri;</item>
+    ///   <item>alan alan kurulanlar: değer demetleri, <c>Tuple</c>, <c>KeyValuePair</c>, iki derlemenin ve
+    ///   <c>BuildingBlocks</c>'un türleri (<c>PhoneNumber</c>, …);</item>
+    ///   <item>izin listesi (boş kalır): sayısal ilkel türler, <c>decimal</c>, <c>Guid</c>, tarih/saat türleri, enum ve
+    ///   <c>ToString</c>'i ezmeyen türler (yalnız tür adını basar: <c>List&lt;T&gt;</c>, …).</item>
+    /// </list>
+    /// Bunların dışındaki bir üye türü kapıyı KIRMIZIYA düşürür: ölçülemeyen tür temiz sayılmaz.
     /// </summary>
     private static object? Deger(Type alanTuru, List<string> isaretler, int derinlik)
     {
@@ -257,8 +305,37 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
             return new[] { Yeni() };
         }
 
+        if (gercek == typeof(System.Text.Json.JsonElement))
+        {
+            using System.Text.Json.JsonDocument belge = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(Yeni()));
+            return belge.RootElement.Clone();
+        }
+
+        if (typeof(Exception).IsAssignableFrom(gercek) && !gercek.IsAbstract && gercek.GetConstructor([typeof(string)]) is { } istisnaKurucu)
+        {
+            return istisnaKurucu.Invoke([Yeni()]);
+        }
+
+        if (gercek == typeof(ReadOnlyMemory<char>))
+        {
+            return new ReadOnlyMemory<char>(Yeni().ToCharArray());
+        }
+
+        if (gercek == typeof(Memory<char>))
+        {
+            return new Memory<char>(Yeni().ToCharArray());
+        }
+
+        if (gercek == typeof(System.Net.IPAddress))
+        {
+            System.Net.IPAddress adres = System.Net.IPAddress.Parse($"2001:db8::{isaretler.Count + 0x1000:x4}");
+            isaretler.Add(adres.ToString());
+            return adres;
+        }
+
         bool demet = gercek.IsGenericType
             && (gercek.FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true
+                || gercek.FullName?.StartsWith("System.Tuple`", StringComparison.Ordinal) == true
                 || gercek.GetGenericTypeDefinition() == typeof(KeyValuePair<,>));
         bool bizim = Derlemeler.Contains(gercek.Assembly)
             || gercek.Assembly == typeof(KayitMetniKapisiTests).Assembly
@@ -268,8 +345,29 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
             return Kur(gercek, isaretler, derinlik + 1);
         }
 
-        return null;
+        if (IzinListesinde(gercek))
+        {
+            return null;
+        }
+
+        throw new DoldurulamazException($"üye türü {gercek.FullName} doldurulamıyor ve izin listesinde değil (QA 2 BULGU-6b)");
     }
+
+    /// <summary>Kişisel değer taşıyamayan ya da yalnız tür adını basan üye türleri (BULGU-6b izin listesi).</summary>
+    private static bool IzinListesinde(Type tur) =>
+        tur.IsPrimitive
+        || tur.IsEnum
+        || tur == typeof(decimal)
+        || tur == typeof(Guid)
+        || tur == typeof(DateTime)
+        || tur == typeof(DateTimeOffset)
+        || tur == typeof(DateOnly)
+        || tur == typeof(TimeOnly)
+        || tur == typeof(TimeSpan)
+        || (!tur.IsInterface && !tur.IsAbstract && tur.GetMethod(nameof(ToString), Type.EmptyTypes)?.DeclaringType is { } bildiren
+            && (bildiren == typeof(object) || bildiren == typeof(ValueType)));
+
+    private sealed class DoldurulamazException(string mesaj) : Exception(mesaj);
 
     // ---------------------------------------------------------------- pozitif kontrol örnekleri
 
@@ -312,6 +410,26 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
     private sealed record G11(StringBuilder Metin);
 
     private sealed record G12(string[] Satirlar);
+
+    private sealed record QaH1(Tuple<string, string> Kisi);
+
+    private sealed record QaH2(System.Text.Json.JsonElement Govde);
+
+    private sealed record QaH3(Exception Hata);
+
+    private sealed record QaH4<T>(T Deger, string Eposta)
+        where T : struct;
+
+    private sealed record QaH5(ReadOnlyMemory<char> Telefon);
+
+    private sealed record QaH6(System.Net.IPAddress Adres);
+
+    private sealed record KapanmazKayit<T>(T Deger)
+        where T : IDisposable;
+
+    private sealed record BilinmeyenUyeli(Version Surum);
+
+    private sealed record IzinliUyeli(int Sayi, DateTimeOffset An, Guid Kimlik, List<int> Liste, DayOfWeek Gun);
 
     private sealed record OrnekEzilmis(string Not)
     {
