@@ -1,5 +1,7 @@
 using CarGallery.BuildingBlocks;
+using CarGallery.Modules.Identity.Contracts;
 using CarGallery.Modules.Notifications.Application.Newsletter;
+using CarGallery.Modules.Notifications.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -43,6 +45,14 @@ internal static class NewsletterEndpoints
 
     internal static void MapNewsletterEndpoints(this IEndpointRouteBuilder builder)
     {
+        // `0032` D1, D2, D8 — Pano'nun bülten sayıları. Talep kutusuyla AYNI politika: kutu görünüyorsa iki isteği de
+        // `200` alır, görünmüyorsa ikisi de reddedilir. Yaprak konumu korunur: hiçbir modül bu uca bağlanmaz (C2).
+        builder.MapGet($"{AdminSurface.RoutePrefix}/newsletter/summary", SummaryAsync)
+            .RequireAuthorization(AdminSurface.LeadsPolicy)
+            .WithName("NewsletterSummary")
+            .Produces<NewsletterSummaryDto>()
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
         RouteGroupBuilder group = builder.MapGroup("/api/notifications/newsletter");
 
         group.MapPost("/subscriptions", SubscribeAsync)
@@ -108,5 +118,17 @@ internal static class NewsletterEndpoints
         return result.IsFailure
             ? NewsletterProblems.From(result.Error)
             : TypedResults.Ok(new NewsletterLinkResponse("unsubscribed"));
+    }
+
+    /// <summary>`0032` D8, D9, D23 — parametre almaz; <c>no-store</c> işleyicide.</summary>
+    private static async Task<IResult> SummaryAsync(HttpContext httpContext, NewsletterSummaryQueries queries, CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store";
+        if (httpContext.Request.Query.Count > 0)
+        {
+            return NewsletterProblems.From(new Error(NotificationErrors.UnknownQueryParameter));
+        }
+
+        return TypedResults.Ok(await queries.GetAsync(cancellationToken));
     }
 }

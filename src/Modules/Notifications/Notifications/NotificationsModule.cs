@@ -84,6 +84,8 @@ public static class NotificationsModule
         services.AddSingleton(InvariantGuardOptions<NotificationsDbContext>.Default);
         services.AddScoped<SubscribeToNewsletter>();
         services.AddScoped<ConfirmSubscription>();
+        // `0032` D8 — Pano'nun bülten sayıları.
+        services.AddScoped<NewsletterSummaryQueries>();
         services.AddScoped<UnsubscribeFromNewsletter>();
 
         // D13 — haftalık dönem: doğrudan çağrılabilen işleyici + onu tetikleyen zamanlı servis.
