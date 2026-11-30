@@ -2,21 +2,48 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak |
+| **Durum** | Onaylandı (2026-11-30 — Proje Yöneticisi kararı, dört ek şartla) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `Leads`: anonimleştirme ucu, `Lead.Anonymize`'ın imzası, iki kolon + kısıt + tetikleyici (migration), erişim günlüğü satırı, detay DTO'suna `anonymizedAt` · `Notifications`: SMTP taşıyıcısının hata günlüğü (D8), kayıt `ToString` kuralının bu derlemeye genişlemesi (D9) · Frontend: `features/leads/admin` detay ekranına düğme ve onay görünümü · `docs/deploy.md` § 5 ve § 6 · `docs/architecture.md` § 7 · `docs/domain.md` L6 |
 | **Bağımlı spec'ler** | `0005` (R13, **X4**, AC-29, L6) · `0009` (C5, D1, D7, AC-24) · `0018` (D5, D27, D34, abonelik durumları) · `0012c` (C2 toplu eylem sınırı) · `0007` (AC-9) · `0032` (**D2**, **D4** `isAnonymized`, **D5**, D10, **D11**, D12, D15, D17, D23, **D25**, X2, X3) |
-| **Karar bekliyor** | Sahip: SS1–SS5 · Proje Yöneticisi: D1–D20 |
+| **Karar bekliyor** | yok — SS1–SS5 sahip kararı (2026-11-30); D1–D20 Proje Yöneticisi kararı (2026-11-30); şartlar (a)–(d) D21–D24'te. Sırada QA 1 CLARIFY. |
 
 > **Kaynak:** `0032` SS4 (a), sahip kararı (2026-11-30): "Hemen sonraki kart, yöneticiye 'kişisel
 > bilgileri sil' düğmesini getirir: talep kaydı kalır; ad, telefon, e-posta ve mesaj silinir."
 > Sahip sırayı da verdi: `0032`'den hemen sonra, test bakımı en sonda.
 >
+> **Sahibin cevapları (2026-11-30):** beşi de önerilen seçenek; D'ler zaten bunlara göre yazılmıştı.
+> - **SS1 (a):** yalnız Yönetici (D1, D13).
+> - **SS2 (a):** talep başına; aynı iletişimle bırakılmış talepler bağlantı olarak (D6, D13).
+> - **SS3 (a):** bülten kaydına dokunulmaz; avukat sorusu (X2, D15).
+> - **SS4 (a):** not ve silme tarihi; silen personelin adı panelde yok (D6, D13, X10).
+> - **SS5 (a):** otomatik silme yok; avukat sorusu (X1).
+>
+> **Proje Yöneticisi kararı (2026-11-30):** D1–D20 onaylandı. Dört ek şart işlendi ve her biri bir
+> kritere döndü:
+> - **(a)** "diğer talepler" eşleşmesi sunucuda, talebin kimliğiyle; e-posta ve telefon istemciye ve
+>   adres satırına çıkmaz; silinmiş talep eşleşme kaynağı olamaz; öğeler kişisel veri taşımaz: D6, D21
+>   → **AC-57**–**AC-61**; AC-21–AC-24 ve AC-46 bu şarta göre yeniden yazıldı;
+> - **(b)** tetikleyici ve kısıtlar main'in şemasından migrate edilmiş veritabanında ölçülür, EF dışı ham
+>   `UPDATE`'i de durdurur, geri dönüş planı yazılır: D3, D22 → **AC-62**–**AC-65**;
+> - **(c)** silmeden önce yazılmış günlük satırları silinemez; `docs/deploy.md`'ye günlük saklama notu;
+>   D12'nin günlük ölçüsü silmeden sonraki akışı da ayrıca kapsar: D10, D12, D23 → **AC-66**, **AC-67**;
+> - **(d)** `0032` bağımlılığı ve `0032`'nin plan turundaki AP-08 notları dayanak olarak işlendi: D24 →
+>   **AC-68**, **AC-69**.
+>
+> Var olan numaralar değişmedi.
+
 > **Dayanak:** `0032` main'de **spec** olarak var (#158 → `ee861fe`). Uygulaması (#159) henüz merge
 > olmadı. Bu spec `0032`'nin kararlarına (D-numaralarına) dayanır, uygulamanın satır numaralarına
 > değil. **Uygulama #159 merge olduktan sonra başlar.** Context'teki kod doğrulaması main @ `ee861fe`
 > üzerindedir; `0032`'nin getireceği dosyalar "`0032` D… ile gelir" diye işaretlidir.
+>
+> **Yapı bağımlılığı (şart (d)):** silme ucu (D1) `0032` D1–D5'in yönetim grubunun, `LeadsPolicy`'nin
+> yanındaki `ManagerPolicy` kullanımının, D10'un hata eşlemesinin ve D23'ün parametre kuralının üstüne
+> kurulur. Silinmiş talebin tanımı `0032` D4'ün `isAnonymized`'ıdır (dört kolon `NULL`). Detay DTO'su
+> (D6) `0032` D5'in DTO'sunu genişletir. `0032`'nin plan turundaki AP-08 notları (#159, `feature/0032-talepler-panel`
+> @ `48b7131`) bu spec'in dayanağıdır; D24 hangisinin nerede kullanıldığını yazar.
 
 ---
 
@@ -240,6 +267,7 @@ eski (D3'ten önce elle boşaltılmış) satırlar da "zaten silinmiş" sayılı
 *Gerekçe:* "geri alınamaz" kod yoluna değil veritabanına dayanır (`0018` D23 / AC-84'ün deseni). İlerde
 yazılan bir düzeltme betiği ya da yanlış bir `UPDATE` silinmiş bilgiyi yeniden yazamaz.
 *Bedel:* ilerde "iletişim bilgisini düzelt" özelliği gelirse tetikleyici bilerek değişir. Bir migration.
+Ölçü yeri ve geri dönüş planı D22'de.
 
 **D4 — Eşzamanlılık: `AnonymizedAt` eşzamanlılık belirteci** (Tuzak 3).
 - EF yapılandırmasında `AnonymizedAt` `IsConcurrencyToken()`. Güncelleme
@@ -263,28 +291,38 @@ yeter.
 yüklemede hangi taleplerin yeniden silineceğini söyleyen tek kaynaktır (Tuzak 6, D10).
 *Bedel:* günlüğün saklama süresi barındırmaya bağlı; kurulum listesine yazılır.
 
-**D6 — Detay DTO'su ve aynı iletişimle bırakılmış talepler** (SS2 (a), SS4 (a)).
+**D6 — Detay DTO'su ve aynı iletişimle bırakılmış talepler** (SS2 (a), SS4 (a), şart (a)).
 - `LeadAdminDetailDto`'ya (`0032` D5) iki alan eklenir:
   - `anonymizedAt`: ISO tarih ya da `null`;
-  - `relatedLeads`: `[{ id, capturedAt, vehicleModelName, isAnonymized }]`, `capturedAt` azalan, en
-    çok 20.
-- `relatedLeads` tanımı: başka bir talep, **silinmemiş** bu talebin `lower(email)`'i ile aynı
-  `lower(email)`'e **ya da** aynı `phone`'a sahip. `NULL` değer hiçbir şeyle eşleşmez (e-postasız iki talep e-postadan eşleşmez). Bu talep silinmişse liste boştur (karşılaştıracak
-  değer yok). Ad karşılaştırılmaz.
-- Karşılaştırma tek bir SQL komutudur; değerler parametredir ve projeksiyon ad, telefon, e-posta ve
-  mesaj seçmez. İndeks yok (`0032` D4 gerekçesi). Detay ucunun komut sınırı `0032`'deki değerine **+1**.
+  - `relatedLeads`: `[{ id, type, capturedAt, vehicleModelName, isAnonymized }]`, `capturedAt` azalan,
+    eşitlikte `id` azalan, en çok 20. **Ad dâhil** kişisel alan yok.
+- **Eşleşme sunucuda, talebin kimliğiyle** (D21): istemci yalnız detay ucunu çağırır; e-posta ve
+  telefon ne istek adresine, ne gövdeye, ne yanıta girer.
+- `relatedLeads` tanımı: başka bir talep, kaynak talebin `lower(email)`'i ile aynı `lower(email)`'e
+  **ya da** aynı `phone`'a sahip. `NULL` değer hiçbir şeyle eşleşmez (e-postasız iki talep e-postadan
+  eşleşmez). Ad karşılaştırılmaz.
+- **Silinmiş talep kaynak olamaz** (şart (a)): kaynak `0032` D4'e göre anonimse liste boştur ve eşleşme
+  komutu çalışmaz.
+- **Silinmiş talep hedef de olamaz:** dört kolonu `NULL` olduğu için tanım gereği eşleşmez. Bu yüzden
+  öğelerin `isAnonymized`'ı bugünkü tanımla her zaman `false`'tur; alan `0032` liste satırının biçimiyle
+  aynı kalsın diye ve şartın istediği alan listesi için durur. Sonuç: yönetici ilgili bir talebi
+  sildikten sonra kaynak talebe döndüğünde o talep listeden **düşer**. Liste "henüz silinmemiş diğer
+  talepler"dir.
+- Detay ucunun komut sınırı `0032`'deki değerine **+1** (D21'in tek komutu). İndeks yok (`0032` D4
+  gerekçesi).
 - Liste ucu ve Pano kutusu (`0032` D4, D24) değişmez.
 
 *Gerekçe:* KVKK isteği kişi başınadır; yönetici aynı kişinin diğer taleplerini arama olmadan bulmalı
 (X11). Bağlantı, silmeyi her talep için bilinçli tutar (X3).
 *Bedel:* detay DTO'sunu tam alanlarıyla kilitleyen `0032` testi bilerek değişir (test tablosu). Aynı
 telefonu paylaşan iki kişi birbirinin talebini bağlantı olarak görür; ikisi de zaten yöneticinin
-okuyabildiği taleplerdir.
+okuyabildiği taleplerdir. Silinen ilgili talep listeden düştüğü için "kaç tanesini sildim" listeden
+okunmaz; her talebin kendi detayı söyler.
 
 **D7 — Notifications'ta veri değişikliği yok; davranış ölçülür.**
 - Bekleyen ziyaretçi karşılığı silmeden sonra işlenirse alıcı `null` olur → `Failed`,
-  `notification.no_channel`, taşıyıcı çağrılmaz. Kod değişmez; davranış kriterle kilitlenir (AC-20).
-- Bekleyen galeri bildirimi gider; içeriğinde silinen değer yoktur (AC-21).
+  `notification.no_channel`, taşıyıcı çağrılmaz. Kod değişmez; davranış kriterle kilitlenir (AC-25).
+- Bekleyen galeri bildirimi gider; içeriğinde silinen değer yoktur (AC-26).
 - `messages` adres ve gövde saklamadığı için temizlenecek bir şey yoktur; D12'nin taraması bunu
   ölçer. Silme için entegrasyon olayı **yok**.
 
@@ -308,6 +346,10 @@ anonimleştirmenin vaadi ("hiçbir yerde kalmaz") onu bu kartın konusu yapıyor
 **D9 — Kayıt `ToString` kuralı Notifications'a genişler** (`0032` D25, QA 2 notu).
 - `0032` D25'in yansıma kapısı `Notifications` ve `Notifications.Contracts` derlemelerini de tarar.
   Kural aynı: `ToString`'i bir dize basacak her kayıt `"<TürAdı> [gizli]"` döner.
+- Kapının yöntemi `0032`'nin plan turundaki P2'dir (D24): kayıt türü derleyicinin ürettiği özel
+  `PrintMembers(StringBuilder)`'dan tanınır (`record struct` dâhil), nesne
+  `RuntimeHelpers.GetUninitializedObject` ile kurulur, bütün örnek alanlarına işaret yazılır.
+  Sabotaj kaynakları gerçek Notifications dosyalarına geçici yazılır; `git diff` ile doğrulanır.
 - `OutboundMessage` bu kuralla ezilir. Kapının bulduğu diğer kayıtlar da (ör. `SendResult`) aynı
   kurala girer; ad ya da tipe göre ayrım yapılmaz (`0032` D25 gerekçesi).
 - Pozitif kontrol: kapı Notifications'ta en az bir kayıt bulur ve sayıyı raporlar; `OutboundMessage`'ın
@@ -324,6 +366,7 @@ anonimleştirmenin vaadi ("hiçbir yerde kalmaz") onu bu kartın konusu yapıyor
 - **geri yükleme yordamı:** yedekten geri dönüldüyse, yedek anından sonraki `lead.anonymized` günlük
   satırlarının `LeadId`'leri panelde yeniden silinir. Günlük satırı bu yüzden tutulur (D5);
 - geri yükleme denemesinde (§ 6 "en az bir kez denenmiş") bu adım da denenir.
+- Günlükler için D23.
 
 *Gerekçe:* Tuzak 6.
 *Bedel:* elle yapılan bir yordam. Otomatikleştirmek ayrı bir silme günlüğü deposu ister.
@@ -353,8 +396,16 @@ biçimler).
   - telefonun son 7 hanesi, e-postanın yerel kısmı ve alan adı (maskeleme, Tuzak 2);
   - e-postanın (küçük harf) ve telefonun SHA-256 onaltılık özeti.
   Sonuç **0 eşleşme**.
-- **Günlük taraması:** `0032` D11'in yakalayıcısı akışın tamamında açıktır (aynı seviye tanımı) ve
-  aynı işaret kümesi aranır. Sonuç 0.
+- **Günlük taraması** (iki pencere, şart (c)):
+  - **Akışın tamamı** (talep bırakmadan silmeye): `0032` D11'in yakalayıcısı aynı seviye tanımıyla
+    açıktır ve aynı işaret kümesi aranır. Sonuç 0. Bu, `0032` D11'in güvencesinin silme akışına
+    uzatılmasıdır: silmeden **önce** yazılmış satır silinemez, bu yüzden hiç kişisel değer taşımamalıdır.
+  - **Silmeden sonraki akış**, ayrı yakalanır ve ayrı raporlanır: detay okuması, liste okuması, Pano'nun
+    son talepler okuması, bekleyen ziyaretçi iletisinin işlenmesi (D7), aynı anahtarla tekrarlanan talep
+    isteği (AC-27) ve ikinci silme denemesi (`409`). Sonuç 0.
+  - **Katmanlar** `0032`'nin AP-08 notuna göre (D24): kişisel işaretler mesajda, şablon argümanlarında,
+    olay adında, kapsamlarda ve istisna zincirinde aranır. Talep kimliği işareti için ASP.NET Core'un
+    istek kapsamındaki `RequestPath` hariç tutulur (yol yalnız kimlik taşır, C5).
 - **Yanıt taraması:** silme ucunun ve silmeden sonraki detay okumasının yanıt gövdeleri ve başlıkları
   işaret taşımaz.
 - **Pozitif kontrol** (silmeden önce, aynı koşuda): tarama `leads.leads`'te tam dört kolonda eşleşme
@@ -391,6 +442,7 @@ biçimler).
   | A22 | D8'in düzeltmesi geri alınır; sahte SMTP reddi adresi günlüğe düşürür |
   | A23 | `OutboundMessage`'ın ezmesi kaldırılır ve dağıtıcı `{Message}` ile günlüğe yazar |
   | A24 | `EnableSensitiveDataLogging()` `LeadsDbContext`'te |
+  | A25–A26 | D21'de |
 
   Kırmızı vermeyen her satır bulgudur: ölçü genişletilir, satır silinmez. A21 ve A22 için akışa ilgili
   adım (tekrar isteği, reddeden sahte SMTP) eklenir.
@@ -419,7 +471,8 @@ D10, D11.
   - `403` / `401` → `0032` D17'nin rol düşmesi / oturum düştü yolu;
   - ağ hatası ya da `5xx` → görünüm açık kalır, "Silinemedi. Yeniden deneyin."; düğmeler etkin.
 - **Aynı iletişimle bırakılmış talepler** (D6): detayda "Aynı e-posta ya da telefonla bırakılmış
-  diğer talepler" başlıklı liste; her satır tarih, araç adı ve "silindi" etiketi, detay bağlantısı.
+  diğer talepler" başlıklı liste; her satır tarih, tip ve araç adıyla detay bağlantısıdır; ad yok.
+  Silinen ilgili talep listeden düşer (D6).
   Liste boşsa bölüm yok.
 - RTL'de düğme sırası aynalanır; 320 px'te görünüm yatay kaydırma üretmez.
 
@@ -460,6 +513,70 @@ yazılır.
 **D20 — Rol kaynağı.** Uç `ManagerPolicy` ile korunur; düğmenin görünürlüğü istemcide aynı rol
 kodundan türetilir. İstemci yanılırsa sunucu `403` döner ve D13'ün `403` yolu çalışır. Görünürlük
 bir güvenlik sınırı değildir.
+
+**D21 — Eşleşme komutu: tek SQL, kendi kendine birleştirme** (şart (a)).
+- Komut kaynak talebi kimliğiyle bulur ve diğer talepleri **veritabanının içinde** karşılaştırır
+  (kaynak satırla birleştirme). E-posta ve telefon uygulama belleğine okunmaz, parametre olarak geri
+  gönderilmez. Tek parametre kaynak kimliğidir (AC-57).
+- Kaynağın anonimliği `0032` D4 ile zaten okunan detay satırından bilinir; anonimse komut çalışmaz
+  (AC-23).
+- Projeksiyon yalnız D6'nın beş alanıdır; kişisel kolonlar yalnız koşulda ve `IS (NOT) NULL` biçiminde
+  geçer (AC-24, `0032` AC-16'nın AP-08 kuralı).
+- Sabotaj kataloğuna (D12) iki satır eklenir:
+
+  | # | Biçim |
+  |---|---|
+  | A25 | e-posta önce belleğe okunur, eşleşme komutuna parametre olarak verilir |
+  | A26 | ilgili taleplerin e-postası yanıta eklenir, eşleşme istemcide yapılır |
+
+*Gerekçe:* değer veritabanından hiç çıkmazsa günlüğe, istisna metnine ya da yanıta da düşemez. Parametre
+yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
+*Bedel:* yok.
+
+**D22 — Migration'ın ölçü yeri ve geri dönüş planı** (şart (b)).
+- **Ölçü yeri:** Leads'in entegrasyon testlerinde ayrı bir veritabanı main'in migration'larıyla kurulur
+  (yeni migration'dan bir önceki hedefe kadar), satırlar yazılır, sonra yeni migration uygulanır
+  (`0030` AC-65 deseni). Sıfırdan kurulan veritabanı yetmez: orada eski satır yoktur.
+- **Ham `UPDATE`:** tetikleyici ölçüsü EF bağlamından değil, Npgsql'in doğrudan bağlantısından yapılır
+  (AC-63). EF'in değişiklik izleyicisi olmayan bir yazıcı da durdurulmalı.
+- **`Down`:** tetikleyiciyi ve işlevini, iki kısıtı, iki kolonu kaldırır. Silinen iletişim bilgisi geri
+  gelmez; yalnız "kim, ne zaman" kaybolur.
+- **Geri dönüş planı** (`docs/deploy.md` § 6'nın yanına, AC-65): sürüm geri alınacaksa önce
+  `COPY (SELECT id, anonymized_at, anonymized_by_staff_id FROM leads.leads WHERE anonymized_at IS NOT
+  NULL) TO …` ile silme kayıtları dışa aktarılır, sonra `Down`. Yeniden ileri alındığında kayıtlar
+  `UPDATE` ile geri yazılır (tetikleyici bu yazıma izin verir: `OLD.anonymized_at` `NULL`'dır).
+- Uygulama sürümü geri alınıp migration bırakılırsa (yalnız kod geri) eski kod iki kolonu okumaz;
+  tetikleyici ve kısıtlar eski kodun hiçbir yazımını reddetmez (eski kod iletişim kolonuna yalnız
+  `INSERT`'te yazar). Bu yol ölçülmez, gerekçesi yazılır.
+
+*Gerekçe:* `0030` CLARIFY B8: sıfırdan kurulumda veriyi `HasData` ya da boş tablo gizler.
+*Bedel:* Leads testlerine bir veritabanı kurulumu daha.
+
+**D23 — Günlükler** (şart (c)).
+- Silmeden **önce** yazılmış günlük satırları silinemez: günlük barındırmanın dosyası ya da
+  toplayıcısıdır, uygulamanın yazabildiği bir yer değildir.
+- Bu yüzden güvence yazım anındadır: `0032` D11'den beri talep yüzeyleri günlüğe kişisel değer
+  yazmaz; bu kart aynı güvenceyi silme akışına ve SMTP taşıyıcısına (D8) uzatır.
+- `docs/deploy.md` § 5'e "günlük saklama süresi" notu (AC-66). `lead.detail_viewed` ve
+  `lead.anonymized` satırlarının saklama süresi aynı avukat sorusunun parçasıdır.
+- D12'nin günlük ölçüsü iki penceredir; silmeden sonraki pencere ayrı raporlanır (AC-67).
+
+*Bedel:* yok.
+
+**D24 — `0032`'den devralınan AP-08 notları** (şart (d); #159 @ `48b7131`'deki `0032` metni).
+- **`0032` AC-16'nın kuralı:** kişisel kolon adı komut metninde yalnız `IS NULL` / `IS NOT NULL`
+  biçiminde (ve `CASE WHEN` içinde) geçebilir; projeksiyonda değer olarak geçmez. Bu kart koşul
+  (birleştirme) biçimini de izinli sayar, çünkü D21'in eşleşmesi koşulda olmak zorunda; projeksiyon
+  kuralı aynıdır (AC-24).
+- **`0032` D11'in iki katmanı:** kişisel işaretler kapsamlar dâhil her yerde; kimlik işareti için
+  `RequestPath` kapsamı hariç (D12, AC-69).
+- **`0032` D25'in genişlemesi:** kayıt türü `PrintMembers(StringBuilder)` ile tanınır (P2), çünkü
+  `EqualityContract` `record struct`'ta yoktur. D9 bu yöntemi Notifications'a uygular; kod paylaşılır
+  (AC-68). `0032` P1'in listesindeki `LeadCaptured` zaten ezme alır.
+- **Bağımlılık:** #159 merge olmadan uygulama başlamaz. Merge'den sonra bu D'lerin dayandığı `0032`
+  metni main'de yeniden okunur; fark varsa AP-08 ile Proje Yöneticisine gider.
+
+*Bedel:* yok.
 
 ---
 
@@ -508,10 +625,10 @@ bir güvenlik sınırı değildir.
 | `tests/Leads.Tests/Integration/KaliciligTests.cs:107` | `izlenen.Anonymize()` kalıcı olur | yeni imza; `anonymized_at` ve `anonymized_by_staff_id` de okunur | AC-6 |
 | `tests/Leads.Tests/Integration/AydinlatmaMetniBagiTests.cs:84` | anonimleştirmede L8 korunur | yeni imza; iddia değişmez | AC-3 |
 | `AydinlatmaMetniBagiTests.cs:78, 113, 156` | `privacy_notice_*` doğrudan `UPDATE` | **değişmez**; tetikleyici bu kolonlara dokunmaz | AC-9 |
-| `0032` detay DTO'sunun tam alan kümesi testi (`0032` D5 ile gelir) | alanlar tam olarak D5'inkiler | `anonymizedAt` ve `relatedLeads` eklenir | AC-20, AC-22, e2e AC-42 |
+| `0032` detay DTO'sunun tam alan kümesi testi (`0032` D5 ile gelir) | alanlar tam olarak D5'inkiler | `anonymizedAt` ve `relatedLeads` eklenir | AC-20, AC-22, AC-57, e2e AC-42, AC-58 |
 | `0032` detay ucu komut sınırı (`0032` D5 ile gelir) | `0032`'nin sınırı | sınır +1 (D6) | AC-24 |
 | `0032` D25 kapısı (`0032` ile gelir) | Leads derlemeleri | Notifications derlemeleri eklenir; bulunan kayıt sayısı artar | AC-30, AC-31 |
-| `0032` AC-91 belge iddiası (`deploy.md` "panelde anonimleştirme yok") | cümle var | cümle kalkar; yeni cümleler | AC-52 |
+| `0032` AC-91 belge iddiası (`deploy.md` "panelde anonimleştirme yok") | cümle var | cümle kalkar; yeni cümleler | AC-52, AC-66 |
 | `tests/Notifications.Tests/Infrastructure/SmtpTasiyiciTests.cs` | istisna nesnesiyle günlük (iddia edilmiyor) | günlükte adres yok iddiası eklenir | AC-28, AC-29 |
 | `0032` D15 anonim not testi | dört alan yerine not | not + silme tarihi; `anonymizedAt` `null` ise tarih yok | AC-42, AC-20 |
 
@@ -566,13 +683,18 @@ bir güvenlik sınırı değildir.
 - **AC-20.** Silinmiş talebin detayında `anonymizedAt` silme zamanıdır; silinmemiş talepte `null`.
 - **AC-21.** `relatedLeads`: aynı e-postayı büyük/küçük harf farkıyla taşıyan talep listededir; aynı
   telefonu taşıyan talep listededir; yalnız adı aynı olan talep listede değildir; talebin kendisi
-  listede değildir; telefonu `NULL` olan iki talep telefondan eşleşmez.
-- **AC-22.** `relatedLeads` en çok 20 satır, `capturedAt` azalan; satır tam olarak `id`, `capturedAt`,
-  `vehicleModelName`, `isAnonymized` taşır.
-- **AC-23.** Silinmiş talebin `relatedLeads`'i boştur.
-- **AC-24.** Detay ucunun `leads` şemasındaki komut sayısı `0032` sınırının bir fazlasını aşmaz;
-  `relatedLeads` sorgusunun SQL'i `full_name`, `message` kolonlarını seçmez (komut metninden ölçülür).
-
+  listede değildir; telefonu `NULL` olan iki talep telefondan, e-postası `NULL` olan iki talep
+  e-postadan eşleşmez.
+- **AC-22.** `relatedLeads` en çok 20 satır, `capturedAt` azalan (eşitlikte `id` azalan); her öğenin
+  anahtarları **tam olarak** `id`, `type`, `capturedAt`, `vehicleModelName`, `isAnonymized`'dır. Ad,
+  telefon, e-posta ve mesaj yoktur (şart (a)).
+- **AC-23.** Silinmiş talebin (`0032` D4'e göre anonim) `relatedLeads`'i boştur ve detay isteği eşleşme
+  komutunu çalıştırmaz (komut sayısı `0032` sınırını aşmaz) (şart (a)).
+- **AC-24.** Detay ucunun `leads` şemasındaki komut sayısı `0032` sınırının bir fazlasını aşmaz.
+  Eşleşme komutunun metninde `full_name`, `phone`, `email` ve `message` projeksiyonda değer olarak
+  geçmez; yalnız birleştirme/eşleşme koşulunda ve `IS NULL` / `IS NOT NULL` biçiminde geçebilir
+  (`0032` AC-16'nın AP-08 kuralı, D24). Pozitif kontrol: projeksiyona değer olarak eklenen `email`
+  yakalanır.
 ### Bildirimler (D7, D8, D9)
 
 - **AC-25.** Ziyaretçi karşılığı kuyruktayken talep silinir, sonra kuyruk işletilir: ileti `Failed`,
@@ -601,7 +723,7 @@ bir güvenlik sınırı değildir.
   `lead.anonymized` satırını ve en az bir EF komut kaydını görür.
 - **AC-36.** Silme ucunun ve silmeden sonraki detay okumasının yanıt gövdesi ve başlıkları
   işaretlerden hiçbirini taşımaz.
-- **AC-37.** Sabotaj kataloğu PR'da tablodur: A1–A24'ün her biri ve DEV'in eklediği satırlar kırmızı
+- **AC-37.** Sabotaj kataloğu PR'da tablodur: A1–A26'nın her biri ve DEV'in eklediği satırlar kırmızı
   verir; QA 2'nin denemeleri ayrı satırlardır.
 
 ### Panel (D13, D14, D20)
@@ -619,8 +741,9 @@ bir güvenlik sınırı değildir.
 - **AC-44.** Ağ hatasında ve `500`'de görünüm açık kalır, "Silinemedi. Yeniden deneyin." görünür,
   düğmeler etkindir.
 - **AC-45.** `403`'te `0032` D17'nin rol düşmesi yolu, `401`'de oturum düştü yolu çalışır.
-- **AC-46.** Aynı iletişimle bırakılmış talepler bölümü listelenir; her satır detay bağlantısıdır;
-  silinmiş satırda "silindi" etiketi var. Liste boşsa bölüm DOM'da yok.
+- **AC-46.** Aynı iletişimle bırakılmış talepler bölümü listelenir; her satır tarih, tip, araç adı ve
+  detay bağlantısıdır; satırda ad yok. Liste boşsa bölüm DOM'da yok. İlgili bir talep silinip kaynağa
+  dönüldüğünde o satır listede yoktur (e2e).
 - **AC-47.** Listede silinen talebin adı yerine `0032`'nin anonim gösterimi görünür (e2e, silmeden
   sonra listeye dönüş).
 - **AC-48.** Arapça: görünüm ve düğme sırası aynalı, tarih yerel biçimde (görsel kanıt).
@@ -639,6 +762,45 @@ bir güvenlik sınırı değildir.
 - **AC-55.** Vitrinin ilk paketi main'e göre ±0 B; panel tembel paketi farkı PR'da.
 - **AC-56.** Migration yalnız `leads` şemasına dokunur; `MigrationSchemaTests` yeşil.
 
+### Ek şartlar (Proje Yöneticisi, 2026-11-30)
+
+- **AC-57.** Eşleşme komutunun parametreleri yalnız kaynak talebin kimliğidir; e-posta ya da telefon
+  değeri komuta parametre olarak verilmez (EF komut kaydının parametre listesinden ölçülür; şart (a),
+  D21). Pozitif kontrol: e-postayı parametre olarak geçiren biçim yakalanır.
+- **AC-58.** Detay isteği (`GET /api/admin/leads/{id}`) sorgu parametresi ve gövde taşımaz; panelin
+  ilgili talepler için attığı başka bir istek yoktur (e2e, ağ kaydından ölçülür; şart (a)).
+- **AC-59.** Panel, ilgili talepler için yanıtta gelmeyen hiçbir değer basmaz: ilgili talep bölümünde
+  kaynak talebin ve ilgili talebin adı, telefonu, e-postası DOM'da yoktur (e2e; şart (a)).
+- **AC-60.** Silinmiş bir talep başka bir talebin `relatedLeads`'inde görünmez: A ve B aynı
+  e-postayla bırakılır, B silinir, A'nın listesi B'yi taşımaz (şart (a)).
+- **AC-61.** Kaynak `0032` D4'e göre anonim, ama `anonymized_at` `NULL` (elle boşaltılmış eski satır):
+  liste yine boştur (şart (a)).
+- **AC-62.** Migration ölçüsü **main'in şemasından** migrate edilmiş veritabanında yapılır: önce main'in
+  Leads migration'ları uygulanır, normal ve elle boşaltılmış iki satır yazılır, sonra yeni migration.
+  İki satır değerlerini korur, yeni iki kolonları `NULL`'dır, iki kısıt ve tetikleyici vardır
+  (`pg_constraint`, `pg_trigger`) (şart (b), `0030` AC-65 deseni).
+- **AC-63.** Aynı veritabanında tetikleyici EF dışı ham `UPDATE`'i durdurur: Npgsql ile doğrudan
+  açılan bağlantıdan silinmiş satıra `UPDATE leads.leads SET email = '…'` reddedilir; dört kolonun her
+  biri ayrı alt durumdur (şart (b)).
+- **AC-64.** Geri dönüş: aynı veritabanında `Down` tetikleyiciyi, işlevini, iki kısıtı ve iki kolonu
+  kaldırır; iletişim kolonları `NULL` kalır (silinen bilgi geri gelmez). Ardından `Up` yeniden
+  uygulanır ve yeşil kalır (şart (b), D22).
+- **AC-65.** `docs/deploy.md` geri dönüş notu taşır: `Down`'dan önce `anonymized_at` ve
+  `anonymized_by_staff_id`'nin dışa aktarılması (D22).
+- **AC-66.** `docs/deploy.md` § 5'te "günlük saklama süresi" notu: silmeden önce yazılmış günlük
+  satırları silinemez; `0032` D11'den beri kişisel değer taşımazlar; saklama süresi kısa tutulur ve
+  avukat sorusudur; `lead.anonymized` satırları geri yükleme yordamı için o süre boyunca gerekir (şart
+  (c), D23).
+- **AC-67.** D12'nin silmeden sonraki penceresi (detay, liste, son talepler, kuyruk işleme, tekrarlanan
+  talep, ikinci silme) ayrı yakalanır, ayrı raporlanır ve işaretlerden hiçbirini taşımaz; aynı pencerede
+  yakalayıcı en az bir kayıt görür (pozitif kontrol) (şart (c)).
+- **AC-68.** D9'un kapısı Notifications derlemelerinde en az bir `record struct` ya da `record class`'ı
+  `PrintMembers(StringBuilder)` üzerinden bulur; tanıma yöntemi Leads'teki kapıyla aynı koddur, kopya
+  değildir (şart (d), D24).
+- **AC-69.** D12'nin günlük ölçüsünde talep kimliği işareti `RequestPath` kapsamı dışında aranır;
+  kişisel işaretler kapsamlar dâhil her yerde aranır. Pozitif kontrol: `BeginScope` ile e-posta yazan
+  biçim (A18) kırmızı verir (şart (d), D24).
+
 ---
 
 ## Definition of Done
@@ -648,11 +810,12 @@ bir güvenlik sınırı değildir.
       düğme, onay görünümü, silinmiş detay, ilgili talepler, hata hâli; Arapça (`0033-ac48-ar.png`);
       320 px (`0033-ac49.png`). `0032` kanıtları yeniden üretilmez.
 - [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). D12'nin sabotaj tablosu
-      PR'da: en az 24 satır + DEV satırları, QA 2 denemeleri ayrı (AC-37).
+      PR'da: en az 26 satır + DEV satırları, QA 2 denemeleri ayrı (AC-37).
 - [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; `Leads` → `Notifications`
       bağımlılığı yok.
 - [ ] <!-- DoD:T5 --> Yeni migration **var**: `leads` şemasında iki kolon, iki kısıt, bir tetikleyici
-      (D3); geri alma (`Down`) tetikleyiciyi ve kısıtları kaldırır.
+      (D3); main'in şemasından migrate edilmiş veritabanında ölçüldü, `Down` → `Up` denendi, geri
+      dönüş planı `deploy.md`'de (D22, AC-62–AC-65).
 - [ ] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
 - [ ] <!-- DoD:T7 --> Yeni domain terimi **yok**; L6'ya bir cümle (D15).
 - [ ] <!-- DoD:T8 --> `docs/architecture.md` § 7 Karar Defteri güncellendi (D15).
