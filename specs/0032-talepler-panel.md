@@ -259,6 +259,116 @@ arayabilmesi, ve içerik editörünün hiçbir talep bilgisine ulaşamaması.
 6. **Sorgu dizesi erişim günlüğüne girer.** Liste ucunun sorgu dizesi yalnız `page` ve `pageSize`
    taşır; kişisel bir değer taşımaz (X4).
 
+### Verilen kararlar — plan turu (DEV, 2026-11-30)
+
+Bu maddeler R, C ya da AC'ye dokunmayan uygulama kararlarıdır. Bir kararı değiştiren her şey Proje Yöneticisine gider (AP-08).
+Kod `main` @ `ee861fe` üzerinde okundu.
+
+- **P1 — AC-116 depo taraması (main @ `ee861fe`, uygulama başında; PR'da uygulama sonunda yinelenir).**
+  - **Kapsam:** `EmailAddress`, `LeadNotificationDto`, `CaptureLeadRequest` ve `CaptureLeadCommand` adları
+    bütün `src/` ve `tests/`'te tarandı; her eşleşme okundu.
+  - **Sonuç:** D25'in tablosuyla aynı. Dizeye çevrilen tek yer `EmailAddress.cs:55`; Leads'in
+    `EmailAddress`'i başka yerde dizeye dönmüyor.
+  - **Tabloda olmayan ama tarananlar** (hiçbiri dizeye çevirmiyor):
+    - `tests/Leads.Tests/Contracts/LeadBildirimSorgusuTests.cs`: DTO okunur, alan adları yansımayla
+      sayılır.
+    - `tests/Leads.Tests/Integration/TalepOlusturmaHarness.cs`: komut kurulur.
+    - `tests/Notifications.Tests/Integration/{BultenSemaTests,DonemDuzeni,GonderimTests}.cs`: DTO taklidi
+      kurulur.
+    - `Leads/Application/LeadNotificationQueries.cs`: DTO SQL projeksiyonundan kurulur.
+  - **Dealership'in ayrı `EmailAddress`'i:** yalnız Dealership testlerinde görünüyor; D25'in kapsamı dışında.
+  - **Leads'te tablonun dışındaki kayıtlar** (kapının bulacakları): `ListingSnapshot`, `CaptureLeadResponse`,
+    `LeadId`, `PrivacyNoticeLink`, `VehicleSnapshot`, `ContactDetails`, `PriceSnapshot`,
+    `LeadWasCaptured`, `Leads.Contracts`'ta `LeadCaptured`.
+    - `LeadCaptured` iki kişisel olmayan dize taşıyor (`LeadType`, `SubmittedLocale`). D25 "kişisel olmayan
+      dize de kurala girer" dediği için ezme alır.
+    - Bunun dışında, kapı hangisini kırmızı bulursa o ezilir; liste kapıdan gelir.
+- **P2 — D25 kapısında kayıt türünün tanınması (AP-08 notu).**
+  - D25 "`EqualityContract` üyesinden" diyor. Ancak `record struct`'ta `EqualityContract` yok, yalnız
+    `record class`'ta var. Bu yüzden K6 (ezmesiz `record struct`) o ölçüyle kaçar.
+  - Kapı kayıt türünü derleyicinin her iki biçimde de ürettiği özel
+    `PrintMembers(StringBuilder)` yönteminden tanır. Pozitif kontrol: bulunan türler arasında en az bir
+    `record struct` var (`ContactDetails`).
+  - **Kurulum:** `RuntimeHelpers.GetUninitializedObject`. Bütün örnek alanlarına (özel destek alanları ve
+    iç içe kayıt/yapı alanları dâhil, derinlik sınırlı) benzersiz dize işaretleri yazılır, sonra
+    `ToString()` çağrılır.
+  - **Yer:** `Architecture.Tests`, `Leads` ve `Leads.Contracts` derlemeleri.
+  - **K1–K10:** sabotaj kaynakları proje dışı bir klasöre değil, gerçek Leads dosyalarına geçici olarak
+    yazılır. Derlenen derleme ölçüldüğü için başka yol yok. `git diff` ile doğrulanır, sonra geri alınır.
+- **P3 — Uçlar (D1, D4, D5, D8, D9, D23, D24).**
+  - **Leads:** `Endpoints/LeadAdminEndpoints.cs` ve `Application/LeadAdminQueries.cs` (SQL projeksiyonu,
+    `LeadNotificationQueries` deseni). Grup `AdminSurface.RoutePrefix + "/leads"`, `LeadsPolicy`.
+  - **Rota sırası:** `recent` önce, sonra `{id}` kısıtsız.
+  - **Notifications:** var olan `NewsletterEndpoints.cs`'e `/api/admin/newsletter/summary`.
+  - **Parametre kuralı (D23):** her işleyici kendi `Request.Query.Keys`'ini sınar. Tanınan adlar büyük/küçük
+    harf duyarsız; yinelenen değer `422` döner. `no-store` işleyicide yazılır.
+  - **Ortak süzgeç yok:** Leads ve Notifications birbirine bağlanamaz, `BuildingBlocks`'ta ASP.NET yok.
+    İki modülde birer küçük yardımcı yazılır.
+  - **`LeadAdminPaging`:** sabitler `25` ve `100`, Leads'te. `AdminPaging` yapılandırması okunmaz (AC-101).
+  - **`IListingVehicleQueries`:** `VehicleCatalog.Contracts`'a eklenir. Gerçekleştirimi tek sorgudur
+    (`listings.id → vehicle_id`).
+- **P4 — Politika (D2).** `AdminSurface.LeadsPolicy = "admin.leads"`, `IdentityModule.AddAuthorization`'da.
+  `Leads.csproj` ve `Notifications.csproj` → `Identity.Contracts`. `0019/AC-55`'in sabit listesi ve
+  `architecture.md` § 1 aynı commit'te güncellenir.
+- **P5 — D11 yakalayıcısı (AC-39–AC-41, AC-105, AC-109).**
+  - **Ortam:** Host testinde kendi `BaglamaOrtami`'yla ve `EkHost` ile kurulan ayrı bir Production Host.
+  - **Seviyeler:** `appsettings.json` ve `RequestLogSuppression` olduğu gibi çalışır. Üstüne yapılandırmayla
+    `Logging:LogLevel:CarGallery=Trace`, `Microsoft.EntityFrameworkCore=Trace` ve
+    `Microsoft.AspNetCore=Information` verilir.
+  - **Dikkat (`kod-filtresi-saglayici-kuralina-yenilir` dersi):** sağlayıcı önekli kurallar ölçülür. AC-109
+    tam olarak bunun pozitif kontrolü.
+  - **Yakalayıcı:** mesaj, şablon argümanları (`IReadOnlyList<KeyValuePair>` durum), kapsamlar ve istisna
+    zinciri (`ToString()`) metin olarak saklanır.
+  - **İşaretler:** ad, telefon, e-posta ve mesaj; sorgu parametresi için ayrı bir işaret.
+  - **S17:** talebin bildirim işleyicisi outbox'tan dağıtılır. Test, outbox satırının işlendiğini
+    veritabanında bekler (`processed_at`), sonra kayıtları okur.
+  - **S20:** `RequestLogSuppression`'ın kaldırılması Host kaynağında geçici bir değişikliktir. İstek
+    satırını yakalayan bu kategori olduğu için AC-109'un "Hosting.Diagnostics'ten kayıt yok" ölçüsü de
+    kırmızı verir.
+  - **Katalog:** S1–S20 ve DEV'in 15–20 satırı. Her biri geçici kaynak değişikliği → `git diff` → kırmızı →
+    geri al → yeniden derle (`--no-build` yok).
+  - **Betik:** katalog bir Python betiğiyle koşar; her satır assert'li değiştirme yapar. Tablo PR'a girer.
+- **P6 — Erişim kaydı (D12).** `[LoggerMessage]` ile `lead.detail_viewed`, olay kimliği adı aynı.
+  - Alanlar yalnız `LeadId` ve `StaffId`.
+  - Yanıt nesnesi kurulduktan sonra, dönüşten hemen önce yazılır.
+  - AC-43'ün `500` yolu: Host testinde `IListingVehicleQueries` istisna atan bir taklitle değiştirilir.
+- **P7 — Panel (D13–D18, D26).**
+  - **`ADMIN_VIEWS`:** panel parçasında yeni `shared/lib/adminViews.ts` modülünde (`as const` dizi ve
+    kümeler). `route.ts` `AdminView`'ı oradan **yalnız tip olarak** alır (`import type`). Böylece dizi ilk
+    pakete girmez (D20 bütçesi +48 B).
+  - **`canAccess`** varsayılanı `false`.
+  - **Ekranlar:** `features/leads/admin/{LeadListPage,LeadDetailPage}.tsx`, API
+    `shared/api/leadsAdmin.ts`.
+  - **Pano kutusu:** `features/dashboard/admin/LeadsTile.tsx`. İki `useTileData`, iki `DashboardTile` benzeri
+    parça, tek kayıt.
+  - **Kapılar:** her hata dalı `leaveIfSessionLost`'tan geçer (P12 kapısı, `0031`). Adreste yalnız `?page=`
+    (AC-28 kapısının izin listesine `LeadListPage` girer, gerekçesiyle).
+- **P8 — Ölçümler.**
+  - **D4:** 10 000 satır yerelde Host testinin veritabanına doğrudan yazılır. Liste ve son talepler
+    uçlarının süresi PR'a girer; test commit'lenmez.
+  - **AC-92:** ilk paket head commit'inde ölçülür, main `ee861fe` ile aynı komutla. Panel parçası farkı da
+    yazılır.
+- **P9 — e2e.** Yeni `e2e/talepler.spec.ts`, iki projede: AC-83–AC-88, AC-100, AC-113, AC-114.
+  - Mailpit: `E2E_MAILPIT_URL`, `bulten.ts` yardımcıları.
+  - Kanıt: `EVIDENCE_WRITE` yalnız bu spec ile; `0031` kanıtları yeniden üretilmez.
+  - Tam koşu iki proje + ortak-ayar. Yığın 5134, `cargall-0032-*`. Env: `E2E_MEDIA_PUBLIC_BASE_URL` ve
+    `E2E_MAILPIT_URL`.
+  - **AC-115 negatif kanıtı:** `ContactDetails.Create` değişir, Host yeniden kurulur, AC-113 e2e'si kırmızı
+    görülür.
+- **P10 — Yerel doğrulama:** CI Frontend adımlarının hepsi aynı sırayla (`ci.yml` 187–236). Backend: Host,
+  Leads, Notifications, Architecture tam.
+
+### Uygulama planı
+
+1. Plan (bu bölüm).
+2. Politika, proje referansları, `0019/AC-55`, § 1 haritası (P4).
+3. D25: kayıt ezmeleri, `EmailAddress`, kapı ve K1–K10 (P2).
+4. Uçlar ve sorgular; Host testleri (AC-1–AC-38, AC-94–AC-105) (P3, P6).
+5. D11 yakalayıcısı, AC-39–AC-44, AC-109; S1–S20 + DEV katalogu (P5).
+6. Panel: rota, `ADMIN_VIEWS`, `canAccess`, ekranlar, kutu, çeviriler; vitest ve negatif kanıtlar (P7).
+7. e2e, Mailpit, AC-115, kanıtlar; tam koşu (P9).
+8. Ölçümler ve belgeler (P8, D19).
+
 ---
 
 ## Verilen kararlar
