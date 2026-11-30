@@ -133,13 +133,34 @@ export function LeadDetailPage({
 
   const state: Load = result !== null && result.key === key ? result.value : { kind: 'loading' }
 
+  // QA 2 BULGU-3 — istek sürerken Esc görünümü KAPATMAZ: tarayıcının iptal edilebilir `cancel` olayı yakalama
+  // aşamasında durdurulur ("Vazgeç" de pasif). Sonuç ve hata görünümde kalır. Ortak `Dialog`'a seçenek eklenmedi:
+  // vitrin girişine bayt eklerdi (ölçüldü: +48 B).
+  useEffect(() => {
+    if (!submitting) {
+      return
+    }
+
+    function onCancel(event: Event) {
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.dataset['testid'] === 'lead-anonymize-dialog'
+      ) {
+        event.preventDefault()
+      }
+    }
+
+    document.addEventListener('cancel', onCancel, true)
+    return () => document.removeEventListener('cancel', onCancel, true)
+  }, [submitting])
+
   // D13 — `204`'ten sonra odak sayfa başlığına: düğme kaybolduğu için açan öğeye dönülemez.
   useEffect(() => {
-    if (state.kind === 'ready' && focusTitle.current) {
+    if (result?.value.kind === 'ready' && focusTitle.current) {
       focusTitle.current = false
       title.current?.focus()
     }
-  }, [state])
+  }, [result])
 
   async function confirm() {
     // AC-41 — çift tıklama tek istek: kilit eşzamanlı (state bir sonraki render'a kadar eski kalır).
@@ -417,11 +438,9 @@ export function LeadDetailPage({
 
       <Dialog
         open={confirming}
-        onClose={() => {
-          if (!inFlight.current) {
-            setConfirming(false)
-          }
-        }}
+        // QA 2 BULGU-3 — her yerel kapanış durumu eşitler; istek sürerken Esc görünümü kapatamaz (`cancelable`),
+        // "Vazgeç" de pasif. Sonuç ve hata görünümde kalır, düğme yeniden çalışır.
+        onClose={() => setConfirming(false)}
         label={t('leads.anonymize.title')}
         className="lead-anonymize"
         testId="lead-anonymize-dialog"

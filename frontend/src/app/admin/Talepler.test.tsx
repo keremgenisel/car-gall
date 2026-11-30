@@ -908,6 +908,58 @@ describe('0033 D13 — kişisel bilgileri silme', () => {
     expect(await within(gorunum).findByTestId('lead-anonymize-failed')).toBeTruthy()
   })
 
+  it('0033 QA 2 BULGU-3: istek sürerken Esc görünümü kapatmaz; geciken 500 görünümde hata olarak görünür ve düğme yeniden çalışır', async () => {
+    silmeKur({ status: 204 })
+    const gorunum = await gorunumuAc()
+    let bitir: (yanit: Response) => void = () => {}
+    let silmeCagrisi = 0
+    const asil = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((girdi: RequestInfo | URL, ayar?: RequestInit) => {
+        if (String(girdi).endsWith('/anonymize')) {
+          silmeCagrisi += 1
+          return new Promise<Response>((coz) => {
+            bitir = coz
+          })
+        }
+        return asil(girdi, ayar)
+      }),
+    )
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    await waitFor(() =>
+      expect(within(gorunum).getByTestId('lead-anonymize-confirm').textContent).toBe('Siliniyor…'),
+    )
+
+    // Tarayıcının Esc'i: önce iptal edilebilir `cancel`, engellenmezse `close`.
+    const iptal = new Event('cancel', { cancelable: true })
+    gorunum.dispatchEvent(iptal)
+    if (!iptal.defaultPrevented) {
+      ;(gorunum as HTMLDialogElement).close()
+    }
+    expect(iptal.defaultPrevented).toBe(true)
+    expect(gorunum.hasAttribute('open')).toBe(true)
+
+    bitir(new Response(null, { status: 500 }))
+    expect(await within(gorunum).findByTestId('lead-anonymize-failed')).toBeTruthy()
+    const onay = within(gorunum).getByTestId('lead-anonymize-confirm')
+    await waitFor(() => expect(onay.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(onay)
+    await waitFor(() => expect(silmeCagrisi).toBe(2))
+  })
+
+  it('0033 QA 2 BULGU-3: istek yokken Esc görünümü kapatır ve durum eşitlenir; düğme görünümü yeniden açar', async () => {
+    silmeKur({ status: 204 })
+    let gorunum = await gorunumuAc()
+    const iptal = new Event('cancel', { cancelable: true })
+    gorunum.dispatchEvent(iptal)
+    expect(iptal.defaultPrevented).toBe(false)
+    ;(gorunum as HTMLDialogElement).close()
+    await waitFor(() => expect(gorunum.hasAttribute('open')).toBe(false))
+    gorunum = await gorunumuAc()
+    expect(gorunum.hasAttribute('open')).toBe(true)
+  })
+
   it("0033/AC-45: silme ucunun 401'i → 0032 D17 oturum düştü yolu (bulunulan adrese tam gezinme)", async () => {
     silmeKur({ status: 401, body: { errorCode: 'identity.no_session' } })
     const assign = vi.mocked(window.location.assign)

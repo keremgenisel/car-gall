@@ -254,6 +254,90 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
         Assert.Equal(2, (await VeritabaniTaramasi.TaraAsync(baglanti, isaret.Belirtecler, isaret.HamBaytlar)).Taranmayanlar.Count);
     }
 
+    /// <summary>
+    /// QA 2 BULGU-1 — P0–P9: QA 2'nin saklama biçimleri, gerçek işaretlerle, AYRI bir veritabanında, her biri kendi
+    /// tablosunda. P8 (gzip'lenmiş bytea) bilinen sınırdır (D12 notu, AP-08): bulunmaz ve bu iddia edilir. P9'un
+    /// <c>oid</c> kolonu (içerik <c>pg_largeobject</c>'te) taranmayan tür olarak raporlanır.
+    /// </summary>
+    [Fact(DisplayName = "0033 QA 2 BULGU-1 (P0–P9): düz e-posta, gruplanmış ve ulusal telefon, JSON'un Base64'ü, e-posta özetinin Base64'ü, telefon rakamlarının SHA-256'sı, MD5 (Gravatar) ve bileşik tür bulunur; gzip'li bytea bilinen sınır; büyük nesne oid kolonu taranmayan tür")]
+    public async Task Tarayici_QaBicimleri()
+    {
+        Isaretler isaret = Isaretler.Yeni();
+        string ad = $"qa2_{Guid.NewGuid():N}";
+        await using (NpgsqlConnection ana = new(ortam.Baglanti))
+        {
+            await ana.OpenAsync();
+            await using NpgsqlCommand olustur = new($"CREATE DATABASE {ad}", ana);
+            await olustur.ExecuteNonQueryAsync();
+        }
+
+        string baglanti = new NpgsqlConnectionStringBuilder(ortam.Baglanti) { Database = ad }.ConnectionString;
+        string tel = isaret.Telefon;
+        string ulusal = "0" + tel[3..];
+        string rakamlar = new([.. tel.Where(char.IsAsciiDigit)]);
+        string kucuk = isaret.Eposta.ToLowerInvariant();
+        string json = JsonSerializer.Serialize(new { email = isaret.Eposta });
+        byte[] gzip;
+        using (MemoryStream hedef = new())
+        {
+            using (System.IO.Compression.GZipStream sikistir = new(hedef, System.IO.Compression.CompressionLevel.Optimal))
+            {
+                sikistir.Write(Encoding.UTF8.GetBytes(json));
+            }
+
+            gzip = hedef.ToArray();
+        }
+
+        (string Tablo, string Kolon, object Deger)[] bicimler =
+        [
+            ("p0", "text", isaret.Eposta),
+            ("p1", "text", $"{tel[..3]} {tel[3..6]} {tel[6..9]} {tel[9..11]} {tel[11..]}"),
+            ("p2", "text", $"{ulusal[..4]} {ulusal[4..7]} {ulusal[7..9]} {ulusal[9..]}"),
+            ("p3", "text", Convert.ToBase64String(Encoding.UTF8.GetBytes(json))),
+            ("p4", "text", Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(kucuk)))),
+            ("p5", "text", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(rakamlar)))),
+            ("p6", "text", Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(isaret.Eposta.Trim().ToLowerInvariant())))),
+            ("p8", "bytea", gzip),
+        ];
+
+        await using NpgsqlConnection db = new(baglanti);
+        await db.OpenAsync();
+        await using (NpgsqlCommand sema = new("CREATE SCHEMA p; CREATE TYPE p.kisi AS (eposta text, ad text);", db))
+        {
+            await sema.ExecuteNonQueryAsync();
+        }
+
+        foreach ((string tablo, string kolon, object deger) in bicimler)
+        {
+            await using NpgsqlCommand komut = new($"CREATE TABLE p.{tablo} (deger {kolon}); INSERT INTO p.{tablo} VALUES (@d)", db);
+            komut.Parameters.AddWithValue("d", deger);
+            await komut.ExecuteNonQueryAsync();
+        }
+
+        await using (NpgsqlCommand p7 = new("CREATE TABLE p.p7 (k p.kisi); INSERT INTO p.p7 VALUES (ROW(@e, 'x')::p.kisi)", db))
+        {
+            p7.Parameters.AddWithValue("e", isaret.Eposta);
+            await p7.ExecuteNonQueryAsync();
+        }
+
+        await using (NpgsqlCommand p9 = new("CREATE TABLE p.p9 (nesne oid); INSERT INTO p.p9 VALUES (lo_from_bytea(0, convert_to(@e, 'UTF8')))", db))
+        {
+            p9.Parameters.AddWithValue("e", isaret.Eposta);
+            await p9.ExecuteNonQueryAsync();
+        }
+
+        VeritabaniTaramasi.Sonuc sonuc = await VeritabaniTaramasi.TaraAsync(baglanti, isaret.Belirtecler, isaret.HamBaytlar);
+        foreach ((string kolon, string belirtec) in sonuc.Eslesmeler)
+        {
+            cikti.WriteLine($"  {kolon} ← {belirtec}");
+        }
+
+        string[] bulunan = [.. sonuc.Eslesmeler.Select(e => e.Kolon.Split('.')[1]).Distinct().Order(StringComparer.Ordinal)];
+        Assert.Equal(["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"], bulunan);
+        Assert.DoesNotContain("p8", bulunan);
+        Assert.Equal(["p.p9.nesne"], sonuc.Taranmayanlar);
+    }
+
     // ---------------------------------------------------------------- işaretler
 
     /// <summary>
@@ -298,6 +382,13 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
                     $"*{SonDort}",
                     $"•{SonDort}",
                     new string([.. Telefon.Where(char.IsAsciiDigit)]),
+                    // QA 2 BULGU-1 (c) — türetilmiş belirteçler: küçük harfli e-postanın SHA-256'sı Base64, MD5 (Gravatar),
+                    // telefon rakamlarının SHA-256'sı (+ olmadan); yalnız rakamlarda son 10 hane.
+                    Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Eposta.ToLowerInvariant()))),
+                    Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(Eposta.Trim().ToLowerInvariant()))),
+                    Ozet(new string([.. Telefon.Where(char.IsAsciiDigit)])),
+                    Telefon[^10..],
+                    .. degerler.SelectMany(KaymaliBase64),
                     .. degerler.Select(d => Convert.ToBase64String(Encoding.UTF8.GetBytes(d))),
                     .. degerler.Select(d => new string([.. d.Reverse()])),
                     .. degerler.Select(JsonKacisli),
@@ -317,6 +408,25 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
             || new string([.. metin.Where(char.IsAsciiDigit)]).Contains(Telefon[^10..], StringComparison.Ordinal);
 
         private static string Ozet(string deger) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(deger)));
+
+        /// <summary>
+        /// QA 2 P3 — değer daha büyük bir metnin içinde Base64'lenirse (ör. <c>{"email":"…"}</c>) karakterleri değerin
+        /// 3 baytlık hizasına göre değişir. Üç hizanın her biri için, yalnız değerin baytlarına bağlı orta kısım belirteç
+        /// olur: baştaki ve sondaki karışık 4'lü gruplar atılır.
+        /// </summary>
+        private static IEnumerable<string> KaymaliBase64(string deger)
+        {
+            byte[] baytlar = Encoding.UTF8.GetBytes(deger);
+            for (int kayma = 0; kayma < 3; kayma++)
+            {
+                string kodlu = Convert.ToBase64String([.. new byte[kayma], .. baytlar]);
+                int bas = kayma == 0 ? 0 : 4;
+                if (kodlu.Length - 4 - bas >= 12)
+                {
+                    yield return kodlu[bas..^4];
+                }
+            }
+        }
 
         private static string JsonKacisli(string deger) => JsonSerializer.Serialize(deger, new JsonSerializerOptions { Encoder = JavaScriptEncoder.Default }).Trim('"');
     }

@@ -165,6 +165,13 @@ internal sealed class KayitMetniKapisi(IReadOnlyCollection<Assembly> taranan, IR
             return Yeni();
         }
 
+        // `0033` QA 2 BULGU-5 — dizenin atanabildiği arayüz (`IEnumerable<char>`, `IComparable<string>`, …): gerçek değer
+        // çoğunlukla bir dizedir ve basılır. `char[]` ile doldurmak (tür adı basar) ölçüyü kör ederdi.
+        if (gercek.IsInterface && gercek.IsAssignableFrom(typeof(string)))
+        {
+            return Yeni();
+        }
+
         if (gercek == typeof(StringBuilder))
         {
             return new StringBuilder(Yeni());

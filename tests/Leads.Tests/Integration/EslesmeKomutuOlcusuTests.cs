@@ -106,6 +106,47 @@ public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
         }
     }
 
+    /// <summary>
+    /// QA 2 BULGU-2 — S0–S5: ham SQL'li biçimler (`FromSqlRaw`, `Database.SqlQuery`) "ölçülemiyor" diye kırmızı; LINQ
+    /// biçimleri projeksiyonla, S5 ayrıca parametre kuralıyla kırmızı. Hepsi aynı ölçü bağlamı ve etiketle koşar.
+    /// </summary>
+    [Fact(DisplayName = "0033/AC-24, AC-57 (QA 2 S0–S5): en dış projeksiyonda email ve Contact (LINQ) kırmızı; SqlQuery, FromSqlRaw ve JOIN'li FromSqlRaw 'ham SQL ölçülemiyor' diye kırmızı; e-postayı parametre geçen SqlQuery parametre ölçüsünde de kırmızı")]
+    public async Task HamSql_Bicimleri()
+    {
+        await database.ResetAsync();
+        Guid kaynak = await KaydetAsync("ham@ornek.com", "+905321110006");
+        const string Etiket = "0033 olcu-ham";
+        string eposta = "ham@ornek.com";
+
+        (string Ad, Func<LeadsDbContext, Task> Sorgu, bool ParametreKirmizi)[] bicimler =
+        [
+            ("S0 en dış projeksiyonda email (LINQ)", c => c.Leads.Select(l => l.Contact.Email).TagWith(Etiket).ToListAsync(), false),
+            ("S1 Database.SqlQuery email seçer", c => c.Database.SqlQuery<HamSatir>($"SELECT l.id AS \"Id\", l.email AS \"Eposta\" FROM leads.leads l").TagWith(Etiket).ToListAsync(), false),
+            ("S2 FromSqlRaw SELECT *, dışta kimlik", c => c.Leads.FromSqlRaw("SELECT * FROM leads.leads").Select(l => l.Id).TagWith(Etiket).ToListAsync(), false),
+            ("S3 Contact bütünüyle seçilir (LINQ)", c => c.Leads.Select(l => l.Contact).TagWith(Etiket).ToListAsync(), false),
+            ("S4 FromSqlRaw içinde türetilmiş tabloda email", c => c.Leads.FromSqlRaw("SELECT l.* FROM leads.leads l JOIN (SELECT id, email AS e FROM leads.leads) b ON b.id = l.id").Select(l => l.Id).TagWith(Etiket).ToListAsync(), false),
+            ("S5 SqlQuery, e-posta parametre", c => c.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM leads.leads WHERE email = {eposta}").TagWith(Etiket).ToListAsync(), true),
+        ];
+
+        foreach ((string ad, Func<LeadsDbContext, Task> sorgu, bool parametreKirmizi) in bicimler)
+        {
+            Olcum olcum = new();
+            await using (LeadsDbContext context = OlcuBaglami(olcum))
+            {
+                await sorgu(context);
+            }
+
+            string[] bulgular = [.. olcum.ProjeksiyonBulgulari(Etiket)];
+            Assert.True(bulgular.Length > 0 && !bulgular.Any(b => b.Contains("görülmedi", StringComparison.Ordinal)), $"{ad}: beklenen kırmızı (görülerek); {string.Join(" / ", bulgular)}");
+            if (parametreKirmizi)
+            {
+                Assert.Contains(olcum.ParametreBulgulari(Etiket, kaynak), b => b.Contains("izin verilmeyen parametre", StringComparison.Ordinal));
+            }
+        }
+    }
+
+    private sealed record HamSatir(Guid Id, string? Eposta);
+
     /// <summary>P4 — parametre kuralının pozitif kontrolü: dize parametresi ve yabancı Guid kırmızı; eşi temiz.</summary>
     [Fact(DisplayName = "0033/AC-57 (pozitif kontrol): e-postayı parametre olarak geçiren komut ve kaynak olmayan Guid parametresi yakalanır; yalnız kaynak kimliği ve 20'lik sınır taşıyan komut temiz")]
     public async Task Parametre_Bicimleri()
@@ -253,6 +294,13 @@ public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
 
         protected override Expression VisitExtension(Expression node)
         {
+            // QA 2 BULGU-2 — ham SQL'in projeksiyonu ağaçta görünmez (`FromSqlRaw`, `Database.SqlQuery`): ölçü onu
+            // temiz SAYMAZ.
+            if (node is FromSqlExpression)
+            {
+                bulgular.Add("ham SQL ölçülemiyor (FromSqlExpression): projeksiyonu yapısal olarak gezilemez");
+            }
+
             if (node is SelectExpression secim)
             {
                 foreach (ProjectionExpression projeksiyon in secim.Projection)

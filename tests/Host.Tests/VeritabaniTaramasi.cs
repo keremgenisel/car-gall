@@ -30,6 +30,11 @@ internal static class VeritabaniTaramasi
     internal static async Task<Sonuc> TaraAsync(string baglanti, IReadOnlyCollection<string> belirtecler, IReadOnlyCollection<byte[]> hamBaytlar)
     {
         string[] rakamBelirtecleri = [.. belirtecler.Where(b => b.Length >= 7 && b.All(char.IsAsciiDigit)).Distinct(StringComparer.Ordinal)];
+
+        // QA 2 BULGU-1 (a) — metin kolonunun YALNIZ RAKAMLARINDA telefon: gruplanmış ("+90 532 …") ve ulusal ("0532 …")
+        // biçim. Son 10 hane aranır, 7 değil: bir değerin bütün rakamları birleşince (zaman damgası, kılavuz) rastgele
+        // 7 haneli eşleşme olasılığı veritabanı ölçeğinde yüzde düzeyine çıkıyordu; 10 hanede ihmal edilebilir.
+        string[] rakamsalTelefon = [.. belirtecler.Where(b => b.Length == 10 && b.All(char.IsAsciiDigit)).Distinct(StringComparer.Ordinal)];
         await using NpgsqlConnection db = new(baglanti);
         await db.OpenAsync();
 
@@ -67,6 +72,14 @@ internal static class VeritabaniTaramasi
                 {
                     eslesmeler.Add(($"{sema}.{tablo}.{kolon}", belirtec));
                 }
+
+                if (rakamsalTelefon.Length > 0)
+                {
+                    foreach (string belirtec in await BulAsync(db, $"SELECT regexp_replace({sutun}::text, '\\D', '', 'g') FROM {ad} WHERE regexp_replace({sutun}::text, '\\D', '', 'g') LIKE ANY(@d)", [.. rakamsalTelefon.Select(Desen)], rakamsalTelefon))
+                    {
+                        eslesmeler.Add(($"{sema}.{tablo}.{kolon}", $"{belirtec} (yalnız rakamlar)"));
+                    }
+                }
             }
             else
             {
@@ -102,8 +115,15 @@ internal static class VeritabaniTaramasi
 
     /// <summary>
     /// Her kolonun temel türü: alan türü <c>typbasetype</c>'a, dizi <c>typelem</c>'e çözülür (iki düzey yeter: dizi
-    /// alanı, alan dizisi). Sınıf: <c>metin</c> (S kategorisi, json, jsonb), <c>bayt</c> (bytea), <c>sayi</c> (12 haneli
-    /// telefonu taşıyabilen <c>bigint</c> ve <c>numeric</c>), <c>taranmayan</c> (tsvector, xml), <c>diger</c>.
+    /// alanı, alan dizisi). Sınıflar:
+    /// <list type="bullet">
+    ///   <item><c>metin</c>: S kategorisi, json, jsonb, bileşik türler (<c>::text</c> ile; QA 2 BULGU-1 b);</item>
+    ///   <item><c>bayt</c>: bytea;</item>
+    ///   <item><c>sayi</c>: 12 haneli telefonu taşıyabilen <c>bigint</c> ve <c>numeric</c>;</item>
+    ///   <item><c>guvenli</c>: dize taşıyamayan türler (bool, küçük tam sayılar, kayan nokta, uuid, tarih/saat);</item>
+    ///   <item><c>taranmayan</c>: geri kalan HER ŞEY (oid/büyük nesne, aralık, hstore, tsvector, xml, enum, bilinmeyen
+    ///   uzantı türleri). Tarayıcı bunları temiz saymaz, listeler.</item>
+    /// </list>
     /// </summary>
     private const string KolonSorgusu =
         """
@@ -127,11 +147,11 @@ internal static class VeritabaniTaramasi
         )
         SELECT c.sema, c.tablo, c.kolon,
             CASE
-                WHEN t.typcategory = 'S' OR t.typname IN ('json', 'jsonb') THEN 'metin'
+                WHEN t.typcategory = 'S' OR t.typname IN ('json', 'jsonb') OR t.typtype = 'c' THEN 'metin'
                 WHEN t.typname = 'bytea' THEN 'bayt'
-                WHEN t.typname IN ('tsvector', 'xml') THEN 'taranmayan'
                 WHEN t.typname IN ('int8', 'numeric') THEN 'sayi'
-                ELSE 'diger'
+                WHEN t.typname IN ('bool', 'int2', 'int4', 'float4', 'float8', 'uuid', 'timestamptz', 'timestamp', 'date', 'time', 'timetz', 'interval') THEN 'guvenli'
+                ELSE 'taranmayan'
             END
         FROM cozum3 c JOIN pg_type t ON t.oid = c.t3
         ORDER BY 1, 2, 3

@@ -126,10 +126,10 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
     /// <summary>
     /// QA 2 son tur H1–H6 (BULGU-6): yeni doldurulan üye türleri ve struct kısıtlı generic kayıt. Hepsi kırmızı.
     /// </summary>
-    [Fact(DisplayName = "0032/AC-107 (QA 2 H1–H6): Tuple, JsonElement, Exception, struct kısıtlı generic, ReadOnlyMemory<char> ve IPAddress üyeli ezmesiz kayıt yakalanır")]
+    [Fact(DisplayName = "0032/AC-107 (QA 2 H1–H6), 0033 QA 2 QaK1: Tuple, JsonElement, Exception, struct kısıtlı generic, ReadOnlyMemory<char>, IPAddress, IEnumerable<char> ve IComparable<string> üyeli ezmesiz kayıt yakalanır")]
     public void YeniUyeTurleri_Yakalanir()
     {
-        foreach (Type tur in new[] { typeof(QaH1), typeof(QaH2), typeof(QaH3), typeof(QaH4<>), typeof(QaH5), typeof(QaH6) })
+        foreach (Type tur in new[] { typeof(QaH1), typeof(QaH2), typeof(QaH3), typeof(QaH4<>), typeof(QaH5), typeof(QaH6), typeof(QaK1), typeof(QaK2) })
         {
             string[] sizinti = [.. Kapi.Sizintilar(tur)];
             cikti.WriteLine($"{tur.Name}: {string.Join(" / ", sizinti)}");
@@ -205,6 +205,10 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
     private sealed record QaH5(ReadOnlyMemory<char> Telefon);
 
     private sealed record QaH6(System.Net.IPAddress Adres);
+
+    private sealed record QaK1(IEnumerable<char> Alici);
+
+    private sealed record QaK2(IComparable<string> Anahtar);
 
     private sealed record KapanmazKayit<T>(T Deger)
         where T : IDisposable;

@@ -231,7 +231,8 @@ düşmesi yolu `0032` D15 / D17 ile gelir.
 - `{id}` rota kısıtı olmadan dize bağlanır. Kılavuz değilse `404 lead.not_found`.
 - Gövde **okunmaz**; içerik türü ve uzunluk sınanmaz. Tanınmayan her sorgu parametresi
   `422 lead.unknown_query_parameter` (`0032` D23).
-- Yanıtlar, hepsi `Cache-Control: no-store`:
+- Yanıtlar; işleyiciye ulaşan yanıtlar `Cache-Control: no-store` taşır. `401` ve `403` (yetki) politika tarafından
+  işleyiciden önce verilir ve gövdesizdir (QA 2 notu, AP-08, Proje Yöneticisi onayı):
 
   | Durum | Kod | Gövde |
   |---|---|---|
@@ -282,6 +283,9 @@ eski (D3'ten önce elle boşaltılmış) satırlar da "zaten silinmiş" sayılı
 - Var olan satırlar: iki kolon `NULL`. Bugün anonim satır yok (çağıran yok); `0032` testlerinin
   elle boşalttığı satırlar kısıtlara uyar.
 
+*Sınır (QA 2 notu, AP-08, Proje Yöneticisi onayı):* anonimleştirme güvencesi DML'e karşıdır. Uygulama rolü tablo
+sahibi olduğundan DDL ile (`DISABLE TRIGGER`, `session_replication_role`) aşılabilir; ayrı migration rolü barındırma
+kararıyla gelir.
 *Gerekçe:* "geri alınamaz" kod yoluna değil veritabanına dayanır (`0018` D23 / AC-84'ün deseni). İlerde
 yazılan bir düzeltme betiği ya da yanlış bir `UPDATE` silinmiş bilgiyi yeniden yazamaz.
 *Bedel:* ilerde "iletişim bilgisini düzelt" özelliği gelirse tetikleyici bilerek değişir. Bir migration.
@@ -440,6 +444,18 @@ biçimler).
   olarak da aranır (A27). Sonuç **0 eşleşme**.
 - **Kapsam dışı:** `tsvector` ve `xml` kolonları taranmaz; bugün şemada yoktur. Biri eklenirse kapı
   bunu raporlar (taranmayan metin benzeri tür sayısı 0 olmalı).
+- **QA 2 BULGU-1 genişlemesi (Proje Yöneticisi kararı, AP-08):**
+  - Metin kolonlarında telefon yalnız rakamlara indirgenmiş değerde de aranır (gruplanmış ve ulusal biçim). Son 10 hane
+    aranır, 7 değil: bir değerin bütün rakamları birleşince rastgele 7 haneli eşleşme veritabanı ölçeğinde olasıdır.
+  - Bileşik türler `::text` ile taranır.
+  - Dize taşıyamayan türler (bool, küçük tam sayılar, kayan nokta, uuid, tarih/saat) dışındaki her tür "taranmayan" diye
+    sayılır (oid/büyük nesne, aralık, hstore, enum…). Gerçek şemada bu sayı 0'dır.
+  - Türetilmiş belirteçler: küçük harfli e-postanın SHA-256'sının Base64'ü; MD5 (Gravatar); telefon rakamlarının
+    SHA-256'sı (`+` ile ve `+` olmadan); daha büyük bir metnin içinde Base64'lenmiş değer için üç bayt hizasında
+    Base64 belirteci.
+- **Bilinen sınır (AP-08):** sıkıştırılmış (`gzip`) `bytea` içeriği ve büyük nesne (`pg_largeobject`) içeriği
+  taranmaz. Büyük nesneye işaret eden `oid` kolonu "taranmayan tür" olarak raporlanır; sıkıştırılmış içerik bulunmaz
+  (QA 2 P8).
 - **Günlük taraması** (iki pencere, şart (c)):
   - **Akışın tamamı** (talep bırakmadan silmeye): `0032` D11'in yakalayıcısı aynı seviye tanımıyla
     açıktır ve aynı işaret kümesi aranır. Sonuç 0. Bu, `0032` D11'in güvencesinin silme akışına

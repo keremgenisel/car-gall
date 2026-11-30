@@ -222,6 +222,8 @@ galeri-alanadi.com {
      - **PostgreSQL sunucu günlüğü:** kısıt ihlallerinde sunucu `DETAIL: Failing row contains (…)` satırını yazar ve
        bu satır kolon değerlerini taşır. Sunucu günlüğünün saklama süresi kısa tutulur; `log_min_error_statement`
        ayarı (hangi hatanın komut metniyle yazılacağı) operatör kararıdır.
+   - **Güvencenin sınırı** (`0033` D3): anonimleştirme güvencesi DML'e karşıdır. Uygulama rolü tablo sahibi olduğundan
+     DDL ile (`DISABLE TRIGGER`, `session_replication_role`) aşılabilir; ayrı migration rolü barındırma kararıyla gelir.
    - **Diskteki eski sürümler** (`0033` D10): `UPDATE` PostgreSQL'de eski satır sürümünü hemen silmez; `VACUUM`
      çalışana kadar veri dosyasında, ayrıca WAL'de ve varsa WAL arşivinde (yedek zinciri) durur. Uygulama
      `VACUUM` çalıştırmaz. Silme talebinden sonra operatör `VACUUM leads.leads` komutunu elle çalıştırabilir. WAL

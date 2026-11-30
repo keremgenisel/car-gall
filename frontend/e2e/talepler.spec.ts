@@ -280,3 +280,31 @@ test('0033/AC-49: 320 px genişlikte onay görünümü ve ilgili talepler yatay 
   expect(olcu.sag).toBeLessThanOrEqual(320)
   await kanitMasaustu(page, testInfo, '[data-testid="lead-anonymize-dialog"]', '0033-ac49.png')
 })
+
+test('0033 QA 2 BULGU-3: istek sürerken Esc görünümü kapatmaz; geciken 500 görünümde hata olarak görünür, düğme yeniden çalışır', async ({
+  page,
+}) => {
+  await yoneticiOlarakGirAsync(page, SEED, YONETICI_PAROLA)
+  await taklitAsync(page)
+  let silme = 0
+  await page.route(
+    (url) => url.pathname === `/api/admin/leads/${L1}/anonymize`,
+    async (route) => {
+      silme += 1
+      await new Promise((coz) => setTimeout(coz, 1_500))
+      await route.fulfill({ status: 500, body: '' })
+    },
+  )
+
+  await page.goto(`/admin/leads/${L1}`)
+  await page.getByTestId('lead-anonymize').click()
+  const gorunum = page.getByTestId('lead-anonymize-dialog')
+  await gorunum.getByTestId('lead-anonymize-confirm').click()
+  await expect(gorunum.getByTestId('lead-anonymize-confirm')).toHaveText('Siliniyor…')
+  await page.keyboard.press('Escape')
+  await expect(gorunum).toBeVisible()
+  await expect(gorunum.getByTestId('lead-anonymize-failed')).toBeVisible()
+  await expect(gorunum.getByTestId('lead-anonymize-confirm')).toBeEnabled()
+  await gorunum.getByTestId('lead-anonymize-confirm').click()
+  await expect.poll(() => silme).toBe(2)
+})
