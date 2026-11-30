@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-30 — Proje Yöneticisi kararı, dört ek şartla) |
+| **Durum** | Tamamlandı (2026-12-01) — kararlar ve kriterler #160 → `e9a6b7c`, uygulama #162 → `0de4b09` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `Leads`: anonimleştirme ucu, `Lead.Anonymize`'ın imzası, iki kolon + kısıt + tetikleyici (migration), erişim günlüğü satırı, detay DTO'suna `anonymizedAt` · `Notifications`: SMTP taşıyıcısının hata günlüğü (D8), kayıt `ToString` kuralının bu derlemeye genişlemesi (D9) · Frontend: `features/leads/admin` detay ekranına düğme ve onay görünümü · `docs/deploy.md` § 5 ve § 6 · `docs/architecture.md` § 7 · `docs/domain.md` L6 |
@@ -932,30 +932,30 @@ Yollar #159 @ `48b7131`'den okundu. #159 merge'den önce değişirse uygulama pl
 
 ## Definition of Done
 
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
-- [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0033-ac<n>.png`):
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi. — 79/79; kriter → test tablosu #162 gövdesinde. AP-08: D1 no-store metni, D3/deploy.md DDL notu, D12 sınırları (gzip/large object içeriği, sayımlı belirteç listesi), rakam eşleşmesi son 10 hane.
+- [x] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0033-ac<n>.png`):
       düğme, onay görünümü, silinmiş detay, ilgili talepler, hata hâli; Arapça (`0033-ac48-ar.png`);
-      320 px (`0033-ac49.png`). `0032` kanıtları yeniden üretilmez.
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). D12'nin sabotaj tablosu
-      PR'da: en az 28 satır + DEV satırları, QA 2 denemeleri ayrı (AC-37).
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; `Leads` → `Notifications`
-      bağımlılığı yok.
-- [ ] <!-- DoD:T5 --> Yeni migration **var**: `leads` şemasında iki kolon, iki kısıt, bir tetikleyici
+      320 px (`0033-ac49.png`). `0032` kanıtları yeniden üretilmez. — `docs/evidence/0033-*.png` (ac38-dugme, ac39-onay, ac42-silinmis, ac46-ilgili, ac48-ar, ac48-ar-silinmis, ac49); 0032 kanıtları yeniden üretilmedi (DEV'in kaza ile ezdiği 332 eski kanıt geri alındı, diff yalnız 0033-*).
+- [x] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). D12'nin sabotaj tablosu
+      PR'da: en az 28 satır + DEV satırları, QA 2 denemeleri ayrı (AC-37). — Host 1006, Leads 170, Notifications 178; D12 kataloğu 46 satır + QA 2 P1–P9, n1–n5; tetikleyici 12 + 4 eş; AC-24 ölçüsü 19 biçim + S0–S5, V1–V3.
+- [x] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; `Leads` → `Notifications`
+      bağımlılığı yok. — Architecture 208/208 (kapanış commit'inde yeniden koşuldu); Leads → Notifications bağımlılığı yok.
+- [x] <!-- DoD:T5 --> Yeni migration **var**: `leads` şemasında iki kolon, iki kısıt, bir tetikleyici
       (D3); main'in şemasından migrate edilmiş veritabanında ölçüldü, `Down` → `Up` denendi, geri
-      dönüş planı `deploy.md`'de (D22, AC-62–AC-65).
-- [ ] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
-- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok**; L6'ya bir cümle (D15).
-- [ ] <!-- DoD:T8 --> `docs/architecture.md` § 7 Karar Defteri güncellendi (D15).
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). `prettier --check` yerelde koşturuldu.
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+      dönüş planı `deploy.md`'de (D22, AC-62–AC-65). — `20261130143957_LeadAnonymization`: iki kolon, iki CHECK, `trg_leads_contact_guard`; `AnonimlestirmeGocuTests` main şemasından, Down → Up; geri dönüş `deploy.md` § 6.
+- [x] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil. — üç küme; anahtar kapısı yeşil.
+- [x] <!-- DoD:T7 --> Yeni domain terimi **yok**; L6'ya bir cümle (D15). — terim yok; L6 cümlesi eklendi.
+- [x] <!-- DoD:T8 --> `docs/architecture.md` § 7 Karar Defteri güncellendi (D15). — Karar Defteri satırı eklendi.
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). `prettier --check` yerelde koşturuldu. — head `bfc937a`: CI beş iş yeşil, ortak-ayar 10/10 (0032 AC-113/114 Mailpit yeniden koşusu dâhil); CI Frontend 13/13 yerelde.
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
-      bunun yerine geçmez.
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. AC-29'un
-      tek seferlik ölçüsü ve D9'un depo taraması PR'da.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
+      bunun yerine geçmez. — QA 2 üç tur: @c6b59fc 5 gerçek (0/3/2) + 6 gürültü; yeniden kontrol @fca8738 2 gerçek (V1/V2 + n2/n3/n5 birlikte; çift Esc) + 1 gürültü; son kontrol @bfc937a temiz.
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. AC-29'un
+      tek seferlik ölçüsü ve D9'un depo taraması PR'da. — karşılanmayan kriter yok; AC-29 tek seferlik ölçü (düzeltmeden önce adres istisna metnine düşüyordu) ve D9 depo taraması (12 ezme) PR'da. İlk paket ±0, panel +1445 B.
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-12-01, `0de4b09`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
       ve spec `specs/done/` klasörüne taşındı. Taşımadan sonra `tests/Architecture.Tests`'in
-      tamamı koşturuldu.
+      tamamı koşturuldu. — bu kapanış.
 
 ---
 
@@ -963,13 +963,26 @@ Yollar #159 @ `48b7131`'den okundu. #159 merge'den önce değişirse uygulama pl
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e 0de4b09^:specs/0033-talep-anonimlestirme.md` → var; #160 → `e9a6b7c`. |
+| **Kriter sayısı: önce → bugün** | 56 → 79 | Spec PR'ında 56 (D1–D20) → PM şartları (a)–(d) ve CLARIFY ile 79 (D1–D24); uygulamada sayı değişmedi. |
+| **Spec revizyon sayısı** | 3 | CLARIFY turu (QA 1, 8 bulgu, 0/4/4) + QA 2 ilk tur sonrası AP-08 (D1 no-store, D3/deploy.md DDL notu, D12 gzip/large object sınırı, son 10 hane) + yeniden kontrol sonrası AP-08 (D12 'belirteç listesi sayımlıdır'). |
+| **Düzeltme turu sayısı** | 2 | QA 2 ilk tur (BULGU-1…5) + yeniden kontrol (V1/V2, n2/n3/n5, BULGU-6 çift Esc). Son kontrol temiz. |
+| **Dış bulgu (gerçek/gürültü)** | 8 / 7 | İlk tur 5/6 (0/3/2: D12 taraması 10 biçimin 8'ini görmüyordu; AC-24 ölçüsü ham SQL'i görmüyordu; gönderimde Esc görünümü kapatıp düğmeyi öldürüyordu; lint uyarısı; IEnumerable<char>); yeniden kontrol 3/1 (ToView/TVF ölçü dışı; üç türetme belirteci eksik; Chromium ikinci Esc'te cancel atlıyor, hata kayboluyordu). |
+| **Uygulama içi bulgu** | 4 | D12 akışı yalnız bekleyen talepti, kuyruğu bitmiş talep eklendi (A16 böyle yakalandı) · autoFocus Dialog'un açan öğe yakalamasını bozdu · AC-29: düzeltmeden önce adres istisna metnine düşüyordu · kanıt koşusu --grep ile 332 eski kanıtı ezdi, geri alındı. |
+| **Regresyon sayısı** | 0 | Ortak Dialog değişmedi (öbür beş ekran aynı); tablo dışı değişiklik yok. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-12-01 (`0de4b09`). |
 
 **Bu spec'ten çıkarılan ders:**
+
+1. **Sayımlı belirteç listesi bitmez; sınırı yaz** (BULGU-1, n2/n3/n5). DB taraması iki turda 13 yeni
+   biçimle delindi. Rakamlara indirgeme ve bilinmeyen türü 'taranmayan' sayma gibi **sınıf kapatan**
+   kurallar kalıcı kazançtır; tek tek özet biçimleri eklemek değildir. Kalan sınır spec'e açıkça yazılır.
+2. **"Görülmeyen yapı → kırmızı" kuralı ölçünün kendisini korur** (BULGU-2, V1/V2). Ham SQL, görünüm ve
+   TVF projeksiyonu ölçülemez; ölçü onları yeşil saymak yerine "ölçülemiyor" demeli. 0032'nin "bilinmeyen
+   tür → kırmızı" dersinin sorgu tarafı.
+3. **Tarayıcının iptal olayına güvenme** (BULGU-3, 6). Chromium ikinci Esc'te `cancel` atlıyor; çözüm
+   pencereyi zorla açık tutmak değil, sonucu her durumda (pencere kapalıysa sayfada) göstermek. Kapanış
+   testleri tek değil art arda tuşla yazılır.
+4. **Kanıt koşusu yalnız `--project` + `--no-deps` ile** — `--grep` bağımlı projeleri tam koşturup 332 eski
+   kanıtı ezdi. Ve `when false` sabotajı CS0162 ile derlemeyi düşürür, test eski ikiliyle yeşil koşar:
+   negatif kanıtta derlemenin gerçekten geçtiğini doğrula.
