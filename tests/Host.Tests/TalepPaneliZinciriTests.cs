@@ -58,7 +58,8 @@ public sealed class TalepPaneliZinciriTests(BaglamaOrtami ortam) : IClassFixture
         Assert.Equal(["manager", "sales_advisor"], rol.AllowedRoles.Order(StringComparer.Ordinal));
     }
 
-    [Fact(DisplayName = "0032/AC-6: /api/admin/leads ve /api/admin/newsletter altındaki uçlar tam olarak bu kartın dört GET ucu")]
+    /// <summary>`0033` test tablosu — dört <c>GET</c>'e silme ucunun <c>POST</c>'u eklendi.</summary>
+    [Fact(DisplayName = "0032/AC-6, 0033/AC-13: /api/admin/leads ve /api/admin/newsletter altındaki uçlar tam olarak dört GET ve 0033'ün silme POST'u")]
     public void UcListesi_DortGet()
     {
         EndpointDataSource kaynak = ortam.Hizmetler("Production").GetRequiredService<EndpointDataSource>();
@@ -72,7 +73,7 @@ public sealed class TalepPaneliZinciriTests(BaglamaOrtami ortam) : IClassFixture
         ];
 
         Assert.Equal(
-            ["GET /api/admin/leads", "GET /api/admin/leads/recent", "GET /api/admin/leads/{id}", "GET /api/admin/newsletter/summary"],
+            ["GET /api/admin/leads", "GET /api/admin/leads/recent", "GET /api/admin/leads/{id}", "GET /api/admin/newsletter/summary", "POST /api/admin/leads/{id}/anonymize"],
             uclar);
     }
 
@@ -216,7 +217,8 @@ public sealed class TalepPaneliZinciriTests(BaglamaOrtami ortam) : IClassFixture
 
     // ---------------------------------------------------------------- detay (D5, D6)
 
-    [Fact(DisplayName = "0032/AC-21, AC-25, AC-29, AC-28: detay D5'in alanlarını talep anındaki değerleriyle döner; vehicleId ilanın aracı; no-store; leads 1, vehicle_catalog en çok 1 komut")]
+    /// <summary>`0033` test tablosu — <c>anonymizedAt</c> ve <c>relatedLeads</c> eklendi; <c>leads</c> sınırı 2 (D6).</summary>
+    [Fact(DisplayName = "0032/AC-21, AC-25, AC-29, AC-28, 0033/AC-20, AC-24: detay D5'in alanlarını, anonymizedAt ve relatedLeads'i döner; vehicleId ilanın aracı; no-store; leads 2, vehicle_catalog en çok 1 komut")]
     public async Task Detay_Alanlar()
     {
         (Guid arac, Guid ilan) = await IlanAsync();
@@ -227,7 +229,7 @@ public sealed class TalepPaneliZinciriTests(BaglamaOrtami ortam) : IClassFixture
         JsonElement detay = await OkAsync(yanit);
 
         Assert.Equal(
-            ["id", "type", "status", "capturedAt", "submittedLocale", "branchId", "consentGiven", "privacyNoticeStatus", "contact", "isAnonymized", "vehicle"],
+            ["id", "type", "status", "capturedAt", "submittedLocale", "branchId", "consentGiven", "privacyNoticeStatus", "contact", "isAnonymized", "vehicle", "anonymizedAt", "relatedLeads"],
             detay.EnumerateObject().Select(alan => alan.Name));
         Assert.Equal(("information_request", "new", "tr", true, "not_recorded"), (
             detay.GetProperty("type").GetString(),
@@ -249,7 +251,10 @@ public sealed class TalepPaneliZinciriTests(BaglamaOrtami ortam) : IClassFixture
         Assert.DoesNotContain("idempotency", detay.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("privacyNoticeVersionId", detay.GetRawText(), StringComparison.Ordinal);
 
-        Assert.Single(await KomutlarAsync($"{Talepler}/{talep}", "leads"));
+        Assert.Equal(JsonValueKind.Null, detay.GetProperty("anonymizedAt").ValueKind);
+        Assert.Equal(JsonValueKind.Array, detay.GetProperty("relatedLeads").ValueKind);
+
+        Assert.Equal(2, (await KomutlarAsync($"{Talepler}/{talep}", "leads")).Length);
         Assert.True((await KomutlarAsync($"{Talepler}/{talep}", "vehicle_catalog")).Length <= 1);
     }
 
@@ -285,7 +290,8 @@ public sealed class TalepPaneliZinciriTests(BaglamaOrtami ortam) : IClassFixture
         }
     }
 
-    [Fact(DisplayName = "0032/AC-24: anonim talepte contact'ın dört alanı null, isAnonymized true; consentGiven, privacyNoticeStatus ve vehicle korunur")]
+    /// <summary>`0033` test tablosu — iddia değişmez; elle boşaltılmış satırda <c>anonymizedAt</c> <c>null</c>.</summary>
+    [Fact(DisplayName = "0032/AC-24, 0033/AC-20: anonim talepte contact'ın dört alanı null, isAnonymized true; anonymizedAt null (elle boşaltılmış); consentGiven, privacyNoticeStatus ve vehicle korunur")]
     public async Task Detay_Anonim()
     {
         Guid talep = await TalepYazAsync(anonim: true, gizlilik: "published");
@@ -293,6 +299,7 @@ public sealed class TalepPaneliZinciriTests(BaglamaOrtami ortam) : IClassFixture
 
         Assert.All(detay.GetProperty("contact").EnumerateObject(), alan => Assert.Equal(JsonValueKind.Null, alan.Value.ValueKind));
         Assert.True(detay.GetProperty("isAnonymized").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, detay.GetProperty("anonymizedAt").ValueKind);
         Assert.True(detay.GetProperty("consentGiven").GetBoolean());
         Assert.Equal("published", detay.GetProperty("privacyNoticeStatus").GetString());
         Assert.Equal("Toyota Corolla", detay.GetProperty("vehicle").GetProperty("modelName").GetString());

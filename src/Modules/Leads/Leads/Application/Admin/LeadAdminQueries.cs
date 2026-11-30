@@ -16,6 +16,15 @@ internal sealed class LeadAdminQueries(LeadsDbContext context, IListingVehicleQu
     /// <summary>D24 — Pano'nun dar okuması: sabit 5 satır.</summary>
     internal const int RecentCount = 5;
 
+    /// <summary>`0033` D6 — aynı iletişimle bırakılmış diğer talepler: en çok 20.</summary>
+    internal const int RelatedLimit = 20;
+
+    /// <summary>
+    /// `0033` AC-24 — eşleşme komutunun etiketi. Yapısal ölçü (Host testi) komutu bu etiketle bulur; etiket
+    /// değişirse ölçü onu bulamaz ve kırmızı verir (sayım 0).
+    /// </summary>
+    internal const string RelatedLeadsTag = "0033 relatedLeads";
+
     /// <summary>D4 — en yeni üstte, eşitlikte kimlik azalan. İki komut: sayım + sayfa.</summary>
     internal async Task<PagedResult<LeadAdminListItemDto>> ListAsync(int page, int pageSize, CancellationToken cancellationToken)
     {
@@ -76,7 +85,10 @@ internal sealed class LeadAdminQueries(LeadsDbContext context, IListingVehicleQu
         return [.. rows.Select(row => new LeadAdminRecentItemDto(row.Id.Value, LeadTypeCode.ToCode(row.Type), row.CapturedAt, row.ModelName))];
     }
 
-    /// <summary>D5, D6 — <c>leads</c>'te 1, <c>vehicle_catalog</c>'ta en çok 1 komut.</summary>
+    /// <summary>
+    /// D5, D6 — <c>leads</c>'te 1, <c>vehicle_catalog</c>'ta en çok 1 komut; `0033` D6 — silinmemiş talepte
+    /// <c>leads</c>'te +1 (eşleşme komutu).
+    /// </summary>
     internal async Task<LeadAdminDetailDto?> FindAsync(Guid leadId, CancellationToken cancellationToken)
     {
         LeadId id = new(leadId);
@@ -96,6 +108,7 @@ internal sealed class LeadAdminQueries(LeadsDbContext context, IListingVehicleQu
                 lead.Contact.Phone,
                 lead.Contact.Email,
                 lead.Contact.Message,
+                lead.AnonymizedAt,
                 lead.Vehicle.ListingId,
                 ModelName = lead.Vehicle.CanonicalModelName,
                 lead.Vehicle.PriceOnRequest,
@@ -132,7 +145,37 @@ internal sealed class LeadAdminQueries(LeadsDbContext context, IListingVehicleQu
             PrivacyNoticeStatusCodes.ToCode(row.PrivacyNoticeStatus),
             new LeadAdminContactDto(row.FullName, row.Phone, row.Email, row.Message),
             anonim,
-            new LeadAdminVehicleDto(row.ListingId, vehicleId, row.ModelName, fiyat));
+            new LeadAdminVehicleDto(row.ListingId, vehicleId, row.ModelName, fiyat),
+            row.AnonymizedAt,
+            // `0033` D6, şart (a) — silinmiş talep eşleşme kaynağı olamaz: komut çalışmaz (AC-23, AC-61).
+            anonim ? [] : await RelatedAsync(id, cancellationToken));
+    }
+
+    /// <summary>
+    /// `0033` D21 — aynı <c>lower(email)</c> ya da aynı <c>phone</c>'la bırakılmış diğer talepler. Eşleşme
+    /// VERİTABANININ İÇİNDE, kaynak satırla birleştirerek yapılır: e-posta ve telefon belleğe okunmaz, komuta
+    /// parametre olarak verilmez; tek değer parametresi kaynak kimliğidir (AC-57). Projeksiyon yalnız dört alan;
+    /// kişisel kolonlar yalnız koşulda geçer (AC-24). <c>NULL</c> hiçbir şeyle eşleşmez; silinmiş talep (dört kolon
+    /// <c>NULL</c>) hedef olamaz.
+    /// </summary>
+    private async Task<IReadOnlyList<LeadAdminRelatedLeadDto>> RelatedAsync(LeadId id, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from kaynak in context.Leads.AsNoTracking()
+                where kaynak.Id == id
+                from diger in context.Leads.AsNoTracking()
+                where diger.Id != kaynak.Id
+                    && ((diger.Contact.Email != null && kaynak.Contact.Email != null
+                            && diger.Contact.Email.ToLower() == kaynak.Contact.Email.ToLower())
+                        || (diger.Contact.Phone != null && kaynak.Contact.Phone != null
+                            && diger.Contact.Phone == kaynak.Contact.Phone))
+                orderby diger.CapturedAt descending, diger.Id descending
+                select new { diger.Id, diger.Type, diger.CapturedAt, ModelName = diger.Vehicle.CanonicalModelName })
+            .Take(RelatedLimit)
+            .TagWith(RelatedLeadsTag)
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(row => new LeadAdminRelatedLeadDto(row.Id.Value, LeadTypeCode.ToCode(row.Type), row.CapturedAt, row.ModelName))];
     }
 
     private IQueryable<Lead> Sirali() =>

@@ -20,10 +20,11 @@ internal static class TalepVerisi
         Guid? ilan = null,
         (bool OnRequest, decimal? Amount, string? Currency, int? Exponent)? fiyat = null,
         string gizlilik = "not_recorded",
-        (string Ad, string Telefon, string Eposta, string Mesaj)? iletisim = null)
+        (string? Ad, string? Telefon, string? Eposta, string? Mesaj)? iletisim = null)
     {
         Guid id = Guid.CreateVersion7();
-        (string ad, string telefon, string eposta, string mesaj) = iletisim ?? ("Ayşe Yılmaz", "+905321112233", "ayse@ornek.com", "Hafta sonu arayın");
+        // `0033` — iletişim parçası `null` verilebilir (telefonsuz ya da e-postasız talep, AC-21).
+        (string? ad, string? telefon, string? eposta, string? mesaj) = iletisim ?? ("Ayşe Yılmaz", "+905321112233", "ayse@ornek.com", "Hafta sonu arayın");
         (bool istek, decimal? tutar, string? para, int? us) = fiyat ?? (false, 750_000m, "TRY", 2);
 
         await using NpgsqlConnection db = new(baglanti);
@@ -45,10 +46,10 @@ internal static class TalepVerisi
         komut.Parameters.AddWithValue("gizlilik", gizlilik);
         komut.Parameters.AddWithValue("surum", gizlilik == "published" ? Guid.CreateVersion7() : DBNull.Value);
         komut.Parameters.AddWithValue("anahtar", Guid.NewGuid().ToString("N"));
-        komut.Parameters.AddWithValue("ad", anonim ? DBNull.Value : ad);
-        komut.Parameters.AddWithValue("telefon", anonim ? DBNull.Value : telefon);
-        komut.Parameters.AddWithValue("eposta", anonim ? DBNull.Value : eposta);
-        komut.Parameters.AddWithValue("mesaj", anonim ? DBNull.Value : mesaj);
+        komut.Parameters.AddWithValue("ad", anonim || ad is null ? DBNull.Value : ad);
+        komut.Parameters.AddWithValue("telefon", anonim || telefon is null ? DBNull.Value : telefon);
+        komut.Parameters.AddWithValue("eposta", anonim || eposta is null ? DBNull.Value : eposta);
+        komut.Parameters.AddWithValue("mesaj", anonim || mesaj is null ? DBNull.Value : mesaj);
         komut.Parameters.AddWithValue("ilan", ilan ?? Guid.CreateVersion7());
         komut.Parameters.AddWithValue("istek", istek);
         komut.Parameters.AddWithValue("tutar", (object?)tutar ?? DBNull.Value);

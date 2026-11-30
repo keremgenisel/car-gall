@@ -7,7 +7,11 @@ using Microsoft.Extensions.Logging;
 namespace CarGallery.Modules.Notifications.Application;
 
 /// <summary>Çözülen şablon ve GERÇEKTEN kullanılan locale.</summary>
-internal sealed record ResolvedTemplate(string Locale, string Subject, string Body);
+internal sealed record ResolvedTemplate(string Locale, string Subject, string Body)
+{
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "ResolvedTemplate [gizli]";
+}
 
 /// <summary>
 /// R9 — şablonlar (anahtar × locale) olarak tutulur.

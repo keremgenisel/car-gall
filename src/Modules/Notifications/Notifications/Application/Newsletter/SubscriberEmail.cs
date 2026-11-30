@@ -18,6 +18,9 @@ namespace CarGallery.Modules.Notifications.Application.Newsletter;
 /// </summary>
 internal readonly record struct SubscriberEmail(string Address, string Normalized)
 {
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "SubscriberEmail [gizli]";
+
     internal const int MaximumLength = 254;
 
     internal static bool TryParse(string? input, out SubscriberEmail email)

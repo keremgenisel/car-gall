@@ -29,4 +29,8 @@ public sealed record NotificationsSetup(
     bool SmtpUseStartTls,
     int MaximumAttempts,
     int RetryBaseSeconds,
-    int SendTimeoutSeconds);
+    int SendTimeoutSeconds)
+{
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "NotificationsSetup [gizli]";
+}

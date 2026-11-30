@@ -61,6 +61,18 @@ function detay(anonim: boolean) {
       modelName: 'Toyota Corolla 1.6 Vision',
       price: { onRequest: false, amount: 1250.5, currencyCode: 'KWD', minorUnitExponent: 3 },
     },
+    // `0033` D6 — detay DTO'sunun iki yeni alanı (kurulum, AP-08).
+    anonymizedAt: anonim ? '2026-11-30T10:15:00Z' : null,
+    relatedLeads: anonim
+      ? []
+      : [
+          {
+            id: L2,
+            type: 'call_back',
+            capturedAt: '2026-11-27T14:05:00Z',
+            vehicleModelName: 'تويوتا كامري',
+          },
+        ],
   }
 }
 
@@ -212,3 +224,137 @@ test('0032 DoD T2: görsel durumlar — anonim detay, boş liste, liste hatası,
   await expect(page.getByTestId('lead-list-loading')).toBeVisible()
   await kanitMasaustu(page, testInfo, '[data-testid="admin-shell"]', '0032-yukleniyor.png')
 })
+
+test('0033/AC-48: Arapça tercihli Yönetici — onay görünümü ve düğme sırası aynalı (Vazgeç satır başında, sil satır sonunda), silme tarihi Latin rakamla', async ({
+  page,
+}, testInfo) => {
+  await yoneticiOlarakGirAsync(page, SEED, YONETICI_PAROLA)
+  await taklitAsync(page)
+  await arapcaAsync(page)
+
+  await page.goto(`/admin/leads/${L1}`)
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+  await page.getByTestId('lead-anonymize').click()
+  const gorunum = page.getByTestId('lead-anonymize-dialog')
+  await expect(gorunum).toBeVisible()
+  const vazgec = await gorunum.getByTestId('lead-anonymize-cancel').boundingBox()
+  const sil = await gorunum.getByTestId('lead-anonymize-confirm').boundingBox()
+  // RTL'de satır başı sağdadır: DOM'da önce gelen "Vazgeç" sağda, "sil" solda.
+  expect(vazgec!.x).toBeGreaterThan(sil!.x)
+  expect((await gorunum.textContent()) ?? '').not.toMatch(/[٠-٩]/)
+  await kanitMasaustu(page, testInfo, '[data-testid="lead-anonymize-dialog"]', '0033-ac48-ar.png')
+
+  await page.keyboard.press('Escape')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await taklitAsync(page, { anonim: true })
+  await arapcaAsync(page)
+  await page.goto(`/admin/leads/${L1}`)
+  await expect(page.getByTestId('lead-anonymized-at')).toBeVisible()
+  expect((await page.getByTestId('lead-anonymized-at').textContent()) ?? '').not.toMatch(/[٠-٩]/)
+  await kanitMasaustu(page, testInfo, '[data-testid="admin-shell"]', '0033-ac48-ar-silinmis.png')
+})
+
+test('0033/AC-49: 320 px genişlikte onay görünümü ve ilgili talepler yatay kaydırma üretmez', async ({
+  page,
+}, testInfo) => {
+  await yoneticiOlarakGirAsync(page, SEED, YONETICI_PAROLA)
+  await taklitAsync(page)
+  await page.setViewportSize({ width: 320, height: 900 })
+
+  await page.goto(`/admin/leads/${L1}`)
+  await expect(page.getByTestId('lead-related')).toBeVisible()
+  await page.getByTestId('lead-anonymize').click()
+  const gorunum = page.getByTestId('lead-anonymize-dialog')
+  await expect(gorunum).toBeVisible()
+  const olcu = await page.evaluate(() => ({
+    sayfa: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    gorunum: (() => {
+      const d = document.querySelector('[data-testid="lead-anonymize-dialog"]')!
+      return d.scrollWidth - d.clientWidth
+    })(),
+    sag: document.querySelector('[data-testid="lead-anonymize-dialog"]')!.getBoundingClientRect()
+      .right,
+  }))
+  expect(olcu.sayfa).toBeLessThanOrEqual(0)
+  expect(olcu.gorunum).toBeLessThanOrEqual(0)
+  expect(olcu.sag).toBeLessThanOrEqual(320)
+  await kanitMasaustu(page, testInfo, '[data-testid="lead-anonymize-dialog"]', '0033-ac49.png')
+})
+
+test('0033 QA 2 BULGU-3: istek sürerken Esc görünümü kapatmaz; geciken 500 görünümde hata olarak görünür, düğme yeniden çalışır', async ({
+  page,
+}) => {
+  await yoneticiOlarakGirAsync(page, SEED, YONETICI_PAROLA)
+  await taklitAsync(page)
+  let silme = 0
+  await page.route(
+    (url) => url.pathname === `/api/admin/leads/${L1}/anonymize`,
+    async (route) => {
+      silme += 1
+      await new Promise((coz) => setTimeout(coz, 1_500))
+      await route.fulfill({ status: 500, body: '' })
+    },
+  )
+
+  await page.goto(`/admin/leads/${L1}`)
+  await page.getByTestId('lead-anonymize').click()
+  const gorunum = page.getByTestId('lead-anonymize-dialog')
+  await gorunum.getByTestId('lead-anonymize-confirm').click()
+  await expect(gorunum.getByTestId('lead-anonymize-confirm')).toHaveText('Siliniyor…')
+  await page.keyboard.press('Escape')
+  await expect(gorunum).toBeVisible()
+  await expect(gorunum.getByTestId('lead-anonymize-failed')).toBeVisible()
+  // BULGU-6 — tek uyarı: görünüm açıkken hata yalnız görünümde.
+  await expect(page.getByTestId('lead-anonymize-page-failed')).toHaveCount(0)
+  await expect(page.locator('[role="alert"]')).toHaveCount(1)
+  await expect(gorunum.getByTestId('lead-anonymize-confirm')).toBeEnabled()
+  await gorunum.getByTestId('lead-anonymize-confirm').click()
+  await expect.poll(() => silme).toBe(2)
+})
+
+for (const [ad, basma] of [
+  ['E2', 2],
+  ['E3', 3],
+] as const) {
+  test(`0033 QA 2 BULGU-6 (${ad}): istek sürerken ${basma} kez Esc (150 ms arayla) — Chromium görünümü cancel olmadan kapatır; geciken 500 sayfada tek uyarı olarak görünür, düğme yeniden çalışır`, async ({
+    page,
+  }) => {
+    await yoneticiOlarakGirAsync(page, SEED, YONETICI_PAROLA)
+    await taklitAsync(page)
+    let silme = 0
+    await page.route(
+      (url) => url.pathname === `/api/admin/leads/${L1}/anonymize`,
+      async (route) => {
+        silme += 1
+        await new Promise((coz) => setTimeout(coz, 1_500))
+        await route.fulfill({ status: 500, body: '' })
+      },
+    )
+
+    await page.goto(`/admin/leads/${L1}`)
+    await page.getByTestId('lead-anonymize').click()
+    const gorunum = page.getByTestId('lead-anonymize-dialog')
+    await gorunum.getByTestId('lead-anonymize-confirm').click()
+    await expect(gorunum.getByTestId('lead-anonymize-confirm')).toHaveText('Siliniyor…')
+    for (let i = 0; i < basma; i += 1) {
+      if (i > 0) {
+        await page.waitForTimeout(150)
+      }
+      await page.keyboard.press('Escape')
+    }
+
+    const uyari = page.getByTestId('lead-anonymize-page-failed')
+    await expect(uyari).toBeVisible()
+    await expect(uyari).toHaveAttribute('role', 'alert')
+    await expect(uyari).toHaveText('Silinemedi. Yeniden deneyin.')
+    await expect(gorunum).toBeHidden()
+    await expect(page.locator('[role="alert"]')).toHaveCount(1)
+    expect(silme).toBe(1)
+
+    await page.getByTestId('lead-anonymize').click()
+    await expect(gorunum).toBeVisible()
+    await expect(uyari).toHaveCount(0)
+    await gorunum.getByTestId('lead-anonymize-confirm').click()
+    await expect.poll(() => silme).toBe(2)
+  })
+}

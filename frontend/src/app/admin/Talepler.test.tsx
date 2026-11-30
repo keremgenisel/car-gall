@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LocaleProvider } from '../LocaleProvider'
 import type { CurrentSession } from '../../shared/api/types'
 import type { AppLocale } from '../../shared/lib/locale'
@@ -61,6 +61,9 @@ function detay(ek: Record<string, unknown> = {}) {
       modelName: 'Toyota Corolla 1.6',
       price: { onRequest: false, amount: 1250.5, currencyCode: 'KWD', minorUnitExponent: 3 },
     },
+    // `0033` D6 — detay DTO'sunun iki yeni alanı (test tablosu; kurulum, AP-08).
+    anonymizedAt: null,
+    relatedLeads: [],
     ...ek,
   }
 }
@@ -442,7 +445,8 @@ describe('0032 D15 — detay ekranı', () => {
     expect(mesaj?.getAttribute('dir')).toBe('auto')
   })
 
-  it('0032/AC-66: anonim talepte not görünür; tel: ve mailto: yok', async () => {
+  // `0033` test tablosu — not + silme tarihi; `anonymizedAt` `null` ise (elle boşaltılmış) tarih yok.
+  it('0032/AC-66, 0033/AC-20: anonim talepte not görünür; anonymizedAt null ise tarih yok; tel: ve mailto: yok', async () => {
     await detayAc({
       isAnonymized: true,
       contact: { fullName: null, phone: null, email: null, message: null },
@@ -450,8 +454,20 @@ describe('0032 D15 — detay ekranı', () => {
     expect((await screen.findByTestId('lead-anonymized')).textContent).toBe(
       'Bu talebin kişisel bilgileri anonimleştirildi',
     )
+    expect(screen.queryByTestId('lead-anonymized-at')).toBeNull()
     expect(document.querySelector('a[href^="tel:"]')).toBeNull()
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull()
+  })
+
+  it('0033/AC-20, AC-42: silinmiş talepte not ve silme tarihi yerel biçimde ("30.11.2026 tarihinde silindi")', async () => {
+    await detayAc({
+      isAnonymized: true,
+      anonymizedAt: '2026-11-30T10:15:00Z',
+      contact: { fullName: null, phone: null, email: null, message: null },
+    })
+    expect((await screen.findByTestId('lead-anonymized-at')).textContent).toBe(
+      '30.11.2026 tarihinde silindi',
+    )
   })
 
   it('0032/AC-67: vehicleId varsa model adı düzenleme bağlantısı; null ise bağlantısız', async () => {
@@ -703,5 +719,377 @@ describe('0032 D16 — Pano kutusu', () => {
       cleanup()
       vi.restoreAllMocks()
     }
+  })
+})
+
+// ---------------------------------------------------------------- 0033 kişisel bilgileri silme (D13, D6)
+
+const SIL = `/api/admin/leads/${L1}/anonymize`
+const SILINMIS = {
+  isAnonymized: true,
+  anonymizedAt: '2026-11-30T10:15:00Z',
+  contact: { fullName: null, phone: null, email: null, message: null },
+}
+
+/**
+ * Silme akışı: detay önce silinmemiş döner; silme yanıtı `silme`'dir. Silme `204` dönerse sonraki detay okuması silinmiş
+ * hâli döner. `me` ve detay istekleri ayrıca sayılır (`403` yolunda yeniden okuma, AC-76).
+ */
+function silmeKur(
+  silme: Yanit,
+  ek: Partial<Record<string, Yanit | (() => Yanit)>> = {},
+  role = 'manager',
+) {
+  let silindi = false
+  adres(`/admin/leads/${L1}`)
+  fetchKur({
+    ...varsayilan(role),
+    [`/api/admin/leads/${L1}`]: () => ({ status: 200, body: detay(silindi ? SILINMIS : {}) }),
+    [SIL]: () => {
+      if (silme !== 'asili' && silme.status === 204) {
+        silindi = true
+      }
+      return silme
+    },
+    ...(ek as Yonlendirme),
+  })
+  ekran(`/admin/leads/${L1}`)
+}
+
+function silmeIstekleri(): number {
+  return cagrilar.filter((yol) => yol === SIL).length
+}
+
+function detayIstekleri(): number {
+  return cagrilar.filter((yol) => yol === `/api/admin/leads/${L1}`).length
+}
+
+async function gorunumuAc() {
+  // Tarayıcıda tıklama düğmeye odaklanır; jsdom'da `fireEvent.click` odaklamaz. Görünüm açılırken odağın nerede
+  // olduğu (dönüş hedefi) gerçek akıştaki gibi olsun.
+  const dugme = await screen.findByTestId('lead-anonymize')
+  dugme.focus()
+  fireEvent.click(dugme)
+  return screen.getByTestId('lead-anonymize-dialog')
+}
+
+describe('0033 D13 — kişisel bilgileri silme', () => {
+  beforeAll(() => {
+    // Tarayıcının `showModal()`'ı görünümdeki ilk odaklanabilir öğeye odaklanır; jsdom bunu taşımıyor.
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+      this.querySelector<HTMLElement>('button:not([disabled]), [href]')?.focus()
+    }
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute('open')
+      this.dispatchEvent(new Event('close'))
+    }
+  })
+
+  it('0033/AC-38: Yönetici silinmemiş talepte düğmeyi görür', async () => {
+    silmeKur({ status: 204 })
+    expect(await screen.findByTestId('lead-anonymize')).toBeTruthy()
+  })
+
+  it('0033/AC-38: satış danışmanı aynı talepte düğmeyi görmez', async () => {
+    silmeKur({ status: 204 }, {}, 'sales_advisor')
+    await screen.findByTestId('lead-detail')
+    expect(screen.queryByTestId('lead-anonymize')).toBeNull()
+  })
+
+  it('0033/AC-38: silinmiş talepte Yönetici de düğmeyi görmez', async () => {
+    await detayAc(SILINMIS)
+    await screen.findByTestId('lead-anonymized')
+    expect(screen.queryByTestId('lead-anonymize')).toBeNull()
+  })
+
+  it('0033/AC-39: onay görünümü başlık, silinecekler, kalacaklar ve geri alınamaz metnini, talebin tarihini ve araç adını basar; ziyaretçinin adı yok; ilk odak "Vazgeç"', async () => {
+    silmeKur({ status: 204 })
+    const gorunum = await gorunumuAc()
+    const metin = gorunum.textContent ?? ''
+    expect(metin).toContain('Kişisel bilgiler silinsin mi?')
+    expect(metin).toContain('Silinecekler: ad, telefon, e-posta ve mesaj.')
+    expect(metin).toContain('Kalacaklar: araç, şube ve tarih.')
+    expect(metin).toContain('Bu işlem geri alınamaz.')
+    expect(metin).toContain('Toyota Corolla 1.6')
+    expect(metin).toMatch(/28\.11\.2026/)
+    expect(metin).not.toContain('Ayşe Yılmaz')
+    expect(document.activeElement).toBe(within(gorunum).getByTestId('lead-anonymize-cancel'))
+  })
+
+  it('0033/AC-40: "Vazgeç" ve tarayıcının kapatması (Esc) görünümü kapatır, istek gitmez, odak düğmeye döner', async () => {
+    silmeKur({ status: 204 })
+    let gorunum = await gorunumuAc()
+    const dugme = screen.getByTestId('lead-anonymize')
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-cancel'))
+    await waitFor(() => expect(gorunum.hasAttribute('open')).toBe(false))
+    expect(document.activeElement).toBe(dugme)
+
+    gorunum = await gorunumuAc()
+    ;(gorunum as HTMLDialogElement).close()
+    await waitFor(() => expect(within(gorunum).queryByTestId('lead-anonymize-cancel')).toBeNull())
+    expect(document.activeElement).toBe(dugme)
+    expect(silmeIstekleri()).toBe(0)
+  })
+
+  it('0033/AC-41: onayda tek istek gider (çift tıklama dâhil); gönderim sırasında iki düğme pasif ve "Siliniyor…"', async () => {
+    silmeKur('asili')
+    const gorunum = await gorunumuAc()
+    const onay = within(gorunum).getByTestId('lead-anonymize-confirm')
+    fireEvent.click(onay)
+    fireEvent.click(onay)
+    await waitFor(() => expect(onay.textContent).toBe('Siliniyor…'))
+    expect(onay.hasAttribute('disabled')).toBe(true)
+    expect(within(gorunum).getByTestId('lead-anonymize-cancel').hasAttribute('disabled')).toBe(true)
+    expect(silmeIstekleri()).toBe(1)
+  })
+
+  it('0033/AC-42 (birim): 204 → detay yeniden okunur; not ve silme tarihi var, telefon/e-posta/mesaj yok, düğme yok; odak sayfa başlığında', async () => {
+    silmeKur({ status: 204 })
+    const gorunum = await gorunumuAc()
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    expect((await screen.findByTestId('lead-anonymized-at')).textContent).toBe(
+      '30.11.2026 tarihinde silindi',
+    )
+    expect(screen.queryByTestId('lead-anonymize')).toBeNull()
+    expect(screen.queryByTestId('lead-phone')).toBeNull()
+    expect(screen.queryByTestId('lead-email')).toBeNull()
+    expect(screen.queryByTestId('lead-message')).toBeNull()
+    expect(detayIstekleri()).toBe(2)
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'))
+  })
+
+  it('0033/AC-43: 409 → görünüm kapanır, detay yeniden okunur, "zaten silinmiş" notu', async () => {
+    silmeKur({ status: 409, body: { errorCode: 'lead.already_anonymized' } })
+    const gorunum = await gorunumuAc()
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    expect((await screen.findByTestId('lead-anonymize-note-already')).textContent).toBe(
+      'Bu talebin bilgileri zaten silinmiş',
+    )
+    expect(gorunum.hasAttribute('open')).toBe(false)
+    expect(detayIstekleri()).toBe(2)
+  })
+
+  it.each([
+    ['500', { status: 500 } as Yanit],
+    ['ağ hatası (gövdesiz 502)', { status: 502 } as Yanit],
+  ])(
+    '0033/AC-44: %s → görünüm açık kalır, "Silinemedi. Yeniden deneyin.", düğmeler etkin',
+    async (_ad, yanit) => {
+      silmeKur(yanit)
+      const gorunum = await gorunumuAc()
+      fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+      expect((await within(gorunum).findByTestId('lead-anonymize-failed')).textContent).toBe(
+        'Silinemedi. Yeniden deneyin.',
+      )
+      expect(gorunum.hasAttribute('open')).toBe(true)
+      expect(within(gorunum).getByTestId('lead-anonymize-confirm').hasAttribute('disabled')).toBe(
+        false,
+      )
+      expect(within(gorunum).getByTestId('lead-anonymize-cancel').hasAttribute('disabled')).toBe(
+        false,
+      )
+    },
+  )
+
+  it('0033/AC-44: fetch reddi (ağ yok) → görünüm açık, "Silinemedi"', async () => {
+    silmeKur({ status: 204 })
+    const gorunum = await gorunumuAc()
+    const asil = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((girdi: RequestInfo | URL) =>
+        String(girdi).endsWith('/anonymize')
+          ? Promise.reject(new TypeError('ağ yok'))
+          : asil(girdi),
+      ),
+    )
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    expect(await within(gorunum).findByTestId('lead-anonymize-failed')).toBeTruthy()
+  })
+
+  it('0033 QA 2 BULGU-3: istek sürerken Esc görünümü kapatmaz; geciken 500 görünümde hata olarak görünür ve düğme yeniden çalışır', async () => {
+    silmeKur({ status: 204 })
+    const gorunum = await gorunumuAc()
+    let bitir: (yanit: Response) => void = () => {}
+    let silmeCagrisi = 0
+    const asil = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((girdi: RequestInfo | URL, ayar?: RequestInit) => {
+        if (String(girdi).endsWith('/anonymize')) {
+          silmeCagrisi += 1
+          return new Promise<Response>((coz) => {
+            bitir = coz
+          })
+        }
+        return asil(girdi, ayar)
+      }),
+    )
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    await waitFor(() =>
+      expect(within(gorunum).getByTestId('lead-anonymize-confirm').textContent).toBe('Siliniyor…'),
+    )
+
+    // Tarayıcının Esc'i: önce iptal edilebilir `cancel`, engellenmezse `close`.
+    const iptal = new Event('cancel', { cancelable: true })
+    gorunum.dispatchEvent(iptal)
+    if (!iptal.defaultPrevented) {
+      ;(gorunum as HTMLDialogElement).close()
+    }
+    expect(iptal.defaultPrevented).toBe(true)
+    expect(gorunum.hasAttribute('open')).toBe(true)
+
+    bitir(new Response(null, { status: 500 }))
+    expect(await within(gorunum).findByTestId('lead-anonymize-failed')).toBeTruthy()
+    // BULGU-6 — tek uyarı: görünüm açıkken hata yalnız görünümde, sayfada ikinci uyarı yok.
+    expect(screen.queryByTestId('lead-anonymize-page-failed')).toBeNull()
+    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    const onay = within(gorunum).getByTestId('lead-anonymize-confirm')
+    await waitFor(() => expect(onay.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(onay)
+    await waitFor(() => expect(silmeCagrisi).toBe(2))
+  })
+
+  it('0033 QA 2 BULGU-6: istek sürerken görünüm cancel olmadan kapanırsa (Chromium ikinci Esc) geciken 500 sayfada tek uyarı olarak görünür; düğme görünümü yeniden açar, uyarı kalkar ve istek yinelenir', async () => {
+    silmeKur({ status: 204 })
+    let gorunum = await gorunumuAc()
+    let bitir: (yanit: Response) => void = () => {}
+    let silmeCagrisi = 0
+    const asil = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((girdi: RequestInfo | URL, ayar?: RequestInit) => {
+        if (String(girdi).endsWith('/anonymize')) {
+          silmeCagrisi += 1
+          return new Promise<Response>((coz) => {
+            bitir = coz
+          })
+        }
+        return asil(girdi, ayar)
+      }),
+    )
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    await waitFor(() =>
+      expect(within(gorunum).getByTestId('lead-anonymize-confirm').textContent).toBe('Siliniyor…'),
+    )
+
+    // Chromium'un CloseWatcher korumasında ikinci Esc `cancel` üretmeden `close` eder.
+    ;(gorunum as HTMLDialogElement).close()
+    await waitFor(() => expect(gorunum.hasAttribute('open')).toBe(false))
+
+    bitir(new Response(null, { status: 500 }))
+    const uyari = await screen.findByTestId('lead-anonymize-page-failed')
+    expect(uyari.getAttribute('role')).toBe('alert')
+    expect(uyari.textContent).toBe('Silinemedi. Yeniden deneyin.')
+    expect(within(gorunum).queryByTestId('lead-anonymize-failed')).toBeNull()
+    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1)
+
+    gorunum = await gorunumuAc()
+    expect(screen.queryByTestId('lead-anonymize-page-failed')).toBeNull()
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    await waitFor(() => expect(silmeCagrisi).toBe(2))
+  })
+
+  it('0033 QA 2 BULGU-3: istek yokken Esc görünümü kapatır ve durum eşitlenir; düğme görünümü yeniden açar', async () => {
+    silmeKur({ status: 204 })
+    let gorunum = await gorunumuAc()
+    const iptal = new Event('cancel', { cancelable: true })
+    gorunum.dispatchEvent(iptal)
+    expect(iptal.defaultPrevented).toBe(false)
+    ;(gorunum as HTMLDialogElement).close()
+    await waitFor(() => expect(gorunum.hasAttribute('open')).toBe(false))
+    gorunum = await gorunumuAc()
+    expect(gorunum.hasAttribute('open')).toBe(true)
+  })
+
+  it("0033/AC-45: silme ucunun 401'i → 0032 D17 oturum düştü yolu (bulunulan adrese tam gezinme)", async () => {
+    silmeKur({ status: 401, body: { errorCode: 'identity.no_session' } })
+    const assign = vi.mocked(window.location.assign)
+    const gorunum = await gorunumuAc()
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(`/admin/leads/${L1}`))
+  })
+
+  it('0033/AC-76: silme ucu 403 → görünüm kapanmaz, istek yinelenmez; detay ve me yeniden okunur; rol düşmüşse düğme kaybolur ve "yetkiniz yok"; detay 200 iken admin-no-access yok', async () => {
+    let meSayisi = 0
+    silmeKur(
+      { status: 403 },
+      {
+        '/api/admin/me': () => {
+          meSayisi += 1
+          return { status: 200, body: oturum(meSayisi === 1 ? 'manager' : 'sales_advisor') }
+        },
+      },
+    )
+    const gorunum = await gorunumuAc()
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    expect((await within(gorunum).findByTestId('lead-anonymize-forbidden')).textContent).toBe(
+      'Bu işlem için yetkiniz yok',
+    )
+    await waitFor(() => expect(screen.queryByTestId('lead-anonymize')).toBeNull())
+    expect(gorunum.hasAttribute('open')).toBe(true)
+    expect(screen.getByTestId('lead-anonymize-note-forbidden')).toBeTruthy()
+    expect(screen.queryByTestId('admin-no-access')).toBeNull()
+    expect(silmeIstekleri()).toBe(1)
+    expect(detayIstekleri()).toBe(2)
+    expect(meSayisi).toBe(2)
+  })
+
+  it('0033/AC-76: silme 403 sonrası detay okuması 403 → admin-no-access', async () => {
+    let detaySayisi = 0
+    silmeKur(
+      { status: 403 },
+      {
+        [`/api/admin/leads/${L1}`]: () => {
+          detaySayisi += 1
+          return detaySayisi === 1 ? { status: 200, body: detay() } : { status: 403 }
+        },
+      },
+    )
+    const gorunum = await gorunumuAc()
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    expect(await screen.findByTestId('admin-no-access')).toBeTruthy()
+  })
+
+  it('0033/AC-77: köken reddi (403 identity.no_session) → location.assign çağrılmaz, görünüm açık, "Silinemedi. Yeniden deneyin."', async () => {
+    silmeKur({ status: 403, body: { errorCode: 'identity.no_session' } })
+    const assign = vi.mocked(window.location.assign)
+    const gorunum = await gorunumuAc()
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    expect(await within(gorunum).findByTestId('lead-anonymize-failed')).toBeTruthy()
+    expect(assign).not.toHaveBeenCalled()
+    expect(gorunum.hasAttribute('open')).toBe(true)
+  })
+})
+
+describe('0033 D6 — aynı iletişimle bırakılmış talepler', () => {
+  const L2 = '0192c000-0000-7000-8000-0000000000l2'
+
+  it('0033/AC-46: bölüm listelenir; her satır tarih, tip, araç adı ve detay bağlantısı; satırda ad yok', async () => {
+    await detayAc({
+      relatedLeads: [
+        {
+          id: L2,
+          type: 'call_back',
+          capturedAt: '2026-11-20T08:00:00Z',
+          vehicleModelName: 'Fiat Egea',
+        },
+      ],
+    })
+    const bolum = await screen.findByTestId('lead-related')
+    expect(bolum.textContent).toContain('Aynı e-posta ya da telefonla bırakılmış diğer talepler')
+    const satirBag = within(bolum).getByTestId(`lead-related-${L2}`)
+    expect(satirBag.getAttribute('href')).toBe(`/admin/leads/${L2}`)
+    expect(satirBag.textContent).toContain('Fiat Egea')
+    expect(satirBag.textContent).toContain('Geri arama')
+    expect(satirBag.textContent).toMatch(/20\.11\.2026/)
+    expect(bolum.textContent).not.toContain('Ayşe Yılmaz')
+  })
+
+  it("0033/AC-46: liste boşsa bölüm DOM'da yok", async () => {
+    await detayAc()
+    await screen.findByTestId('lead-detail')
+    expect(screen.queryByTestId('lead-related')).toBeNull()
   })
 })

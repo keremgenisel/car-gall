@@ -785,5 +785,18 @@
   "admin.dashboard.leads.newsletter.active": "Etkin abone",
   "admin.dashboard.leads.newsletter.pending": "Teyit bekleyen",
   "admin.dashboard.leads.newsletter.error": "Bülten sayıları getirilemedi",
-  "leads.type.trade_in": "Takas"
+  "leads.type.trade_in": "Takas",
+  "leads.anonymize.button": "Kişisel bilgileri sil",
+  "leads.anonymize.title": "Kişisel bilgiler silinsin mi?",
+  "leads.anonymize.removed": "Silinecekler: ad, telefon, e-posta ve mesaj.",
+  "leads.anonymize.kept": "Kalacaklar: araç, şube ve tarih.",
+  "leads.anonymize.irreversible": "Bu işlem geri alınamaz.",
+  "leads.anonymize.cancel": "Vazgeç",
+  "leads.anonymize.confirm": "Kişisel bilgileri sil",
+  "leads.anonymize.submitting": "Siliniyor…",
+  "leads.anonymize.deletedOn": "{date} tarihinde silindi",
+  "leads.anonymize.already": "Bu talebin bilgileri zaten silinmiş",
+  "leads.anonymize.forbidden": "Bu işlem için yetkiniz yok",
+  "leads.anonymize.failed": "Silinemedi. Yeniden deneyin.",
+  "leads.related.title": "Aynı e-posta ya da telefonla bırakılmış diğer talepler"
 }

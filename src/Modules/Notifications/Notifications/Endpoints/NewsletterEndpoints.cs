@@ -10,10 +10,18 @@ using Microsoft.AspNetCore.Routing;
 namespace CarGallery.Modules.Notifications.Endpoints;
 
 /// <summary>Abone olma isteğinin gövdesi. Dil gövdede açıkça gelir (**D14**).</summary>
-internal sealed record SubscribeRequest(string? Email, string? Locale);
+internal sealed record SubscribeRequest(string? Email, string? Locale)
+{
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "SubscribeRequest [gizli]";
+}
 
 /// <summary>Teyit ve çıkış isteğinin gövdesi: bağlantıdaki anahtar (**D26**).</summary>
-internal sealed record NewsletterTokenRequest(string? Token);
+internal sealed record NewsletterTokenRequest(string? Token)
+{
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "NewsletterTokenRequest [gizli]";
+}
 
 /// <summary>
 /// **D5** — abone olma isteğinin TEK cevabı: dört durumun dördünde de aynı gövde (AC-16).
@@ -21,11 +29,18 @@ internal sealed record NewsletterTokenRequest(string? Token);
 /// </summary>
 internal sealed record SubscribeResponse(string Status)
 {
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "SubscribeResponse [gizli]";
+
     internal static readonly SubscribeResponse Accepted = new("accepted");
 }
 
 /// <summary>Teyit ve çıkışın başarı gövdesi.</summary>
-internal sealed record NewsletterLinkResponse(string Status);
+internal sealed record NewsletterLinkResponse(string Status)
+{
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "NewsletterLinkResponse [gizli]";
+}
 
 /// <summary>
 /// `0018` — `Notifications`'ın İLK public ucu (**D20**). Endpoint gövdesi incedir: bağlama,

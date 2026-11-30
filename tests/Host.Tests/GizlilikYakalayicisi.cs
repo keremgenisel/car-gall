@@ -40,7 +40,11 @@ internal sealed class GizlilikYakalayicisi : ILoggerProvider, ISupportExternalSc
     /// kapsamının <c>RequestPath</c> değeri çıkarılmıştır: yol yalnız kimlik taşır (C11) ve ASP.NET Core onu her kaydın
     /// kapsamına yazar (AC-105, AP-08).
     /// </summary>
-    internal sealed record Kayit(LogLevel Seviye, string Kategori, EventId Olay, string Metin, string YolsuzMetin);
+    internal sealed record Kayit(LogLevel Seviye, string Kategori, EventId Olay, string Metin, string YolsuzMetin)
+    {
+        /// <summary>`0033` AC-18 — yapılandırılmış alanların adları (<c>{OriginalFormat}</c> hariç).</summary>
+        internal IReadOnlyList<string> Anahtarlar { get; init; } = [];
+    }
 
     internal static string Cevir(object? deger, int derinlik = 0)
     {
@@ -85,7 +89,10 @@ internal sealed class GizlilikYakalayicisi : ILoggerProvider, ISupportExternalSc
             string kapsamMetni = kapsam.ToString();
             string yolsuz = System.Text.RegularExpressions.Regex.Replace(
                 kapsamMetni, @"RequestPath[=:]\S+", "RequestPath=…", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
-            yakalayici.Kayitlar.Enqueue(new Kayit(logLevel, kategori, eventId, govde + kapsamMetni, govde + yolsuz));
+            string[] anahtarlar = state is IEnumerable<KeyValuePair<string, object?>> ciftler
+                ? [.. ciftler.Select(cift => cift.Key).Where(anahtar => anahtar != "{OriginalFormat}")]
+                : [];
+            yakalayici.Kayitlar.Enqueue(new Kayit(logLevel, kategori, eventId, govde + kapsamMetni, govde + yolsuz) { Anahtarlar = anahtarlar });
         }
     }
 }

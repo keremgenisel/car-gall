@@ -1,11 +1,12 @@
 import type { AppLocale } from '../lib/locale'
-import { getJson } from './client'
+import { getJson, sendJson } from './client'
 import type { MoneyView } from '../i18n/format'
 import type { PagedResult } from './types'
 
 /**
- * `0032` — panelin talep okumaları ve Pano'nun bülten sayıları. Yalnız `GET`. Sorgu dizesi yalnız `page` taşır
- * (D23, AC-96): kişisel bir değer adres satırına, tarayıcı geçmişine ya da erişim günlüğüne girmez.
+ * `0032` — panelin talep okumaları ve Pano'nun bülten sayıları. Sorgu dizesi yalnız `page` taşır (D23, AC-96):
+ * kişisel bir değer adres satırına, tarayıcı geçmişine ya da erişim günlüğüne girmez. `0033` D1 — tek yazma isteği
+ * kişisel bilgileri silmedir; adres yalnız talep kimliğini taşır, gövde yok (C5).
  */
 
 const LEADS = '/api/admin/leads'
@@ -44,7 +45,18 @@ export interface LeadVehicle {
   readonly price: MoneyView | null
 }
 
-/** `0032` D5 — detay. */
+/**
+ * `0033` D6 — aynı e-posta ya da telefonla bırakılmış diğer talep: TAM OLARAK bu dört alan. Ad ve iletişim yok;
+ * eşleşme sunucuda yapılır (D21).
+ */
+export interface LeadRelatedItem {
+  readonly id: string
+  readonly type: string
+  readonly capturedAt: string
+  readonly vehicleModelName: string
+}
+
+/** `0032` D5 — detay; `0033` D6 — silme anı ve ilgili talepler. */
 export interface LeadDetail {
   readonly id: string
   readonly type: string
@@ -57,6 +69,8 @@ export interface LeadDetail {
   readonly contact: LeadContact
   readonly isAnonymized: boolean
   readonly vehicle: LeadVehicle
+  readonly anonymizedAt: string | null
+  readonly relatedLeads: readonly LeadRelatedItem[]
 }
 
 /** `0032` D8 — bülten sayıları. */
@@ -84,6 +98,21 @@ export function fetchLead(
   signal?: AbortSignal,
 ): Promise<LeadDetail> {
   return getJson<LeadDetail>(`${LEADS}/${encodeURIComponent(id)}`, locale, signal)
+}
+
+/** `0033` D1 — kişisel bilgileri siler. Gövdesiz `POST`; başarıda `204`. */
+export async function anonymizeLead(
+  id: string,
+  locale: AppLocale,
+  signal?: AbortSignal,
+): Promise<void> {
+  await sendJson<never>(
+    'POST',
+    `${LEADS}/${encodeURIComponent(id)}/anonymize`,
+    undefined,
+    locale,
+    signal,
+  )
 }
 
 /** D24 — parametresiz (AC-74: sorgu dizesi boş). */

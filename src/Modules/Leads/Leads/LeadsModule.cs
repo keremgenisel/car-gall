@@ -64,6 +64,7 @@ public static class LeadsModule
         services.AddScoped<CaptureLead>();
         // `0032` D4, D5, D24 — panelin okuma yüzeyi.
         services.AddScoped<Application.Admin.LeadAdminQueries>();
+        services.AddScoped<Application.Admin.AnonymizeLead>();
 
         // Dağıtıcı modülün kendi kaydıdır: outbox tablosu bu modülün şemasındadır ve onu
         // okuyan da bu modülün DbContext'idir. Bugün abonesi yok (X3) — dağıtıcı yine de

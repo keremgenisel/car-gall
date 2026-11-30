@@ -13,6 +13,9 @@ namespace CarGallery.Modules.Notifications.Application.Newsletter;
 /// <summary>Kurulan ileti ya da kurulamamasının sınıfı ve kodu.</summary>
 internal sealed record Composition(OutboundMessage? Message, SendFailureKind? Failure, string? FailureCode)
 {
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "Composition [gizli]";
+
     internal static Composition Ready(OutboundMessage message) => new(message, null, null);
 
     internal static Composition Permanent(string code) => new(null, SendFailureKind.Permanent, code);

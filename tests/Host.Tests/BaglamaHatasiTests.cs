@@ -288,7 +288,7 @@ public sealed class BaglamaHatasiTests(BaglamaOrtami ortam) : IClassFixture<Bagl
 /// Host'u, paylaşılan sabit saat (ikinci adım kodu her girişte ileri giden bir anda; `0027` dersi) ve
 /// her Host'ta bir Yönetici istemcisi. Bir şube ve bir içerik sayfası açılır.
 /// </summary>
-public sealed class BaglamaOrtami : IAsyncLifetime
+public class BaglamaOrtami : IAsyncLifetime
 {
     internal const string Subeler = $"{AdminSurface.RoutePrefix}/branches";
     private const string CalisanParola = "calisan-parolasi-1";
@@ -546,7 +546,55 @@ public sealed class BaglamaOrtami : IAsyncLifetime
 
     private readonly Dictionary<WebApplicationFactory<Program>, Gunluk> Gunlukler = [];
 
-    private WebApplicationFactory<Program> Fabrika(string ortam, bool kestrel = false, Action<IWebHostBuilder>? ek = null, bool tumKategoriler = true)
+    /// <summary>
+    /// `0033` P5 — her Host'un arka plan hizmetlerine son söz. Temel ortam dokunmaz; <see cref="SessizKuyrukOrtami"/>
+    /// Leads'in outbox dağıtıcısını ve bildirim kuyruğunu kaldırır. <paramref name="acik"/> o Host'ta açık kalacakları
+    /// söyler (<see cref="ArkaPlanliHost"/>).
+    /// </summary>
+    private protected virtual void HostuYapilandir(IWebHostBuilder builder, ArkaPlan acik)
+    {
+    }
+
+    /// <summary>`0033` P5 — bir Host'ta açık kalacak arka plan hizmetleri.</summary>
+    [Flags]
+    internal enum ArkaPlan
+    {
+        Yok = 0,
+        LeadsOutbox = 1,
+        BildirimKuyrugu = 2,
+    }
+
+    /// <summary>
+    /// `0033` P5 — verilen arka plan hizmetleri AÇIK bir Production Host; yakalayıcı ve ek ayarla. Host hemen başlar
+    /// (hizmetler koşmaya başlar). Çağıran onu kendi testinin sonunda bırakır: açık kalan bir dağıtıcı sınıftaki başka
+    /// bir testin kuyruğunu işletirdi.
+    /// </summary>
+    internal WebApplicationFactory<Program> ArkaPlanliHost(
+        ArkaPlan acik,
+        Microsoft.Extensions.Logging.ILoggerProvider? yakalayici = null,
+        Action<IWebHostBuilder>? ek = null)
+    {
+        WebApplicationFactory<Program> fabrika = Fabrika(
+            "Production",
+            ek: builder =>
+            {
+                if (yakalayici is not null)
+                {
+                    builder.UseSetting("Logging:LogLevel:CarGallery", "Trace");
+                    builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Trace");
+                    builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Information");
+                    builder.ConfigureLogging(logging => logging.AddProvider(yakalayici));
+                }
+
+                ek?.Invoke(builder);
+            },
+            tumKategoriler: yakalayici is null,
+            arkaPlan: acik);
+        _ = fabrika.Services;
+        return fabrika;
+    }
+
+    private WebApplicationFactory<Program> Fabrika(string ortam, bool kestrel = false, Action<IWebHostBuilder>? ek = null, bool tumKategoriler = true, ArkaPlan arkaPlan = ArkaPlan.Yok)
     {
         Gunluk gunluk = new();
         WebApplicationFactory<Program> fabrika = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -558,6 +606,7 @@ public sealed class BaglamaOrtami : IAsyncLifetime
             NotificationsTestSettings.Apply(builder);
             MediaTestSettings.Apply(builder);
             ek?.Invoke(builder);
+            HostuYapilandir(builder, arkaPlan);
 
             // AC-54 — yakalayıcıya özgü Trace kuralı uygulamanın kategori kurallarını ezer (bütün kategoriler).
             // Operatör senaryosunda bu kural YOK: uygulamanın kendi filtreleri ölçülür.
@@ -653,5 +702,48 @@ public sealed class BaglamaOrtami : IAsyncLifetime
                 gunluk.Kuyruk.Enqueue(metin.ToString());
             }
         }
+    }
+}
+
+/// <summary>
+/// `0033` P5 — Leads'in outbox dağıtıcısı ve bildirim kuyruğu BÜTÜN Host'larda kapalı ortam (ayrı konteyner).
+/// `0032` S17 dersi: aynı veritabanını paylaşan her Host dağıtır, "kuyruk işletilmeden sil" sırası başka türlü yarışa
+/// açıktır. Kuyruğu test, hizmetleri açık bir Host başlatarak işletir (<see cref="BaglamaOrtami.ArkaPlanliHost"/>).
+///
+/// <para>Kaldırma yalnız test Host'unda, <c>ConfigureTestServices</c> ile; <c>src</c> değişmez. Her hizmet tam bir kez
+/// bulunup kaldırılmalı: bulunamazsa (kayıt biçimi değişti) Host kurulumu düşer, kapalı sanılan hizmet sessizce açık
+/// kalmaz.</para>
+/// </summary>
+public sealed class SessizKuyrukOrtami : BaglamaOrtami
+{
+    private protected override void HostuYapilandir(IWebHostBuilder builder, ArkaPlan acik) =>
+        builder.ConfigureTestServices(services =>
+        {
+            if (!acik.HasFlag(ArkaPlan.LeadsOutbox))
+            {
+                Kaldir(services, tur => tur.IsGenericType
+                    && tur.Name == "OutboxDispatcherHostedService`1"
+                    && tur.GetGenericArguments()[0].Name == "LeadsDbContext");
+            }
+
+            if (!acik.HasFlag(ArkaPlan.BildirimKuyrugu))
+            {
+                Kaldir(services, tur => tur.Name == "NotificationQueueHostedService");
+            }
+        });
+
+    private static void Kaldir(IServiceCollection services, Func<Type, bool> secici)
+    {
+        ServiceDescriptor[] bulunan =
+        [
+            .. services.Where(tanim => tanim.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                && tanim.ImplementationFactory?.Method.ReturnType is { } tur && secici(tur)),
+        ];
+        if (bulunan.Length != 1)
+        {
+            throw new InvalidOperationException($"Arka plan hizmeti tam bir kez bulunmalıydı; bulunan: {bulunan.Length}.");
+        }
+
+        services.Remove(bulunan[0]);
     }
 }

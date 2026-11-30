@@ -3,7 +3,11 @@ using CarGallery.Modules.Notifications.Domain;
 namespace CarGallery.Modules.Notifications.Application;
 
 /// <summary>Gönderilecek mesaj. Alıcı adresi BURADA taşınır, kayıtta değil (C5).</summary>
-internal sealed record OutboundMessage(string Recipient, string Subject, string Body);
+internal sealed record OutboundMessage(string Recipient, string Subject, string Body)
+{
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "OutboundMessage [gizli]";
+}
 
 /// <summary>
 /// Gönderim sonucu ve hatanın SINIFI (R11).
@@ -14,6 +18,9 @@ internal sealed record OutboundMessage(string Recipient, string Subject, string 
 /// </summary>
 internal sealed record SendResult(SendFailureKind? Failure, string? Code)
 {
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "SendResult [gizli]";
+
     internal static SendResult Success() => new(null, null);
 
     internal static SendResult Transient(string code) => new(SendFailureKind.Transient, code);

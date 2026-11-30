@@ -58,6 +58,8 @@ describe('AC-29: hiçbir locale de ham çeviri anahtarı görünmez', () => {
           question: 'Takas?',
           // 0016b — galeri sayacı ve alt şablonu; harita listesinin satırı.
           index: 1,
+          // 0033 — talebin silindiği tarih.
+          date: '30.11.2026',
           part: 'Tavan',
           state: 'boyalı',
           // 0008 — onay metinleri personelin adını taşıyor (AC-5).

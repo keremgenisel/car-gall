@@ -12,7 +12,11 @@ internal sealed record SubscribeCommand(
     string? Email,
     string? Locale,
     /// <summary>Geçerli istek bütçesini bölen OPAK anahtar (bugün IP). Kalıcı kayda girmez (AC-15).</summary>
-    string ClientKey);
+    string ClientKey)
+{
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "SubscribeCommand [gizli]";
+}
 
 /// <summary>
 /// `0018` R1 · R7 · R13 · R19 — abone olma.

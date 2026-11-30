@@ -24,11 +24,13 @@ internal static class LeadProblems
     /// </summary>
     internal static JsonHttpResult<Dictionary<string, object?>> From(Error error)
     {
-        // `0032` D10 — `lead.not_found` → `404`; geri kalan eşleme değişmedi.
+        // `0032` D10 — `lead.not_found` → `404`; `0033` D1 — `lead.already_anonymized` → `409`. Geri kalan eşleme
+        // değişmedi.
         int status = error.Code switch
         {
             LeadErrors.RateLimited => StatusCodes.Status429TooManyRequests,
             LeadErrors.NotFound => StatusCodes.Status404NotFound,
+            LeadErrors.AlreadyAnonymized => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status422UnprocessableEntity,
         };
 

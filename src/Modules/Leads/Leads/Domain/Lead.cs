@@ -102,6 +102,12 @@ internal sealed class Lead : AggregateRoot<LeadId>
 
     internal DateTimeOffset CapturedAt { get; private set; }
 
+    /// <summary>`0033` D2, D3 — kişisel bilgilerin silindiği an; silinmemiş talepte <c>null</c>. Eşzamanlılık belirteci (D4).</summary>
+    internal DateTimeOffset? AnonymizedAt { get; private set; }
+
+    /// <summary>`0033` D2, D3 — silen personelin kimliği (Identity'ye SOFT referans; foreign key yok).</summary>
+    internal Guid? AnonymizedByStaffId { get; private set; }
+
     /// <summary>
     /// R12/AC-8 — oluşan talep `Yeni` durumundadır. Takas TANINIR ama bu spec'te KABUL
     /// EDİLMEZ (R3, AC-10, Karar D3): ayrımı burada yapmak, tanınmayan bir tiple tanınan
@@ -151,15 +157,33 @@ internal sealed class Lead : AggregateRoot<LeadId>
     }
 
     /// <summary>
-    /// R13/AC-29, docs/domain.md **L6** — kişisel alanlar boşaltılır; KAYIT SİLİNMEZ ve
-    /// istatistiksel alanları (tip, şube, locale, tarih, anlık görüntü) bozulmadan kalır.
+    /// R13/AC-29, docs/domain.md **L6**, `0033` D2 — kişisel alanlar boşaltılır; KAYIT SİLİNMEZ ve istatistiksel
+    /// alanları (tip, durum, şube, locale, tarih, anlık görüntü, izin, aydınlatma metni) bozulmadan kalır. Kimin ve
+    /// ne zaman sildiği agregatın içinde yazılır: kayıt silmeden ayrı düşemez.
     ///
-    /// Bu eylemi çalıştıracak bir yönetim yüzeyi bu spec'te YOKTUR (X4). Yetenek yine de
-    /// burada, çünkü R13 verinin anonimleştirilebilir BİÇİMDE durmasını istiyor ve
-    /// AC-29 bunu "boşaltıldığında" diye ölçüyor — ölçülebilmesi için yapılabilir olması
-    /// gerekir.
+    /// <para>Zaten silinmişse (<see cref="AnonymizedAt"/> dolu ya da iletişim zaten boş: D3'ten önce elle
+    /// boşaltılmış satır) <c>lead.already_anonymized</c> döner ve hiçbir alan değişmez (AC-2, AC-5). Alan olayı ve
+    /// entegrasyon olayı YOK (C2, D7): Notifications alıcıyı kaynaktan okur, kaynak boşalınca ileti kendiliğinden
+    /// düşer.</para>
     /// </summary>
-    internal void Anonymize() => Contact = Contact.Erase();
+    /// <exception cref="ArgumentException"><paramref name="staffId"/> boş kılavuz (AC-4).</exception>
+    internal Result Anonymize(Guid staffId, DateTimeOffset now)
+    {
+        if (staffId == Guid.Empty)
+        {
+            throw new ArgumentException("Silen personelin kimliği boş olamaz.", nameof(staffId));
+        }
+
+        if (AnonymizedAt is not null || Contact.IsErased())
+        {
+            return Result.Failure(new Error(LeadErrors.AlreadyAnonymized));
+        }
+
+        Contact = Contact.Erase();
+        AnonymizedAt = now;
+        AnonymizedByStaffId = staffId;
+        return Result.Success();
+    }
 
     internal bool IsAnonymized() => Contact.IsErased();
 }
