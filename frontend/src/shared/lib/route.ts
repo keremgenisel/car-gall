@@ -337,12 +337,12 @@ export function brandEditPath(brandId: string): string {
   return `/${ADMIN_SEGMENT}/brands/${encodeURIComponent(brandId)}`
 }
 
-/** Düzenleme adresi (D29). Listeye dönüş `adminPath('vehicles')`. */
 /** `0032` D13 — talep detayının panel adresi. */
 export function leadDetailPath(leadId: string): string {
   return `/${ADMIN_SEGMENT}/leads/${encodeURIComponent(leadId)}`
 }
 
+/** Düzenleme adresi (D29). Listeye dönüş `adminPath('vehicles')`. */
 export function vehicleEditPath(vehicleId: string): string {
   return `/${ADMIN_SEGMENT}/vehicles/${encodeURIComponent(vehicleId)}`
 }

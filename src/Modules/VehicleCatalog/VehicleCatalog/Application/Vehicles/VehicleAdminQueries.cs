@@ -51,12 +51,15 @@ internal sealed partial class VehicleAdminQueries(
                 .OrderByDescending(vehicle => vehicle.UpdatedAt)
                 .ThenByDescending(vehicle => vehicle.Id);
 
-        List<Vehicle> vehicles = await sirali
-            .AsNoTracking()
-            .Include(vehicle => vehicle.OptionalFieldValues)
-            .Skip(request.Skip)
-            .Take(request.PageSize)
-            .ToListAsync(cancellationToken);
+        // QA 2 BULGU-3 — sonun ötesi sorgusuz boş: `Skip` `long` ve toplamdan küçükse `int`'e sığar.
+        List<Vehicle> vehicles = request.Skip >= totalCount
+            ? []
+            : await sirali
+                .AsNoTracking()
+                .Include(vehicle => vehicle.OptionalFieldValues)
+                .Skip((int)request.Skip)
+                .Take(request.PageSize)
+                .ToListAsync(cancellationToken);
 
         IReadOnlyList<VehicleAdminListItemDto> items = vehicles.Count == 0
             ? []

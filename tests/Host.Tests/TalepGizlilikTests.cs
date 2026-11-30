@@ -27,50 +27,74 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
     private const string Talepler = $"{AdminSurface.RoutePrefix}/leads";
     private const string Parola = "gizlilik-parolasi-1";
 
-    [Fact(DisplayName = "0032/AC-39, AC-40, AC-42, AC-105 (işaret), AC-109: işaretli talep bırakılır, panelin bütün okumaları yapılır; hiçbir kayıt işaret taşımaz; detail_viewed ve EF komutu görünür; üretim filtreleri korunur")]
+    [Fact(DisplayName = "0032/AC-39, AC-40, AC-42, AC-105 (işaret), AC-109: işaretli talep bırakılır (ve reddedilir), Yönetici ve danışman bütün okumaları yapar (ilansız talep dâhil); hiçbir kayıt ve konsol çıktısı işaret çekirdeğini taşımaz; detail_viewed ve EF komutu görünür; üretim filtreleri korunur")]
     public async Task Akis_IsaretSizmaz()
     {
         GizlilikYakalayicisi yakalayici = new();
         (HttpClient yonetici, HttpClient ziyaretci, IServiceProvider _) = await ortam.GizlilikHostuAsync(yakalayici);
-
         Isaretler isaret = Isaretler.Yeni();
+
+        // QA 2 Q6, Q7 — konsola doğrudan yazım ve ayrı konsol günlükçüsü de ölçülür.
+        using KonsolYakalayici konsol = new();
+
         Guid talep = await TalepBirakAsync(yonetici, ziyaretci, isaret);
+        // QA 2 Q11 — talep bırakmanın hata dalı: aynı işaretlerle reddedilen istek.
+        HttpStatusCode reddedilen = await ReddedilenTalepAsync(yonetici, ziyaretci, isaret);
         await DagitimBitsinAsync(talep);
+        // QA 2 Q10 — aracı bulunamayan detay dalı: ilanı olmayan, işaretli talep.
+        Guid ilansiz = await TalepVerisi.YazAsync(ortam.Baglanti, ortam.SubeId, iletisim: (isaret.Ad, isaret.Telefon, isaret.Eposta, isaret.Mesaj));
 
         // Durum kodları SONRA ölçülür: sabotaj bir isteği 500'e düşürse de (S15) kırmızının nedeni sızıntı olmalı.
         HttpStatusCode liste = (await yonetici.GetAsync(Adres(Talepler))).StatusCode;
         HttpStatusCode son = (await yonetici.GetAsync(Adres($"{Talepler}/recent"))).StatusCode;
         HttpResponseMessage detay = await yonetici.GetAsync(Adres($"{Talepler}/{talep}"));
         string detayGovdesi = await detay.Content.ReadAsStringAsync();
+        HttpStatusCode ilansizDetay = (await yonetici.GetAsync(Adres($"{Talepler}/{ilansiz}"))).StatusCode;
         HttpStatusCode tanimsiz = (await yonetici.GetAsync(Adres($"{Talepler}?q={isaret.Sorgu}"))).StatusCode;
         HttpStatusCode isaretliKimlik = (await yonetici.GetAsync(Adres($"{Talepler}/{isaret.Kimlik}"))).StatusCode;
 
+        // QA 2 Q16 — Satış Danışmanının dalı.
+        HttpClient danisman = await PersonelAsync(yonetici, ziyaretci, "sales_advisor");
+        HttpStatusCode danismanListe = (await danisman.GetAsync(Adres(Talepler))).StatusCode;
+        HttpStatusCode danismanDetay = (await danisman.GetAsync(Adres($"{Talepler}/{talep}"))).StatusCode;
+        HttpStatusCode danismanIlansiz = (await danisman.GetAsync(Adres($"{Talepler}/{ilansiz}"))).StatusCode;
+
+        // QA 2 Q9 — gecikmeli arka plan yazımı ve konsol günlükçüsünün kuyruğu boşalsın.
+        await Task.Delay(TimeSpan.FromSeconds(4));
+        string konsolMetni = konsol.Metin();
+
         GizlilikYakalayicisi.Kayit[] kayitlar = [.. yakalayici.Kayitlar];
 
-        // AC-39 — hiçbir kayıt işaret taşımaz.
-        // Kişisel işaretler ve sorgu işareti HİÇBİR yüzde (kapsamlar dâhil) geçmez. Kimlik işareti yalnız istek
-        // kapsamının RequestPath'inde geçebilir (AC-105, AP-08): yol kimlik taşır, kişisel veri değil (C11).
+        // AC-39 — işaret çekirdeği hiçbir yüzde geçmez (QA 2 BULGU-1: büyük/küçük harf, URL ve JSON çözülmüş biçim,
+        // yalnız rakamlara indirgenmiş telefon). Kimlik işaretinin ayrı çekirdeği yalnız RequestPath kapsamında
+        // geçebilir (AC-105, AP-08).
         string[] sizan =
         [
-            .. kayitlar.Where(kayit => isaret.Kisisel.Any(deger => kayit.Metin.Contains(deger, StringComparison.Ordinal))
-                    || kayit.YolsuzMetin.Contains(isaret.Kimlik, StringComparison.Ordinal))
-                .Select(kayit => kayit.Metin),
+            .. kayitlar.Where(kayit => isaret.Sizar(kayit.Metin) || isaret.KimlikSizar(kayit.YolsuzMetin)).Select(kayit => kayit.Metin),
+            .. ortam.TumKayitlar().Where(isaret.Sizar),
+            .. (isaret.Sizar(konsolMetni) || isaret.KimlikSizar(konsolMetni) ? [$"konsol: {konsolMetni}"] : Array.Empty<string>()),
         ];
-        // S17 — arka plan işi ortamın başka bir Host'unda koşmuş olabilir: kişisel işaretler oraya da girmez.
-        string[] baskaHost = [.. ortam.TumKayitlar().Where(kayit => isaret.Kisisel.Any(deger => kayit.Contains(deger, StringComparison.Ordinal)))];
-        Assert.True(sizan.Length == 0 && baskaHost.Length == 0, string.Join("\n---\n", sizan.Concat(baskaHost)));
+        Assert.True(sizan.Length == 0, string.Join("\n---\n", sizan));
 
         Assert.Equal(
-            (HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity, HttpStatusCode.NotFound),
-            (liste, son, detay.StatusCode, tanimsiz, isaretliKimlik));
+            (HttpStatusCode.UnprocessableEntity, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity, HttpStatusCode.NotFound),
+            (reddedilen, liste, son, detay.StatusCode, ilansizDetay, tanimsiz, isaretliKimlik));
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK), (danismanListe, danismanDetay, danismanIlansiz));
         Assert.Contains(isaret.Eposta, detayGovdesi, StringComparison.Ordinal);
 
         // AC-40 / AC-42 — pozitif kontrol: aynı yakalayıcı erişim kaydını ve EF komutunu görüyor.
-        GizlilikYakalayicisi.Kayit erisim = Assert.Single(kayitlar, kayit => kayit.Olay.Name == "lead.detail_viewed");
+        string yoneticiKimligi = (await YoneticiKimligiAsync()).ToString();
+        GizlilikYakalayicisi.Kayit erisim = Assert.Single(
+            kayitlar,
+            kayit => kayit.Olay.Name == "lead.detail_viewed" && kayit.Metin.Contains($"LeadId={talep}", StringComparison.Ordinal)
+                && kayit.Metin.Contains($"StaffId={yoneticiKimligi}", StringComparison.Ordinal));
         Assert.Equal(LogLevel.Information, erisim.Seviye);
-        Assert.Contains($"LeadId={talep}", erisim.Metin, StringComparison.Ordinal);
-        Assert.Contains($"StaffId={await YoneticiKimligiAsync()}", erisim.Metin, StringComparison.Ordinal);
         Assert.Contains(kayitlar, kayit => kayit.Kategori == "Microsoft.EntityFrameworkCore.Database.Command");
+        // Pozitif kontrol (QA 2): ölçü normalleştirilmiş biçimleri görüyor.
+        Assert.True(isaret.Sizar(isaret.Eposta.ToUpperInvariant()));
+        Assert.True(isaret.Sizar(Uri.EscapeDataString(isaret.Eposta)));
+        Assert.True(isaret.Sizar(System.Text.Json.JsonSerializer.Serialize(new { isaret.Telefon })));
+        Assert.True(isaret.Sizar("+90 " + string.Join(' ', isaret.Telefon[3..].Chunk(3).Select(parca => new string(parca)))));
 
         // AC-109 — üretim kuralları korunuyor.
         Assert.DoesNotContain(kayitlar, kayit => kayit.Kategori == "Microsoft.AspNetCore.Hosting.Diagnostics");
@@ -107,22 +131,116 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
 
     // ---------------------------------------------------------------- yardımcılar
 
-    /// <summary>Benzersiz işaretler: ad, telefon, e-posta, mesaj, sorgu değeri ve detay kimliği.</summary>
-    internal sealed record Isaretler(string Ad, string Telefon, string Eposta, string Mesaj, string Sorgu, string Kimlik)
+    /// <summary>
+    /// QA 2 BULGU-1 — işaretler ORTAK bir rastgele çekirdek taşır; ölçü çekirdeği arar. Bu yüzden büyük harfe çevrilmiş,
+    /// URL ya da JSON kodlanmış, bölünmüş (soyad, e-postanın yerel kısmı, mesajın başı) değerler de yakalanır. Telefon
+    /// rakam olduğu için ayrıca yalnız rakamlara indirgenmiş metinde aranır. Kimlik işaretinin çekirdeği ayrıdır.
+    /// </summary>
+    internal sealed record Isaretler(string Cekirdek, string KimlikCekirdegi, string Ad, string Telefon, string Eposta, string Mesaj, string Sorgu, string Kimlik)
     {
-        internal string[] Kisisel => [Ad, Telefon, Eposta, Mesaj, Sorgu];
+        private string TelefonRakamlari => new([.. Telefon.Where(char.IsAsciiDigit)]);
 
         internal static Isaretler Yeni()
         {
-            string harf = new([.. Guid.NewGuid().ToString("N")[..10].Select(c => (char)('a' + (Convert.ToInt32(c.ToString(), 16) % 26)))]);
+            static string Harf() => new([.. Guid.NewGuid().ToString("N")[..10].Select(c => (char)('a' + (Convert.ToInt32(c.ToString(), 16) % 26)))]);
+            string cekirdek = Harf();
+            string kimlik = Harf();
             string rakam = Random.Shared.Next(1_000_000, 9_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
             return new(
-                $"Isaretad {harf}",
+                cekirdek,
+                kimlik,
+                $"Ad{cekirdek} Soyad{cekirdek}",
                 $"+90532{rakam}",
-                $"isaret-{harf}@ornek.com",
-                $"isaretmesaj-{harf}",
-                $"isaretsorgu{harf}",
-                $"isaretkimlik{harf}");
+                $"{cekirdek}.posta@ornek.com",
+                $"{cekirdek} mesaj satiri",
+                $"q{cekirdek}",
+                $"k{kimlik}");
+        }
+
+        internal bool Sizar(string metin) => Biçimler(metin).Any(bicim =>
+            bicim.Contains(Cekirdek, StringComparison.OrdinalIgnoreCase)
+            || new string([.. bicim.Where(char.IsAsciiDigit)]).Contains(TelefonRakamlari, StringComparison.Ordinal));
+
+        internal bool KimlikSizar(string metin) => Biçimler(metin).Any(bicim => bicim.Contains(KimlikCekirdegi, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Metnin kendisi, URL-çözülmüş ve JSON-çözülmüş hâli.</summary>
+        private static IEnumerable<string> Biçimler(string metin)
+        {
+            yield return metin;
+            yield return System.Net.WebUtility.UrlDecode(metin);
+            string? json = null;
+            try
+            {
+                json = System.Text.RegularExpressions.Regex.Unescape(metin);
+            }
+            catch (ArgumentException)
+            {
+            }
+
+            if (json is not null)
+            {
+                yield return json;
+            }
+        }
+    }
+
+    /// <summary>QA 2 Q6, Q7 — test boyunca <c>Console.Out</c> ve <c>Console.Error</c> asıllarına da yazılarak yakalanır.</summary>
+    private sealed class KonsolYakalayici : IDisposable
+    {
+        private readonly TextWriter asilCikti = Console.Out;
+        private readonly TextWriter asilHata = Console.Error;
+        private readonly StringWriter tampon = new();
+
+        internal KonsolYakalayici()
+        {
+            Console.SetOut(new Catal(asilCikti, tampon));
+            Console.SetError(new Catal(asilHata, tampon));
+        }
+
+        internal string Metin()
+        {
+            lock (tampon)
+            {
+                return tampon.ToString();
+            }
+        }
+
+        public void Dispose()
+        {
+            Console.SetOut(asilCikti);
+            Console.SetError(asilHata);
+        }
+
+        private sealed class Catal(TextWriter asil, StringWriter tampon) : TextWriter
+        {
+            public override System.Text.Encoding Encoding => asil.Encoding;
+
+            public override void Write(char value)
+            {
+                asil.Write(value);
+                lock (tampon)
+                {
+                    tampon.Write(value);
+                }
+            }
+
+            public override void Write(string? value)
+            {
+                asil.Write(value);
+                lock (tampon)
+                {
+                    tampon.Write(value);
+                }
+            }
+
+            public override void WriteLine(string? value)
+            {
+                asil.WriteLine(value);
+                lock (tampon)
+                {
+                    tampon.WriteLine(value);
+                }
+            }
         }
     }
 
@@ -133,6 +251,28 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
     }
 
     private static Uri Adres(string yol) => new(yol, UriKind.Relative);
+
+    /// <summary>QA 2 Q11 — aynı işaretlerle, kabul edilmeyen tiple (`trade_in`) reddedilen talep: hata dalı da koşar.</summary>
+    private static async Task<HttpStatusCode> ReddedilenTalepAsync(HttpClient yonetici, HttpClient ziyaretci, Isaretler isaret)
+    {
+        _ = yonetici;
+        HttpRequestMessage istek = new(HttpMethod.Post, Adres("/api/leads"))
+        {
+            Content = JsonContent.Create(new
+            {
+                listingSlug = $"yok-{isaret.Cekirdek}",
+                leadType = "trade_in",
+                locale = "tr",
+                fullName = isaret.Ad,
+                phone = isaret.Telefon,
+                email = isaret.Eposta,
+                message = isaret.Mesaj,
+                consentGiven = true,
+            }),
+        };
+        istek.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        return (await ziyaretci.SendAsync(istek)).StatusCode;
+    }
 
     private async Task<Guid> TalepBirakAsync(HttpClient yonetici, HttpClient ziyaretci, Isaretler isaret)
     {
@@ -189,16 +329,20 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
         return (Guid)(await komut.ExecuteScalarAsync())!;
     }
 
-    private static async Task<HttpClient> EditorAsync(HttpClient yonetici, HttpClient ziyaretci)
+    private static Task<HttpClient> EditorAsync(HttpClient yonetici, HttpClient ziyaretci) =>
+        PersonelAsync(yonetici, ziyaretci, "content_editor");
+
+    /// <summary>Gizlilik Host'unda yeni personel; ziyaretçi istemcisi onun oturumuna geçer.</summary>
+    private static async Task<HttpClient> PersonelAsync(HttpClient yonetici, HttpClient ziyaretci, string rol)
     {
-        string kimlik = $"gizlilik-editor-{Guid.NewGuid():N}@ornek.com";
+        string kimlik = $"gizlilik-{rol}-{Guid.NewGuid():N}@ornek.com";
         const string Ilk = "ilk-parola-1234";
         HttpResponseMessage acildi = await yonetici.PostAsJsonAsync($"{AdminSurface.RoutePrefix}/staff", new
         {
             displayName = "Gizlilik Editörü",
             loginId = kimlik,
             initialPassword = Ilk,
-            role = "content_editor",
+            role = rol,
             preferredLocale = "tr",
             branchId = (Guid?)null,
         });

@@ -32,5 +32,9 @@ internal readonly record struct VehicleAdminListRequest(int Page, int PageSize, 
         return new VehicleAdminListRequest(page, pageSize, filter.Sort);
     }
 
-    internal int Skip => (Page - 1) * PageSize;
+    /// <summary>
+    /// `0032` QA 2 BULGU-3 (önceden var) — `long`: `page=2147483647` ile `int` çarpımı taşıyor ve negatif `Skip`
+    /// `500` veriyordu. Sonun ötesi `200` ve boş liste döner (`0010b` AC-14 deseni).
+    /// </summary>
+    internal long Skip => (Page - 1L) * PageSize;
 }

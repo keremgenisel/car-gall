@@ -587,6 +587,19 @@ gerektirmezler.
   gösterir.
 
 - **Kayıtların metni:** D25 ve onun kapısı.
+- **İki katman (QA 2 BULGU-1, Proje Yöneticisi kararı):**
+  - **Katman 1** çalışma anındadır (`TalepGizlilikTests`). İşaretler ortak bir rastgele çekirdek taşır ve
+    çekirdek büyük/küçük harf duyarsız aranır. Arama metnin kendisinde, URL-çözülmüş ve JSON-çözülmüş
+    hâlinde yapılır; telefon ayrıca yalnız rakamlara indirgenmiş metinde aranır.
+  - Katman 1'in yakalama alanı: `Console.Out` ve `Console.Error`, ortamın bütün Host'ları, danışmanla
+    okuma, ilansız talebin detayı, reddedilen talep bırakma; anlık görüntüden önce 4 sn boşaltma beklenir.
+  - **Katman 2** yapısaldır (`Architecture.Tests` `GunlukKisiselVeriKapisiTests`, Roslyn; `Leads` ve
+    `Notifications`). Günlük, konsol, `Debug`/`Trace`, `Activity`, `[LoggerMessage]`,
+    `LoggerMessage.Define` ve `throw` argümanlarında yasak olanlar: kişisel üye, kişisel ad, takma ad ve
+    kişisel tür. `EnableSensitiveDataLogging` her yerde yasak.
+  - **Bilinçli sınır:** Base64 ya da `ToCharArray` gibi dönüşümler çalışma anında yakalanmayabilir. Onları
+    katman 2 kapatır; o da yalnız ad üzerinden görür. DTO'nun bütününü yazan biçim (S6, S12, S19) adla
+    görünmez; onu D25'in ezmesi ve katman 1 yakalar.
 
 *Gerekçe:* `0009` AC-25'in metin taraması `Notifications`'ta kalır. Leads için metin taraması S6,
 S10, S11, S16 ve S19'u göremezdi (Tuzak 3).
@@ -839,6 +852,17 @@ ayrılış: var olan uç kişisel veri taşıyor.
 
   Kırmızı vermeyen satır bulgudur; tablo PR'dadır (AC-108).
 
+*QA 2 BULGU-2 (Proje Yöneticisi kararı):*
+- Kapı tanınmayan üye türünü de işaretli değerle doldurur: `object`, `StringBuilder`, `Uri`, `MailAddress`,
+  dize dizisi ve dize koleksiyonu arayüzleri, değer demetleri, `KeyValuePair` ve `BuildingBlocks` türleri
+  (`PhoneNumber`, `Error`…).
+- Generic kayıtlar her tür parametresi `string` olarak kapatılıp taranır.
+- QA 2'nin G0–G12'si `KayitMetniKapisiTests`'te regresyon satırıdır. G5 (`Error` üyesi) genişleyen kapıda
+  kırmızıdır: `Error.Code` bir dize ve kural kişisel olmayan dizeyi de kapsar.
+- G10 (`ToString`'i ezen düz sınıf) kayıt değildir; kapsam dışı.
+- `PhoneNumber.ToString` değişmez (`BuildingBlocks`'ta ortak; Leads'teki kayıtlar zaten ezme taşıyor).
+- Notifications'ın giden ileti kaydı anonimleştirme kartına (0033) bırakıldı.
+
 *Gerekçe:* QA 1 `ContactDetails`'in bugün basmadığını ölçtü. Asıl açık konumsal kayıtlardı ve
 üçü bugün açık. Kural ad değil davranış ölçtüğü için yeni kayıtları da kendiliğinden kapsar.
 *Bedel:* var olan üç kayıt ve `EmailAddress` bu kartta değişir. Hata ayıklarken kaydın içeriği
@@ -965,7 +989,8 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 ### Liste ucu (D4)
 
 - **AC-9.** Liste `capturedAt` azalan sıradadır. Aynı `capturedAt`'li iki talep `id` azalan sıradadır.
-- **AC-10.** Yanıt `PagedResult` zarfındadır: `items`, `page`, `pageSize`, `totalCount`.
+- **AC-10.** Yanıt `PagedResult` zarfındadır: `items`, `page`, `pageSize`, `totalCount`, `totalPages`.
+  *AP-08 notu (Proje Yöneticisi, QA 2 turu):* `totalPages` zarfın parçası; metne eklendi.
 - **AC-11.** `pageSize` verilmezse 25'tir.
 - **AC-12.** `pageSize=1000` `200` döner, yanıtın `pageSize`'ı 100'dür ve `items` en çok 100 öğedir.
 - **AC-13.** `page=0`, `page=-1` ve `page=abc` 1. sayfayı döner; `pageSize=abc` ve `pageSize=0`

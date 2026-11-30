@@ -21,8 +21,16 @@ internal sealed class LeadAdminQueries(LeadsDbContext context, IListingVehicleQu
     {
         int totalCount = await context.Leads.AsNoTracking().CountAsync(cancellationToken);
 
+        // QA 2 BULGU-3 — `page=2147483647` ile `int` çarpımı taşıyordu (`500`). Ofset `long`; sonun ötesi sorgusuz
+        // boş liste (AC-14).
+        long offset = (page - 1L) * pageSize;
+        if (offset >= totalCount)
+        {
+            return new PagedResult<LeadAdminListItemDto>([], page, pageSize, totalCount);
+        }
+
         var rows = await Sirali()
-            .Skip((page - 1) * pageSize)
+            .Skip((int)offset)
             .Take(pageSize)
             .Select(lead => new
             {

@@ -81,10 +81,81 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
         Assert.False(KayitMi(typeof(string)));
     }
 
+    /// <summary>
+    /// QA 2 G0–G12 (BULGU-2): ezmesiz kayıtların üye türleri. Basanlar kırmızı, basmayanlar regresyon satırı olarak
+    /// yeşil kalır. G10 (ToString'i ezen düz sınıf) kayıt değil, kapsam dışı (D25 notu).
+    /// </summary>
+    [Fact(DisplayName = "0032/AC-107 (QA 2 G0–G12): üye türü kapısı — string, generic, MailAddress, tuple, object, Error, PhoneNumber, KeyValuePair, Uri ve StringBuilder üyeli ezmesiz kayıt yakalanır; iç içe koleksiyon ve string[] basmaz")]
+    public void UyeTurleri_Yakalanir()
+    {
+        (Type Tur, bool Basar)[] tablo =
+        [
+            (typeof(G0), true),
+            (Kapat(typeof(G1Zarf<>))!, true),
+            (typeof(G2), true),
+            (typeof(G3), true),
+            (typeof(G4), true),
+            // G5 — QA 2 "temiz" dedi; o kapı `Error`'u doldurmuyordu. `Error.Code` bir dize ve D25 kişisel olmayan
+            // dizeyi de kapsar: genişleyen kapıda kırmızı.
+            (typeof(G5), true),
+            (typeof(G6), true),
+            (typeof(G7), true),
+            (typeof(G8), true),
+            (typeof(G9), false),
+            (typeof(G11), true),
+            (typeof(G12), false),
+        ];
+
+        foreach ((Type tur, bool basar) in tablo)
+        {
+            string[] sizinti = [.. Sizintilar(tur)];
+            cikti.WriteLine($"{tur.Name}: {(sizinti.Length > 0 ? "basıyor" : "temiz")}");
+            Assert.True(basar == sizinti.Length > 0, $"{tur.Name}: beklenen {(basar ? "basar" : "basmaz")}; {string.Join(" / ", sizinti)}");
+        }
+
+        Assert.False(KayitTanimi(typeof(G10)), "G10 bir kayıt değil (kapsam dışı)");
+    }
+
     // ---------------------------------------------------------------- kapı
 
+    /// <summary>
+    /// İki derlemenin kayıt türleri. Generic kayıtlar (QA 2 G1) her tür parametresi <c>string</c> olarak kapatılır:
+    /// açık tanım <c>ToString</c> çağrılamaz, kapalı hâli çağrılabilir.
+    /// </summary>
     private static Type[] KayitTurleri() =>
-        [.. Derlemeler.SelectMany(derleme => derleme.GetTypes()).Where(KayitMi).OrderBy(tur => tur.FullName, StringComparer.Ordinal)];
+        [
+            .. Derlemeler.SelectMany(derleme => derleme.GetTypes())
+                .Where(KayitTanimi)
+                .Select(Kapat)
+                .OfType<Type>()
+                .OrderBy(tur => tur.FullName, StringComparer.Ordinal),
+        ];
+
+    private static bool KayitTanimi(Type tur) =>
+        tur.GetMethod(
+            "PrintMembers",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
+            binder: null,
+            [typeof(StringBuilder)],
+            modifiers: null) is not null;
+
+    private static Type? Kapat(Type tur)
+    {
+        if (!tur.IsGenericTypeDefinition)
+        {
+            return tur;
+        }
+
+        try
+        {
+            return tur.MakeGenericType([.. Enumerable.Repeat(typeof(string), tur.GetGenericArguments().Length)]);
+        }
+        catch (ArgumentException)
+        {
+            // Kısıt string'i kabul etmiyor: tanım kapatılamadı; kapı bunu da açıkça bildirir.
+            return null;
+        }
+    }
 
     /// <summary>Derleyicinin her kayıt biçiminde ürettiği <c>PrintMembers(StringBuilder)</c>.</summary>
     private static bool KayitMi(Type tur) =>
@@ -137,18 +208,62 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
         return nesne;
     }
 
+    /// <summary>
+    /// Üyenin türüne göre işaretli değer (QA 2 BULGU-2). Tanınmayan tür boş kalmaz: dize, <c>object</c>,
+    /// <c>StringBuilder</c>, <c>Uri</c>, <c>MailAddress</c>, dize dizisi ve dize koleksiyonu arayüzleri doğrudan; değer
+    /// demetleri, <c>KeyValuePair</c>, iki derlemenin ve <c>BuildingBlocks</c>'un türleri (<c>PhoneNumber</c>, …) alan
+    /// alan kurulur.
+    /// </summary>
     private static object? Deger(Type alanTuru, List<string> isaretler, int derinlik)
     {
-        if (alanTuru == typeof(string))
+        string Yeni()
         {
             string isaret = $"ISARET{isaretler.Count:D3}ğ";
             isaretler.Add(isaret);
             return isaret;
         }
 
+        string Ascii()
+        {
+            string isaret = $"isaret{isaretler.Count:D3}z";
+            isaretler.Add(isaret);
+            return isaret;
+        }
+
         Type gercek = Nullable.GetUnderlyingType(alanTuru) ?? alanTuru;
-        bool bizim = Derlemeler.Contains(gercek.Assembly) || gercek.Assembly == typeof(KayitMetniKapisiTests).Assembly;
-        if (bizim && !gercek.IsEnum && !gercek.IsInterface && !gercek.IsAbstract && (gercek.IsValueType || gercek.IsClass))
+
+        if (gercek == typeof(string) || gercek == typeof(object))
+        {
+            return Yeni();
+        }
+
+        if (gercek == typeof(StringBuilder))
+        {
+            return new StringBuilder(Yeni());
+        }
+
+        if (gercek == typeof(Uri))
+        {
+            return new Uri($"mailto:{Ascii()}@ornek.com");
+        }
+
+        if (gercek == typeof(System.Net.Mail.MailAddress))
+        {
+            return new System.Net.Mail.MailAddress($"{Ascii()}@ornek.com");
+        }
+
+        if (gercek == typeof(string[]) || (gercek.IsInterface && gercek.IsAssignableFrom(typeof(string[]))))
+        {
+            return new[] { Yeni() };
+        }
+
+        bool demet = gercek.IsGenericType
+            && (gercek.FullName?.StartsWith("System.ValueTuple`", StringComparison.Ordinal) == true
+                || gercek.GetGenericTypeDefinition() == typeof(KeyValuePair<,>));
+        bool bizim = Derlemeler.Contains(gercek.Assembly)
+            || gercek.Assembly == typeof(KayitMetniKapisiTests).Assembly
+            || gercek.Assembly == typeof(CarGallery.BuildingBlocks.PhoneNumber).Assembly;
+        if ((bizim || demet) && !gercek.IsEnum && !gercek.IsInterface && !gercek.IsAbstract && (gercek.IsValueType || gercek.IsClass))
         {
             return Kur(gercek, isaretler, derinlik + 1);
         }
@@ -168,6 +283,35 @@ public sealed class KayitMetniKapisiTests(ITestOutputHelper cikti)
     {
         public override string ToString() => $"OrnekUst {Alt}";
     }
+
+    private sealed record G0(string Not);
+
+    private sealed record G1Zarf<T>(T Icerik, string Not);
+
+    private sealed record G2(System.Net.Mail.MailAddress Adres);
+
+    private sealed record G3((string Ad, string Tel) Kisi);
+
+    private sealed record G4(object Deger);
+
+    private sealed record G5(CarGallery.BuildingBlocks.Error Hata);
+
+    private sealed record G6(CarGallery.BuildingBlocks.PhoneNumber Telefon);
+
+    private sealed record G7(KeyValuePair<string, string> Cift);
+
+    private sealed record G8(Uri Adres);
+
+    private sealed record G9(List<List<string>> Satirlar);
+
+    private sealed class G10(string not)
+    {
+        public override string ToString() => not;
+    }
+
+    private sealed record G11(StringBuilder Metin);
+
+    private sealed record G12(string[] Satirlar);
 
     private sealed record OrnekEzilmis(string Not)
     {

@@ -157,6 +157,20 @@ public sealed class TalepPaneliZinciriTests(BaglamaOrtami ortam) : IClassFixture
         Assert.True(ote.GetProperty("totalCount").GetInt32() >= toplam);
     }
 
+    [Fact(DisplayName = "0032 QA 2 BULGU-3: page=2147483647 ve pageSize=100 talep listesinde ve (önceden var) araç listesinde 200 ve boş liste; toplam doğru")]
+    public async Task Liste_IntTasmasi()
+    {
+        await TalepYazAsync();
+        foreach (string adres in new[] { $"{Talepler}?page=2147483647&pageSize=100", $"{AdminSurface.RoutePrefix}/vehicles?page=2147483647&pageSize=100" })
+        {
+            JsonElement kok = await OkAsync(await Yonetici.GetAsync(Adres(adres)));
+            Assert.Equal(0, kok.GetProperty("items").GetArrayLength());
+            // Talep listesinde en az bir satır var (yukarıda yazıldı): sonun ötesi gerçekten ötede.
+            Assert.True(!adres.StartsWith(Talepler, StringComparison.Ordinal) || kok.GetProperty("totalCount").GetInt32() >= 1, adres);
+            Assert.Equal(2147483647, kok.GetProperty("page").GetInt32());
+        }
+    }
+
     [Fact(DisplayName = "0032/AC-101: AdminPaging:MaxPageSize=1000 ve PageSize=500 ile kurulan Host'ta varsayılan 25, pageSize=1000 → 100")]
     public async Task Liste_SinirYapilandirmadanBagimsiz()
     {
