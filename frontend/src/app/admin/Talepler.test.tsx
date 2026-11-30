@@ -6,6 +6,7 @@ import type { AppLocale } from '../../shared/lib/locale'
 import { parseRoute, vehicleEditPath, type AdminView } from '../../shared/lib/route'
 import { DASHBOARD_TILES } from '../../features/dashboard/admin/registry'
 import { AdminApp } from './AdminApp'
+import { App } from '../App'
 
 /**
  * `0032` — panelin talep ekranları ve Pano'nun talep/bülten kutusu, GERÇEK kabukta; yalnız `fetch` sahtelenir
@@ -184,6 +185,13 @@ describe('0032 D13 — rota ve gezinme', () => {
     ekran('/admin/leads/l1/x')
     expect(await screen.findByTestId('dashboard')).toBeTruthy()
     await waitFor(() => expect(replace.mock.calls.map((cagri) => cagri[2])).toContain('/admin'))
+  })
+
+  it('0032/AC-46 (uygulama kabuğu): gerçek App /admin/leads/{id} adresinde detayı basar; talep kimliği kabuğa geçer', async () => {
+    adres(`/admin/leads/${L1}`)
+    fetchKur(varsayilan('manager'))
+    render(<App locale="tr" />)
+    expect(await screen.findByTestId('lead-detail')).toBeTruthy()
   })
 
   it('0032/AC-48: Yönetici ve Satış Danışmanında "Talepler" (/admin/leads) "Araçlar"dan hemen sonra', async () => {
