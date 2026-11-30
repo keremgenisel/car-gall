@@ -34,6 +34,10 @@
 >
 > Ek karar (2026-11-30): kılavuz olmayan kimlik yetkili role `404` döner: D5 → **AC-105**.
 >
+> Ek karar (2026-11-30, CLARIFY'dan sonra): `EmailAddress.ToString` değişikliğinin riski. Adresin tek
+> yolu `Value`; depo taraması D25'te; teslimat Mailpit'te uçtan uca ölçülür: **AC-113–AC-116**. D21'in
+> "e2e teyit iletisini okuyamaz" cümlesi yanlıştı ve düzeltildi; AC-88 teyidi de ölçer.
+>
 > **CLARIFY (QA 1, 2026-11-30):** 6 bulgu (0/2/4). Proje Yöneticisi kararıyla hepsi işlendi:
 > - B1: Context ve Tuzak 1 düzeltildi; kişisel veri taşıyan kayıtların `ToString`'i "[gizli]" basar,
 >   bunu çalışma anında bir kapı ölçer: D25 → **AC-106**, **AC-107**, **AC-108**; AC-44 yeniden
@@ -618,9 +622,11 @@ paketinin farkı ölçülür ve PR'a yazılır.
 - Sayılar fark olarak ölçülür (Tuzak 5).
 - Anonim satır ve süresi geçmiş bekleyen abone Host testlerinde doğrudan veritabanına yazılır.
   Anonimleştirme komutu yok; süre için `FixedClock` kullanılır.
-- e2e bülten için yalnız "teyit bekleyen +1"i ölçer. Teyit bağlantısı e-postada; e2e onu okuyamaz.
+- e2e teyit iletisini Mailpit'ten okur (`e2e/bulten.ts`, `0018`; CI'da `mailpit` servisi). Bülten için
+  hem "teyit bekleyen +1"i hem teyitten sonra "etkin +1, teyit bekleyen −1"i ölçer. *(Düzeltme: ilk
+  metin "e2e teyit bağlantısını okuyamaz" diyordu; yanlıştı.)*
 
-*Bedel:* "etkin abone" e2e'de ölçülmez, yalnız Host'ta.
+*Bedel:* yok.
 
 **D22 — `0031/AC-61`'in kilidi bilerek açılır.** `0031/AC-61` "kayıt defteri tam üç kayıt; talep ya
 da bülten kaydı yok" diyordu. Bu, kutunun `0031`'e sızmamasının kanıtıydı. Test `0032/AC-73`'e
@@ -669,9 +675,30 @@ ayrılış: var olan uç kişisel veri taşıyor.
   - `CaptureLeadRequest`, `CaptureLeadCommand`, `LeadNotificationDto`;
   - bu kartın `LeadAdminListItemDto`, `LeadAdminDetailDto`, `LeadAdminContactDto`,
     `LeadAdminRecentItemDto` kayıtları.
-- **`EmailAddress.ToString()`:** adresi döndürmeyi bırakır ve aynı sabit metni döner. Uygulama planı,
-  bu dönüşüme dayanan bir çağrı olmadığını derleyiciyle doğrular: ezme geçici olarak `Obsolete(error)`
-  işaretlenir ve derleme yeşil kalır.
+- **`EmailAddress.ToString()`:** adresi döndürmeyi bırakır ve aynı sabit metni döner (Proje Yöneticisi
+  kararı, 2026-11-30, risk notuyla).
+  - **Adresin tek erişimi `Value`'dur.** Bugünkü `internal string Value { get; }` kalır. Adresi
+    bekleyen her çağrı onu kullanır; `ToString`, enterpolasyon, `string.Concat`, `string.Format`,
+    sözlük anahtarı ve günlük şablonu adresin yolu değildir.
+  - **`Obsolete(error)` yetmez.** `object` üzerinden yapılan sanal çağrı (`$"{email}"`,
+    `email + ""`, `string.Format`, sözlük anahtarı) uyarı üretmez. Ölçü uçtan uca teslimattır (AC-113).
+  - **Depo taraması** (main @ `3d91092`; `EmailAddress`, `LeadNotificationDto`, `CaptureLeadRequest`,
+    `CaptureLeadCommand` adları için bütün `src/` ve `tests/`; her eşleşme okundu):
+
+    | Yer | Kullanım | Dizeye çevrilme |
+    |---|---|---|
+    | `Leads/Domain/ContactDetails.cs:105–117` | `EmailAddress.Create(emailInput)` → `storedEmail = parsed.Value.Value` | yok; `Value` |
+    | `Leads/Domain/ContactDetails.cs:100`, `Leads/Infrastructure/Configurations/LeadConfiguration.cs:79` | `EmailAddress.MaximumLength` sabiti | yok |
+    | `Leads/Domain/EmailAddress.cs:55` | `ToString() => Value` | **bu kartta değişir** |
+    | `Notifications/Application/NotificationDispatcher.cs:115, 203–235` | `LeadNotificationDto` → `lead.Email` (dize özelliği) | yok; özellik |
+    | `Notifications/Application/LeadCapturedNotificationHandler.cs:42–81` | `talep.Email` | yok; özellik |
+    | `Leads/Endpoints/LeadEndpoints.cs:48–58`, `Leads/Application/CaptureLead.cs:47` | istek ve komut özellik özellik kopyalanır | yok |
+    | `tests/Notifications.Tests/Integration/{DonemTests,GercekSmtpTests,KuyrukTests,GizlilikTests}.cs` | `LeadNotificationDto` kurulur, `.Email` okunur | yok |
+    | `Dealership/Domain/EmailAddress.cs` (ayrı tür) | şube e-postası | **kapsam dışı**: başka modülün türü, D25 dokunmaz |
+
+    `ContactDetails` adresi `string` olarak saklar; `EmailAddress` hiçbir yerde saklanmaz,
+    taşınmaz ya da günlüğe verilmez. Bildirimin alıcısı veritabanındaki `email` dizesidir.
+  - Tarama uygulama sırasında main'in o anki hâlinde yinelenir ve sonucu PR'a yazılır.
 - **Kişisel olmayan dize** (para birimi kodu, model adı) taşıyan kayıt da kurala girer. Ad ya da tipe
   bakarak ayırmak kapının olağan biçimi kaçırmasına yol açardı (0030 dersi).
 - **Kapı (çalışma anında, ad bağımsız):** bir mimari test iki derlemedeki her kayıt türünü yansımayla
@@ -968,7 +995,8 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 - **AC-87.** [E] Yönetici Pano'da talep kutusunu görür. Az önceki talebin satırı vardır ve tıklanınca
   detay açılır.
 - **AC-88.** [E] Ana sayfadan bülten aboneliği istenince Pano'daki "Teyit bekleyen" sayısı 1 artar
-  (fark ölçüsü).
+  (fark ölçüsü). Mailpit'teki teyit bağlantısı açılınca "Etkin abone" 1 artar ve "Teyit bekleyen" 1
+  azalır.
 
 ### Belgeler, paket ve şema (D9, D19, D20)
 
@@ -1039,6 +1067,19 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 - **AC-112.** *(B5)* `dashboard`, `password`, `vehicles`, `vehicle-new`, `vehicle-edit`,
   `vehicle-media` ve `two-factor` için `canAccess` `manager`, `sales_advisor`, `content_editor` ve
   `auditor` rollerinde `true` döner.
+
+### E-posta adresinin yolu (Proje Yöneticisi kararı, 2026-11-30)
+
+- **AC-113.** [E] D25 değişikliğinden sonra benzersiz bir e-posta adresiyle bırakılan talebin
+  ziyaretçi iletisi Mailpit'e **o adresle** ulaşır. Alıcı alanı tam olarak bırakılan adrestir ve
+  `[gizli]` içermez. Şube bildirimi şubenin adresine ulaşır.
+- **AC-114.** [E] Benzersiz bir adresle istenen bülten aboneliğinin teyit iletisi Mailpit'e o adresle
+  ulaşır; alıcı alanı `[gizli]` içermez.
+- **AC-115.** Negatif kanıt: `ContactDetails.Create`'te `parsed.Value.Value` yerine
+  `parsed.Value.ToString()` (ya da `$"{parsed.Value}"`) yazılınca AC-113 kırmızı verir, çünkü alıcı
+  `EmailAddress [gizli]` olur. Sonuç PR'dadır.
+- **AC-116.** PR'da D25'in depo taraması main'in uygulama anındaki hâliyle yinelenmiştir. `EmailAddress`
+  için `Value` dışında bir dize dönüşümü yoktur.
 
 ---
 
