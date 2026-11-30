@@ -127,7 +127,9 @@ public sealed class TalepBildirimiZinciriTests : IAsyncLifetime
                    (o.payload - 'OccurredAt') = jsonb_build_object(
                        'EventId', o.id, 'LeadId', l.id, 'BranchId', l.branch_id, 'ListingId', l.listing_id,
                        'LeadType', 'information_request', 'SubmittedLocale', l.submitted_locale),
-                   (o.payload ->> 'OccurredAt')::timestamptz = o.occurred_at,
+                   -- Yük .NET'in 100 ns çözünürlüğünü taşır, `timestamptz` mikrosaniye tutar: iki yuvarlama 1 µs
+                   -- ayrışabilir (CI'da ölçüldü: `.9327136`). Eşitlik o tolerans içinde ölçülür.
+                   abs(extract(epoch FROM ((o.payload ->> 'OccurredAt')::timestamptz - o.occurred_at))) <= 0.000001,
                    o.type
             FROM leads.outbox_messages o
             JOIN leads.leads l ON (o.payload ->> 'LeadId')::uuid = l.id
