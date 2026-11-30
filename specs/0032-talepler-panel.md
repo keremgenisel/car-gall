@@ -701,6 +701,10 @@ Editörü'ne çevrilen danışman Talepler ekranındayken bir sonraki istekte `4
   basmasın.
 
 Tip etiketleri vitrin kataloğundan okunur.
+*AP-08 notu (DEV, 2026-11-30):* `trade_in` etiketi panel kataloğunda `leads.type.trade_in` adıyla durur;
+anahtarı `leadTypeKey()` seçer. Gerekçe: `lead.type.` önekiyle panelde durunca vitrin sınırı kapısı
+(`check:locales`) vitrinin tembel bir anahtar okuduğunu söylüyor, çünkü vitrin formu aynı öneki kuruyor.
+Davranış aynı: ham anahtar basılmaz.
 *Bedel:* yok.
 
 **D19 — Belgeler.**

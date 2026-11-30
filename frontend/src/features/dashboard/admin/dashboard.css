@@ -92,3 +92,16 @@
 .dashboard__link {
   align-self: flex-start;
 }
+
+/* `0032` D16 — talep ve bülten kutusunun iki bağımsız parçası. */
+.dashboard__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dashboard__part-title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
