@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-30 — Proje Yöneticisi kararı) · QA 1 CLARIFY turu işlendi (6 bulgu, 0/2/4) |
+| **Durum** | Tamamlandı (2026-11-30) — kararlar ve kriterler #158 → `ee861fe`, uygulama #159 → `4abfa21` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `Leads`: iki yeni yönetim okuma ucu (liste, detay), erişim günlüğü satırı · `Notifications`: bülten özeti ucu · `VehicleCatalog.Contracts`: ilan → araç kimliği okuması · `Identity.Contracts`: yeni `LeadsPolicy` · Frontend: panel rotası `shared/lib/route.ts`, `shared/lib/adminAccess.ts`, yeni Talepler ekranları (`features/leads/admin`), Pano kayıt defterine dördüncü kayıt · `docs/architecture.md` § 1 ve § 7 · `docs/deploy.md` |
@@ -1255,27 +1255,27 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 
 ## Definition of Done
 
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
-- [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0032-ac<n>.png`):
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi. — 116/116; kriter → test tablosu #159 gövdesinde. AP-08: AC-10 (totalPages), AC-16, AC-105, D18 anahtarı, D11 yapısal sınırı, D25 izin listesi.
+- [x] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0032-ac<n>.png`):
       liste, detay, anonim detay, Pano kutusu; boş, hata ve yükleniyor durumları; Arapça liste ve detay
-      (`0032-ac83-ar.png`); 320 px (`0032-ac84.png`). `0031` kanıtları yeniden üretilmez (test tablosu).
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). D11'in negatif kanıt
-      tablosu PR'da: en az 20 satır, QA 2 denemeleri ayrı (AC-104).
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok. `0019/AC-55` güncellendi.
-- [ ] <!-- DoD:T5 --> Yeni migration **yok** (C9, AC-93).
-- [ ] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
-- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok** (D19).
-- [ ] <!-- DoD:T8 --> `docs/architecture.md` § 1 haritası ve § 7 Karar Defteri güncellendi (D19).
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). `prettier --check` yerelde koşturuldu.
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+      (`0032-ac83-ar.png`); 320 px (`0032-ac84.png`). `0031` kanıtları yeniden üretilmez (test tablosu). — `docs/evidence/0032-*.png` (liste, detay, anonim-detay, pano-kutusu, bos, hata, yukleniyor, ac83-ar, ac83-ar-detay, ac84); 0031 kanıtları yeniden üretilmedi.
+- [x] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). D11'in negatif kanıt
+      tablosu PR'da: en az 20 satır, QA 2 denemeleri ayrı (AC-104). — Host 990, Leads 131, Notifications 173; D11 kataloğu iki katmanlı (61 satır + QA 2 son tur Y/R satırları), D25 kataloğu G0–G12, K1–K10, H1–H6.
+- [x] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok. `0019/AC-55` güncellendi. — Architecture 208/208 (kapanış commit'inde yeniden koşuldu); 0019/AC-55 listesine Identity eklendi.
+- [x] <!-- DoD:T5 --> Yeni migration **yok** (C9, AC-93). — migration yok (A `0032/AC-93`).
+- [x] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil. — üç küme; anahtar kapısı yeşil.
+- [x] <!-- DoD:T7 --> Yeni domain terimi **yok** (D19). — terim yok.
+- [x] <!-- DoD:T8 --> `docs/architecture.md` § 1 haritası ve § 7 Karar Defteri güncellendi (D19). — harita ve Karar Defteri satırı eklendi.
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). `prettier --check` yerelde koşturuldu. — head `3e3fe23`: CI beş iş yeşil (Backend 17 dk, blame-hang açık), ortak-ayar 8/8 gerçekten koştu; CI Frontend adımlarının hepsi yerelde.
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
-      bunun yerine geçmez.
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. D4'ün
-      10 000 satırlık süre ölçümü ve D20'nin panel paketi farkı PR'da.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
+      bunun yerine geçmez. — QA 2 iki tur: @c354fff 4 gerçek (0/2/2) + 5 gürültü; yeniden kontrol @08a0aec 2 gerçek (0/2/0) + 2 gürültü. Hepsi `3e3fe23`'e kadar kapandı (5b bilinçli sınır, D11'e yazıldı).
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. D4'ün
+      10 000 satırlık süre ölçümü ve D20'nin panel paketi farkı PR'da. — karşılanmayan kriter yok; D4 10 000 satır medyan 4,2 ms / en kötü 6,0 ms; panel parçası +3874 B, ilk paket +46 B (bütçe +48).
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-11-30, `4abfa21`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
       ve spec `specs/done/` klasörüne taşındı. Taşımadan sonra `tests/Architecture.Tests`'in
-      tamamı koşturuldu.
+      tamamı koşturuldu. — bu kapanış.
 
 ---
 
@@ -1283,13 +1283,26 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e 4abfa21^:specs/0032-talepler-panel.md` → var; #158 → `ee861fe`. |
+| **Kriter sayısı: önce → bugün** | 93 → 116 | Spec PR'ında 93 (D1–D22) → PM şartları ve CLARIFY ile 116 (D1–D26); uygulamada sayı değişmedi, metinler AP-08 ile netleşti. |
+| **Spec revizyon sayısı** | 3 | CLARIFY turu (QA 1, 6 bulgu, 0/2/4) + plan/uygulama AP-08 (AC-16, AC-105, D18 anahtarı) + QA 2 sonrası AP-08 (AC-10 totalPages, D11 yapısal katman sınırı, D25 izin listesi). |
+| **Düzeltme turu sayısı** | 2 | QA 2 turu (BULGU-1…4) + yeniden kontrol (BULGU-5, 6). |
+| **Dış bulgu (gerçek/gürültü)** | 6 / 7 | QA 2 ilk tur 4/5 (0/2/2: D11 kapısı 20 biçimin 16'sında yeşil, D25 üye türünü görmüyordu, page int taşması 500, kaymış yorum); yeniden kontrol 2/2 (telefonun ulusal biçimi + ayrı sınıf [LoggerMessage] iki katmanı birlikte deldi; D25 Tuple/JsonElement/Exception/IPAddress ve kısıtlı generic sessizce geçiyordu). |
+| **Uygulama içi bulgu** | 4 | Konsol yakalayıcısında ABBA kilitlenmesi (Host.Tests yerelde 3 sa 40 dk, CI'da 2 sa asılı; PM iptal etti) · outbox OccurredAt µs hassasiyeti · 5134 Host'u QA 2 commit'lerinden önceki ikiliyle açık kalmıştı · trade_in etiket anahtarı vitrin sınırı kapısına takıldı (D18). |
+| **Regresyon sayısı** | 0 | Tablo dışı değişen tek şey `ci.yml` (blame-hang, timeout 30), PM onaylı; araç listesindeki int taşması önceden vardı, aynı PR'da kapandı. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-11-30 (`4abfa21`). |
 
 **Bu spec'ten çıkarılan ders:**
+
+1. **Kapı dersi üçüncü kez ödendi, ama bu kez brifte yazılıydı** (BULGU-1, 2, 5, 6). Sabotaj şartı DEV'in
+   kataloğunu 20+ satıra çıkardı; QA 2 yine de dönüşüm (büyük harf, URL/JSON, ulusal telefon) ve tür
+   (Tuple, Exception, kısıtlı generic) eksenlerinde deldi. İşaret ölçüsü değeri değil **dönüşüm uzayını**
+   kapsamalı; bilinmeyen tür sessizce boş kalmamalı, izin listesi dışında kırmızı vermeli.
+2. **İki katman, ayrı kör noktalar.** Çalışma anı katmanı değeri, yapısal katman yolu görür; R3 ikisinin
+   kör noktasının kesişimiydi. Katman eklerken "ikisini birden deliyor mu" satırı kataloğa girer.
+3. **Global durumu değiştiren test kilitsiz ve Host'tan önce kurulur.** Console.SetOut çatalı özgün
+   yazıcıya iletince ABBA kilitlenmesi oldu; belirti 1 ms'lik "Failed" yığınıydı, mantık hatasına benzedi.
+   CI Backend artık `--blame-hang-timeout 10m` ve `timeout-minutes: 30` ile koşuyor; adım olağan süresinin
+   üç katını geçerse beklenmez, bakılır.
+4. **Yığın yeniden derlemesi koşan bir tam takımla aynı ağaçta yapılmaz** — asıl nedeni (kilitlenme) bir
+   süre gizledi.
