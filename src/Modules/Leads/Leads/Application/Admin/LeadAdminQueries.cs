@@ -105,7 +105,12 @@ internal sealed class LeadAdminQueries(LeadsDbContext context, IListingVehicleQu
         Guid? vehicleId = await vehicles.FindVehicleIdAsync(row.ListingId, cancellationToken);
         bool anonim = row.FullName is null && row.Phone is null && row.Email is null && row.Message is null;
         LeadAdminPriceDto? fiyat = row.PriceOnRequest || row.PriceAmount is not null
-            ? new LeadAdminPriceDto(row.PriceOnRequest, row.PriceAmount, row.PriceCurrencyCode, row.PriceMinorUnitExponent)
+            ? new LeadAdminPriceDto(
+                row.PriceOnRequest,
+                // AC-27 — kolon `decimal(19,4)`; tutar para biriminin üssüyle döner (KWD `1250.500`).
+                row.PriceAmount is { } tutar && row.PriceMinorUnitExponent is { } us ? decimal.Round(tutar, us) : row.PriceAmount,
+                row.PriceCurrencyCode,
+                row.PriceMinorUnitExponent)
             : null;
 
         return new LeadAdminDetailDto(

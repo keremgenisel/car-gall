@@ -398,6 +398,39 @@ public sealed class BaglamaOrtami : IAsyncLifetime
 
     internal string Baglanti => container.GetConnectionString();
 
+    /// <summary>`0032` — Host'ların paylaştığı sabit saatin şimdisi (bülten özetinin "süresi geçerli" ölçüsü).</summary>
+    internal DateTimeOffset Simdi => saat.UtcNow;
+
+    /// <summary>`0032` AC-101 — ek ayarlı bir Production Host'ta Yönetici oturumu ve günlüğü.</summary>
+    internal async Task<(HttpClient Yonetici, Gunluk Gunluk)> EkYoneticiAsync(Action<IWebHostBuilder> ek)
+    {
+        WebApplicationFactory<Program> fabrika = Fabrika("Production", ek: ek);
+        return (await GirAsync(fabrika), Gunlukler[fabrika]);
+    }
+
+    /// <summary>
+    /// `0032` D11 — üretim filtre kurallarını KORUYAN Host (yakalayıcıya özgü Trace kuralı yok) ve verilen yakalayıcı.
+    /// Üstüne yalnız yapılandırmayla: <c>CarGallery</c> ve <c>Microsoft.EntityFrameworkCore</c> <c>Trace</c>,
+    /// <c>Microsoft.AspNetCore</c> <c>Information</c> (QA 1 B2). Yönetici ve ziyaretçi istemcisi döner.
+    /// </summary>
+    internal async Task<(HttpClient Yonetici, HttpClient Ziyaretci, IServiceProvider Hizmetler)> GizlilikHostuAsync(
+        Microsoft.Extensions.Logging.ILoggerProvider yakalayici,
+        Action<IWebHostBuilder>? ek = null)
+    {
+        WebApplicationFactory<Program> fabrika = Fabrika(
+            "Production",
+            ek: builder =>
+            {
+                builder.UseSetting("Logging:LogLevel:CarGallery", "Trace");
+                builder.UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Trace");
+                builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Information");
+                builder.ConfigureLogging(logging => logging.AddProvider(yakalayici));
+                ek?.Invoke(builder);
+            },
+            tumKategoriler: false);
+        return (await GirAsync(fabrika), Istemci(fabrika), fabrika.Services);
+    }
+
     /// <summary>AC-37 (P0) — `413` yalnız Kestrel'de: gövde sınırı küçük, gerçek bir sunucu (düz HTTP).</summary>
     internal HttpClient KestrelZiyaretci() => Fabrika("Production", kestrel: true).CreateClient();
 

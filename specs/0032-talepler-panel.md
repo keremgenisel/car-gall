@@ -971,6 +971,10 @@ Talepte müşterinin adı, telefonu ve e-postası var.
   `branchId`, `vehicleModelName`, `fullName`, `isAnonymized`'dır.
 - **AC-16.** Liste isteğinin `leads` şemasındaki komutlarının metni (TraceId ile süzülmüş) `phone`,
   `email`, `message` ve `idempotency_key` kolon adlarını içermez.
+  *AP-08 notu (Proje Yöneticisi kararı, 2026-11-30):* ölçü "değer seçilmez"dir. D4'ün anonimlik sınaması
+  bu kolonların adını komut metnine yazar. `phone`, `email` ve `message` yalnız `<kolon> IS NULL` ya da
+  `IS NOT NULL` biçiminde geçebilir (`CASE WHEN` içinde de). Değer olarak projeksiyonda geçmez. Pozitif
+  kontrol: projeksiyonda değer olarak geçen kolon yakalanır.
 - **AC-17.** Liste isteği `leads` şemasında en çok 2 EF komutu çalıştırır. Pozitif kontrol:
   sayaç en az 1 komut görür.
 - **AC-18.** Kişisel alanları boşaltılmış talep listede kalır: `fullName: null`, `isAnonymized: true`.

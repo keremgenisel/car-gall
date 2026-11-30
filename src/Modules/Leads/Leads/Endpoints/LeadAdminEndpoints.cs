@@ -34,7 +34,9 @@ internal sealed partial class LeadAdminEndpoints
         RouteGroupBuilder leads = builder.MapGroup($"{AdminSurface.RoutePrefix}/leads")
             .RequireAuthorization(AdminSurface.LeadsPolicy);
 
-        leads.MapGet(string.Empty, ListAsync)
+        // Liste grubun dışında: grup içinde boş şablon `/api/admin/leads/` desenini üretir (AC-6).
+        builder.MapGet($"{AdminSurface.RoutePrefix}/leads", ListAsync)
+            .RequireAuthorization(AdminSurface.LeadsPolicy)
             .WithName("ListLeads")
             .Produces<PagedResult<LeadAdminListItemDto>>()
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
