@@ -20,6 +20,11 @@
       tek atlamayla çözülür (C12: `Notifications → VehicleCatalog → VehicleReference` yasak).
     -->
     <ProjectReference Include="../../VehicleReference/VehicleReference.Contracts/VehicleReference.Contracts.csproj" />
+    <!--
+      `0032` D2 — panel okuma uçları `AdminSurface.LeadsPolicy`'yi taşır. Bir sözleşme projesi
+      (`0009` AC-31): yalnız sabitler ve rol politikasının adı.
+    -->
+    <ProjectReference Include="../../Identity/Identity.Contracts/Identity.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

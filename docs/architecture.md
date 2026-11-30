@@ -114,14 +114,14 @@ ANA VERİ
 
 ÇEKİRDEK
   VehicleCatalog  ──►  Dealership, VehicleReference, Media
-  Leads           ──►  VehicleCatalog, VehicleReference, Content
+  Leads           ──►  VehicleCatalog, VehicleReference, Content, Identity
 
 SENKRON OKUNAN DESTEK
   Content             ◄──── Leads   (yalnız OKUMA, tek atlama — 0019)
 
 YAPRAK (hiçbir modül onlara senkron bağımlı değil)
   Notifications · Audit · Engagement
-  Notifications   ──►  Leads, Dealership, VehicleCatalog, VehicleReference   (yalnız OKUMA, tek atlama)
+  Notifications   ──►  Leads, Dealership, VehicleCatalog, VehicleReference, Identity   (yalnız OKUMA, tek atlama)
 ```
 
 `Content` **2026-11-19'da yapraktan çıktı** (spec `0019` / D8, Takım Yöneticisi (ajan)
