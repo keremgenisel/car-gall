@@ -52,5 +52,10 @@ internal readonly record struct EmailAddress
         return Result.Success(new EmailAddress(value));
     }
 
-    public override string ToString() => Value;
+    /// <summary>
+    /// `0032` **D25** — adresi DÖNDÜRMEZ. Adresin tek yolu <see cref="Value"/>; enterpolasyon, birleştirme ya da
+    /// günlük şablonu adresin yolu değildir (Proje Yöneticisi kararı, 2026-11-30). Teslimat uçtan uca ölçülür
+    /// (AC-113: Mailpit'te alıcı tam olarak bırakılan adres).
+    /// </summary>
+    public override string ToString() => "EmailAddress [gizli]";
 }

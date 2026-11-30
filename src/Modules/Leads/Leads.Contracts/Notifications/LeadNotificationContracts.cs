@@ -35,7 +35,12 @@ public sealed record LeadNotificationDto(
     string SubmittedLocale,
     string CanonicalModelName,
     Guid BranchId,
-    Guid ListingId);
+    Guid ListingId)
+{
+    /// <summary>`0032` **D25** — kişisel veri günlüğe ve hata metnine sızmasın: derleyicinin ürettiği metin bütün
+    /// dize üyelerini basardı. Değerin yolu üyelerin kendisidir, <c>ToString</c> değil.</summary>
+    public override string ToString() => "LeadNotificationDto [gizli]";
+}
 
 public interface ILeadNotificationQueries
 {
