@@ -14,7 +14,8 @@ namespace CarGallery.Host.Tests;
 ///
 /// <para>Metin kolonu <c>::text</c> ile, büyük/küçük harf duyarsız aranır. <c>bytea</c> hem <c>encode(…, 'hex')</c>
 /// hem <c>encode(…, 'escape')</c> ile taranır; ayrıca ham bayt dizileri (ör. SHA-256 özeti, 32 bayt) <c>position</c>
-/// ile aranır (A27).</para>
+/// ile aranır (A27). Sayı kolonları (telefonun sayı olarak saklanması) yalnız rakam belirteçleriyle aranır. Tablolar
+/// ve somutlaştırılmış görünümler taranır (DEV satırları).</para>
 /// </summary>
 internal static class VeritabaniTaramasi
 {
@@ -28,6 +29,7 @@ internal static class VeritabaniTaramasi
     /// <summary>Bütün şemaları (sistem şemaları hariç) tarar.</summary>
     internal static async Task<Sonuc> TaraAsync(string baglanti, IReadOnlyCollection<string> belirtecler, IReadOnlyCollection<byte[]> hamBaytlar)
     {
+        string[] rakamBelirtecleri = [.. belirtecler.Where(b => b.Length >= 7 && b.All(char.IsAsciiDigit)).Distinct(StringComparer.Ordinal)];
         await using NpgsqlConnection db = new(baglanti);
         await db.OpenAsync();
 
@@ -45,11 +47,21 @@ internal static class VeritabaniTaramasi
         string[] hexDesenler = [.. belirtecler.Where(b => b.Length > 0).Distinct(StringComparer.Ordinal).Select(b => Desen(Convert.ToHexStringLower(Encoding.UTF8.GetBytes(b))))];
 
         List<(string Kolon, string Belirteç)> eslesmeler = [];
-        foreach ((string sema, string tablo, string kolon, string tur) in kolonlar.Where(k => k.Tur is "metin" or "bayt"))
+        foreach ((string sema, string tablo, string kolon, string tur) in kolonlar.Where(k => k.Tur is "metin" or "bayt" or "sayi"))
         {
             string ad = $"{Tanim(sema)}.{Tanim(tablo)}";
             string sutun = Tanim(kolon);
-            if (tur == "metin")
+            if (tur == "sayi")
+            {
+                if (rakamBelirtecleri.Length > 0)
+                {
+                    foreach (string belirtec in await BulAsync(db, $"SELECT {sutun}::text FROM {ad} WHERE {sutun}::text LIKE ANY(@d)", [.. rakamBelirtecleri.Select(Desen)], rakamBelirtecleri))
+                    {
+                        eslesmeler.Add(($"{sema}.{tablo}.{kolon}", $"{belirtec} (sayı)"));
+                    }
+                }
+            }
+            else if (tur == "metin")
             {
                 foreach (string belirtec in await BulAsync(db, $"SELECT {sutun}::text FROM {ad} WHERE {sutun}::text ILIKE ANY(@d)", desenler, belirtecler))
                 {
@@ -84,14 +96,14 @@ internal static class VeritabaniTaramasi
             eslesmeler,
             [.. kolonlar.Select(k => k.Sema).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
             kolonlar.Select(k => (k.Sema, k.Tablo)).Distinct().Count(),
-            kolonlar.Count(k => k.Tur is "metin" or "bayt"),
+            kolonlar.Count(k => k.Tur is "metin" or "bayt" or "sayi"),
             [.. kolonlar.Where(k => k.Tur == "taranmayan").Select(k => $"{k.Sema}.{k.Tablo}.{k.Kolon}")]);
     }
 
     /// <summary>
     /// Her kolonun temel türü: alan türü <c>typbasetype</c>'a, dizi <c>typelem</c>'e çözülür (iki düzey yeter: dizi
-    /// alanı, alan dizisi). Sınıf: <c>metin</c> (S kategorisi, json, jsonb), <c>bayt</c> (bytea), <c>taranmayan</c>
-    /// (tsvector, xml), <c>diger</c>.
+    /// alanı, alan dizisi). Sınıf: <c>metin</c> (S kategorisi, json, jsonb), <c>bayt</c> (bytea), <c>sayi</c> (12 haneli
+    /// telefonu taşıyabilen <c>bigint</c> ve <c>numeric</c>), <c>taranmayan</c> (tsvector, xml), <c>diger</c>.
     /// </summary>
     private const string KolonSorgusu =
         """
@@ -100,7 +112,7 @@ internal static class VeritabaniTaramasi
             FROM pg_attribute a
             JOIN pg_class c ON c.oid = a.attrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+            WHERE c.relkind IN ('r', 'p', 'm') AND a.attnum > 0 AND NOT a.attisdropped
               AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'
               AND n.nspname NOT LIKE 'pg_temp%'
         ),
@@ -118,6 +130,7 @@ internal static class VeritabaniTaramasi
                 WHEN t.typcategory = 'S' OR t.typname IN ('json', 'jsonb') THEN 'metin'
                 WHEN t.typname = 'bytea' THEN 'bayt'
                 WHEN t.typname IN ('tsvector', 'xml') THEN 'taranmayan'
+                WHEN t.typname IN ('int8', 'numeric') THEN 'sayi'
                 ELSE 'diger'
             END
         FROM cozum3 c JOIN pg_type t ON t.oid = c.t3

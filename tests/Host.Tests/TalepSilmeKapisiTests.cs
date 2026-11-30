@@ -29,7 +29,7 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
 {
     private const string Talepler = $"{AdminSurface.RoutePrefix}/leads";
 
-    [Fact(DisplayName = "0033/AC-25, AC-26, AC-27, AC-33–AC-36, AC-67, AC-69: talep → kuyruğa giren iletiler → silme → kuyruk; silmeden sonra hiçbir şema, tablo, günlük satırı ve yanıt işaret, maske parçası ya da özet taşımaz; bekleyen ziyaretçi iletisi kanal yok diye düşer, galeri bildirimi işaretsiz gider; pozitif kontroller aynı koşuda")]
+    [Fact(DisplayName = "0033/AC-25, AC-26, AC-27, AC-33–AC-36, AC-67, AC-69: işlenmiş talep ve kuyrukta bekleyen talep → silme → kuyruk; silmeden sonra hiçbir şema, tablo, günlük satırı ve yanıt işaret, maske parçası ya da özet taşımaz; bekleyen ziyaretçi iletisi kanal yok diye düşer, galeri bildirimi işaretsiz gider; pozitif kontroller aynı koşuda")]
     public async Task Akis_HicbirYerdeKalmaz()
     {
         Isaretler isaret = Isaretler.Yeni();
@@ -37,7 +37,24 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
         GizlilikYakalayicisi yakalayici = new();
         (HttpClient yonetici, HttpClient ziyaretci, IServiceProvider _) = await ortam.GizlilikHostuAsync(yakalayici);
 
-        // 1. Talep: işaretli dört değer. Outbox dağıtıcısı kapalı: olay yalnız yazılır.
+        string smtpPortu = smtp.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        // 1. ÖNCEKİ talep (D12 adım 1–2): outbox ve kuyruk BİTENE kadar işletilir; ziyaretçi iletisi silmeden önce
+        // taşıyıcıya gider. Silmeden önce işlenmiş bir iletinin izi (A16 gibi) de taramaya girer.
+        Isaretler onceki = Isaretler.Yeni();
+        (Guid oncekiTalep, _, _) = await TalepBirakAsync(yonetici, ziyaretci, onceki);
+        await using (WebApplicationFactory<Program> tam = ortam.ArkaPlanliHost(
+            BaglamaOrtami.ArkaPlan.LeadsOutbox | BaglamaOrtami.ArkaPlan.BildirimKuyrugu,
+            yakalayici,
+            ek: builder => builder.UseSetting("Notifications:Smtp:Port", smtpPortu)))
+        {
+            await BekleAsync($"SELECT count(*) FROM notifications.messages WHERE lead_id = '{oncekiTalep}' AND completed_at IS NOT NULL", 2);
+        }
+
+        Assert.Contains(smtp.Alicilar, alici => alici.Contains(onceki.Eposta, StringComparison.OrdinalIgnoreCase));
+        int oncekiGovdeler = smtp.Govdeler.Count;
+
+        // 1b. BEKLEYEN talep (AC-25): işaretli dört değer. Outbox dağıtıcısı kapalı: olay yalnız yazılır.
         (Guid talep, string anahtar, object govde) = await TalepBirakAsync(yonetici, ziyaretci, isaret);
 
         // 2. Outbox işletilir: iki ileti kuyruğa girer (galeri + ziyaretçi); kuyruk kapalı kalır.
@@ -49,7 +66,10 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
         Assert.Equal(2L, await SayAsync($"SELECT count(*) FROM notifications.messages WHERE lead_id = '{talep}' AND completed_at IS NULL"));
 
         // 3. Pozitif kontrol (AC-34): silmeden ÖNCE tarama leads.leads'te tam dört kolonda eşleşme bulur.
-        VeritabaniTaramasi.Sonuc once = await VeritabaniTaramasi.TaraAsync(ortam.Baglanti, isaret.Belirtecler, isaret.HamBaytlar);
+        string[] belirtecler = [.. isaret.Belirtecler, .. onceki.Belirtecler];
+        byte[][] hamBaytlar = [.. isaret.HamBaytlar, .. onceki.HamBaytlar];
+        bool Sizar(string metin) => isaret.Sizar(metin) || onceki.Sizar(metin);
+        VeritabaniTaramasi.Sonuc once = await VeritabaniTaramasi.TaraAsync(ortam.Baglanti, belirtecler, hamBaytlar);
         cikti.WriteLine($"silmeden önce: {once.Semalar.Count} şema ({string.Join(", ", once.Semalar)}), {once.TabloSayisi} tablo, {once.KolonSayisi} taranan kolon");
         foreach ((string kolon, string belirtec) in once.Eslesmeler)
         {
@@ -64,7 +84,8 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
         Assert.Contains("identity", once.Semalar);
         Assert.Empty(once.Taranmayanlar);
 
-        // 4. Silme. Yanıt gövdesi ve başlıkları (AC-36).
+        // 4. Silme (önce işlenmiş talep, sonra bekleyen). Yanıt gövdesi ve başlıkları (AC-36).
+        Assert.Equal(HttpStatusCode.NoContent, (await yonetici.PostAsync(Adres($"{Talepler}/{oncekiTalep}/anonymize"), null)).StatusCode);
         HttpResponseMessage silme = await yonetici.PostAsync(Adres($"{Talepler}/{talep}/anonymize"), null);
         Assert.Equal(HttpStatusCode.NoContent, silme.StatusCode);
         string silmeYaniti = $"{silme.Headers}{silme.Content.Headers}{await silme.Content.ReadAsStringAsync()}";
@@ -81,7 +102,7 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
         await using (WebApplicationFactory<Program> kuyruk = ortam.ArkaPlanliHost(
             BaglamaOrtami.ArkaPlan.BildirimKuyrugu,
             yakalayici,
-            ek: builder => builder.UseSetting("Notifications:Smtp:Port", smtp.Port.ToString(System.Globalization.CultureInfo.InvariantCulture))))
+            ek: builder => builder.UseSetting("Notifications:Smtp:Port", smtpPortu)))
         {
             await BekleAsync($"SELECT count(*) FROM notifications.messages WHERE lead_id = '{talep}' AND completed_at IS NOT NULL", 2);
         }
@@ -99,7 +120,7 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
 
         // AC-26 — galeri bildirimi gitti; taşıyıcıya giden konu ve gövde işaretsiz (MIME çözülmüş hâliyle).
         Assert.Equal(2, (await IletiAsync(talep, "lead.received.gallery")).Durum);
-        string[] giden = [.. smtp.Govdeler.Select(Coz)];
+        string[] giden = [.. smtp.Govdeler.Skip(oncekiGovdeler).Select(Coz)];
         Assert.NotEmpty(giden);
         Assert.DoesNotContain(giden, isaret.Sizar);
 
@@ -108,13 +129,13 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
         Assert.Equal(1L, await SayAsync($"SELECT count(*) FROM leads.leads WHERE id = '{talep}' AND full_name IS NULL AND phone IS NULL AND email IS NULL AND message IS NULL"));
 
         // AC-33 — veritabanı: 0 eşleşme; taranmayan metin benzeri tür yok.
-        VeritabaniTaramasi.Sonuc sonra = await VeritabaniTaramasi.TaraAsync(ortam.Baglanti, isaret.Belirtecler, isaret.HamBaytlar);
+        VeritabaniTaramasi.Sonuc sonra = await VeritabaniTaramasi.TaraAsync(ortam.Baglanti, belirtecler, hamBaytlar);
         Assert.True(sonra.Eslesmeler.Count == 0, string.Join("\n", sonra.Eslesmeler.Select(e => $"{e.Kolon} ← {e.Belirteç}")));
         Assert.Empty(sonra.Taranmayanlar);
 
         // AC-36 — yanıtlar.
-        Assert.False(isaret.Sizar(silmeYaniti), silmeYaniti);
-        Assert.False(isaret.Sizar(detayYaniti), detayYaniti);
+        Assert.False(Sizar(silmeYaniti), silmeYaniti);
+        Assert.False(Sizar(detayYaniti), detayYaniti);
 
         // AC-35, AC-67, AC-69 — günlük, iki pencere ayrı raporlanır. Kişisel işaretler her yerde (kapsamlar dâhil);
         // kimlik işareti istek kapsamının RequestPath'i dışında.
@@ -123,9 +144,9 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
         cikti.WriteLine($"günlük: akış {kayitlar.Length} kayıt, silmeden sonra {sonraki.Length} kayıt");
         string[] sizan =
         [
-            .. kayitlar.Where(kayit => isaret.Sizar(kayit.Metin) || kayit.YolsuzMetin.Contains(isaret.KimlikCekirdegi, StringComparison.OrdinalIgnoreCase))
+            .. kayitlar.Where(kayit => Sizar(kayit.Metin) || kayit.YolsuzMetin.Contains(isaret.KimlikCekirdegi, StringComparison.OrdinalIgnoreCase))
                 .Select(kayit => kayit.Metin),
-            .. ortam.TumKayitlar().Where(isaret.Sizar),
+            .. ortam.TumKayitlar().Where(Sizar),
         ];
         Assert.True(sizan.Length == 0, string.Join("\n---\n", sizan));
 
@@ -253,13 +274,16 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
 
         private string SonYedi => Telefon[^7..];
 
+        private string SonDort => Telefon[^4..];
+
         private string YerelKisim => Eposta[..Eposta.IndexOf('@', StringComparison.Ordinal)];
 
         private string AlanAdi => Eposta[(Eposta.IndexOf('@', StringComparison.Ordinal) + 1)..];
 
         /// <summary>
-        /// Aranan bütün biçimler: dört değer, çekirdek, maske parçaları (son 7 hane, yerel kısım, alan adı), e-postanın
-        /// (küçük harf) ve telefonun SHA-256 onaltılık özeti, JSON-kaçışlı ve URL-kodlu hâller.
+        /// Aranan bütün biçimler: dört değer, çekirdek, maske parçaları (son 7 hane, yerel kısım, alan adı; maske
+        /// desenli son 4 hane <c>*1234</c>), e-postanın (küçük harf) ve telefonun SHA-256 onaltılık özeti, JSON-kaçışlı,
+        /// URL-kodlu, Base64 ve ters çevrilmiş hâller; telefonun rakamları (sayı kolonu).
         /// </summary>
         internal IReadOnlyCollection<string> Belirtecler
         {
@@ -271,6 +295,11 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
                 [
                     .. degerler,
                     .. ozetler,
+                    $"*{SonDort}",
+                    $"•{SonDort}",
+                    new string([.. Telefon.Where(char.IsAsciiDigit)]),
+                    .. degerler.Select(d => Convert.ToBase64String(Encoding.UTF8.GetBytes(d))),
+                    .. degerler.Select(d => new string([.. d.Reverse()])),
                     .. degerler.Select(JsonKacisli),
                     .. degerler.Select(d => d.Replace("@", "\\u0040", StringComparison.Ordinal).Replace("+", "\\u002B", StringComparison.Ordinal)),
                     .. degerler.Select(Uri.EscapeDataString),
