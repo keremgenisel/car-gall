@@ -690,6 +690,24 @@ yine işlenir; sunucu günlüğü D11'dedir.
 
 Yollar #159 @ `48b7131`'den okundu. #159 merge'den önce değişirse uygulama planı satırları yeniden yazar (D24).
 
+*Uygulama notları (AP-08, plan turu P1–P12 Proje Yöneticisi onayıyla):*
+- **Satır kayması:** main @ `4abfa21`'de `TalepPaneliZinciriTests.cs:205` → `:219`, `:274` → `:288`; anlam aynı.
+- **Kayıt kapısının çekirdeği** `tests/Shared/KayitMetniKapisi.cs`'te, iki test projesine bağlı dosya (P2). `0032`
+  QA 2'nin izin listesi aynen geçti. Kapı dizi ve diziden atanabilen koleksiyon arayüzünü öğe türüyle doldurur
+  (`LeadAdminDetailDto.RelatedLeads`); bu izin listesini genişletmez, ölçüyü sıkılaştırır.
+- **Notifications'ta 13 kayıt bulundu;** 12'si dize bastığı için ezildi, `NewsletterSummaryDto` (iki sayı) temiz.
+  Doldurulamayan üye türü çıkmadı.
+- **Kurulum (test, beklenti aynı):**
+  - `BaglamaOrtami` mühürsüz; arka plan hizmeti kancası ve `SessizKuyrukOrtami` eklendi (P5).
+  - `TalepVerisi` iletişim parçası `null` alabilir.
+  - `GizlilikYakalayicisi` alan adlarını kaydeder.
+  - `Talepler.test.tsx` detay fikstürüne iki alan eklendi.
+  - `i18n.test.ts` değer listesine `date` eklendi.
+- **AC-69 ölçüsü:** üretim Host'unda istek kapsamı hiç kurulmuyor (`Microsoft.AspNetCore.Hosting.Diagnostics`
+  bastırılmış, `0032` AC-109). İşaretli kimlik `RequestPath` dâhil hiçbir kayıtta yok; ölçü bunu iddia eder.
+- **AC-25'in sahte taşıyıcısı:** taşıyıcı Host.Tests'e kapalı. Ölçü, yakalayan bir SMTP sunucusunda alıcı ve MIME
+  çözülmüş gövdeyle yapılır.
+
 ---
 
 ## Acceptance Criteria

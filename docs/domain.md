@@ -243,7 +243,8 @@ Geri dönüş yalnızca `Sonuçlandı → İletişimde` yönünde ve nedenle mü
 **otomatik olarak** yeniden atanır. Sahipsiz açık talep bırakılmaz.
 
 **L6.** Talep kaydı **silinmez**. KVKK silme talebinde kişisel alanlar anonimleştirilir,
-kayıt ve istatistik korunur.
+kayıt ve istatistik korunur. Anonimleştirme yalnız Yönetici tarafından yapılır, kimin ve ne
+zaman yaptığı kayıtta kalır, geri alınamaz.
 
 **L7.** İletişim izni (`ConsentGiven`) talep anında kaydedilir. İzin yoksa pazarlama
 bildirimi gönderilmez; yalnızca talebin kendisine dair işlemsel bildirim gönderilir.

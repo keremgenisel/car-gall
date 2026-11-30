@@ -202,13 +202,37 @@ galeri-alanadi.com {
    (ilan detayı) için kenar önbelleği kapatılır ve uygulamanın `Cache-Control: no-store` başlığı
    korunur. Yönetici panelden bir alanı gizlediğinde ya da açtığında değişiklik bir sonraki istekte
    görünmelidir; kenarda önbelleğe alınırsa gizlenen bilgi önbellek süresince vitrinde kalır.
-8. **Talepler — KVKK (`0032` D11, D12, D19).** Panelde talep listesi ve detayı açıldı (Yönetici ve Satış
-   Danışmanı). Kuruluma açmadan önce:
+8. **Talepler — KVKK (`0032` D11, D12, D19; `0033` D10, D11, D15, D23).** Panelde talep listesi ve detayı açıldı
+   (Yönetici ve Satış Danışmanı). Kuruluma açmadan önce:
    - **Saklama süresi bir sahip sorusudur.** Talebin kişisel verisinin ne kadar tutulacağına hukuk karar
-     verir; avukata sorulacaklar listesine girer. Otomatik silme yok.
-   - **Panelde anonimleştirme yok** (`0032` X2). Bir kişi verisinin silinmesini isterse şimdilik veritabanında
-     o talebin `full_name`, `phone`, `email` ve `message` kolonları `NULL` yapılır. Satır silinmez: `leads`
-     tablosunda silme tetikleyicisi var. Panel anonim talebi "Anonimleştirildi" diye basar.
+     verir; avukata sorulacaklar listesine girer. Otomatik silme yok (`0033` X1).
+   - **Kişisel bilgileri silme** (`0033`). Bir kişi verisinin silinmesini isterse **Yönetici** talebin
+     sayfasında "Kişisel bilgileri sil" düğmesine basar ve onaylar. Ad, telefon, e-posta ve mesaj kalıcı olarak
+     silinir; talep kaydı (araç, şube, tarih) kalır. Silme geri alınamaz; kimin ve ne zaman sildiği talepte ve
+     günlükte (`lead.anonymized`) kalır. Aynı kişinin diğer talepleri detayda bağlantı olarak listelenir ve her
+     biri ayrı silinir. Satır silinmez: `leads` tablosunda silme tetikleyicisi var.
+   - **Sistem dışındaki kopyalar** (`0033` D11) — silme bunlara ulaşmaz:
+     - SMTP sağlayıcısının gönderim günlüğü ve gönderilmiş kopyaları alıcı adresini taşır. Sağlayıcının saklama
+       ayarı kısa tutulur; silme talebinde sağlayıcıya ayrıca başvurulur.
+     - Ziyaretçinin ve şubenin gelen kutusu sistemin dışındadır. Galeri iletisi ziyaretçinin bilgisini taşımaz;
+       ziyaretçi iletisi yalnız ziyaretçinin kendisine gider.
+     - Ters vekilin erişim günlüğünde silme ucu (`POST /api/admin/leads/{id}/anonymize`) yalnız talep kimliği
+       taşır.
+     - Mailpit yalnız geliştirme ve CI ortamıdır; canlıda yoktur.
+     - **PostgreSQL sunucu günlüğü:** kısıt ihlallerinde sunucu `DETAIL: Failing row contains (…)` satırını yazar ve
+       bu satır kolon değerlerini taşır. Sunucu günlüğünün saklama süresi kısa tutulur; `log_min_error_statement`
+       ayarı (hangi hatanın komut metniyle yazılacağı) operatör kararıdır.
+   - **Diskteki eski sürümler** (`0033` D10): `UPDATE` PostgreSQL'de eski satır sürümünü hemen silmez; `VACUUM`
+     çalışana kadar veri dosyasında, ayrıca WAL'de ve varsa WAL arşivinde (yedek zinciri) durur. Uygulama
+     `VACUUM` çalıştırmaz. Silme talebinden sonra operatör `VACUUM leads.leads` komutunu elle çalıştırabilir. WAL
+     arşivinin saklama süresi yedek saklama süresiyle aynı avukat sorusudur.
+   - **Günlük saklama süresi** (`0033` D23): silmeden önce yazılmış günlük satırları silinemez; günlük
+     barındırmanın dosyası ya da toplayıcısıdır. `0032` D11'den beri talep yüzeyleri günlüğe kişisel değer
+     yazmaz. Günlük saklama süresi kısa tutulur ve avukat sorusudur. `lead.anonymized` satırları geri yükleme
+     yordamı için (§ 6) o süre boyunca gerekir.
+   - **Avukata sorulacaklar** (`0033` D15): talep saklama süresi; yedek ve WAL arşivi saklama süresi; bülten
+     kaydının silinip silinmeyeceği (`0033` X2: bülten aboneliğine bu düğme dokunmaz); `lead.detail_viewed` ve
+     `lead.anonymized` günlük satırlarının saklama süresi.
    - **Erişim kaydı:** bir talep detayı her açıldığında uygulama günlüğüne `lead.detail_viewed` olayı
      yazılır (yalnız talep ve personel kimliği). Bu satırların saklama süresi barındırmanın günlük
      ayarına bağlıdır ve kişisel verinin saklama süresiyle birlikte kararlaştırılır.
@@ -235,6 +259,24 @@ galeri-alanadi.com {
   yedek, ikinci adımı kurulmuş her hesabı kilitli geri getirir.
 - **`Notifications__Newsletter__UnsubscribeSigningKey`:** aynı biçimde ayrı yerde. Yeni bir
   sırla geri yüklenen kurulumda gönderilmiş bütün bültenlerin çıkış bağlantısı çalışmaz.
+- **Silinen talep bilgisi** (`0033` D10): yedek, silinen kişisel bilgiyi yedeğin saklama süresi boyunca taşır;
+  yedek saklama süresi avukat sorusudur (§ 5 madde 8).
+- **Geri yükleme yordamı** (`0033` D5, D10): yedekten geri dönüldüyse, yedek anından SONRAKİ `lead.anonymized`
+  günlük satırlarının `LeadId`'leri panelde yeniden silinir (talep sayfası → "Kişisel bilgileri sil"). Geri yükleme
+  denemesinde ("en az bir kez denenmiş") bu adım da denenir.
+- **Sürüm geri alma — talep silme kayıtları** (`0033` D22): `LeadAnonymization` migration'ı geri alınacaksa
+  (`Down`) önce silme kayıtları dışa aktarılır:
+
+  ```sql
+  COPY (SELECT id, anonymized_at, anonymized_by_staff_id FROM leads.leads WHERE anonymized_at IS NOT NULL)
+    TO '/yedek/talep-silme-kayitlari.csv' WITH CSV HEADER;
+  ```
+
+  `Down` tetikleyiciyi, iki kısıtı ve iki kolonu kaldırır; silinen iletişim bilgisi geri GELMEZ, yalnız "kim, ne
+  zaman" kaybolur. Migration yeniden ileri alındığında kayıtlar `UPDATE leads.leads SET anonymized_at = …,
+  anonymized_by_staff_id = … WHERE id = …` ile geri yazılır (tetikleyici bu yazıma izin verir: satırın
+  `anonymized_at`'i o an `NULL`'dır). Yalnız kod geri alınıp migration bırakılırsa eski kod iki kolonu okumaz;
+  tetikleyici ve kısıtlar eski kodun hiçbir yazımını reddetmez.
 
 ## 7. Doğrulandı / doğrulanmadı
 
