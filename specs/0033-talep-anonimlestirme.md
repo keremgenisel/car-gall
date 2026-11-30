@@ -36,6 +36,17 @@
 >   **AC-68**, **AC-69**.
 >
 > Var olan numaralar değişmedi.
+>
+> **CLARIFY (QA 1, 2026-11-30, `6135f75` üzerinde; 0/4/4 + B9):** Proje Yöneticisi kararıyla hepsi işlendi:
+> - B1: test tablosu #159 @ `48b7131`'deki gerçek yollarla dolduruldu; `0032/AC-6` ve `0032/AC-93` satırları;
+> - B2: AC-12'nin bariyeri okuma ile `SaveChanges` arasında; pozitif kontrol ve negatif kanıt: **AC-70**, **AC-71**;
+> - B3: `e235c97`'de kapandı (QA 1 doğruladı);
+> - B4: D12'nin kolon seçimi, `bytea` ve kodlanmış hâller; A27, A28: **AC-72**, **AC-73**;
+> - B5: `deploy.md`'ye ölü satır sürümleri, WAL ve sunucu günlüğü; tetikleyici metni: **AC-74**, **AC-75**;
+> - B6: silme ucunun `403`'ü görünümü kapatmaz; AC-45 yeniden yazıldı: **AC-76**, **AC-77**;
+> - B7: depo taraması ezilen her Notifications kaydı için; Mailpit ölçüsü yeniden: **AC-78**, **AC-79**;
+> - B8: işaretler koşuya özgü, maske parçası işaretli desen (D12);
+> - B9: AC-24 yapısal ölçüyle yeniden yazıldı; D21 ve D24'ün metni daraltıldı.
 
 > **Dayanak:** `0032` main'de **spec** olarak var (#158 → `ee861fe`). Uygulaması (#159) henüz merge
 > olmadı. Bu spec `0032`'nin kararlarına (D-numaralarına) dayanır, uygulamanın satır numaralarına
@@ -264,6 +275,10 @@ eski (D3'ten önce elle boşaltılmış) satırlar da "zaten silinmiş" sayılı
     (iletişim bilgisi yalnız boşaltılabilir; kimse düzenleyemez ve geri dolduramaz);
   - `OLD.anonymized_at` doluysa `anonymized_at` ve `anonymized_by_staff_id`'nin değişmesini reddeder.
   - Diğer kolonlara dokunmaz (`AydinlatmaMetniBagiTests`'in `UPDATE`'leri geçer).
+  - **Ret metni yalnız kararlı bir kod taşır** (B5): `RAISE EXCEPTION 'leads.contact_immutable'`
+    (ve `leads.anonymization_immutable`); `NEW` ya da `OLD`'un hiçbir değeri metne, `DETAIL`'e ya da
+    `HINT`'e girmez (AC-74). Kısıt ihlallerinde PostgreSQL'in kendi `Failing row contains` ayrıntısı
+    sunucu günlüğüne düşebilir; bu D11'dedir.
 - Var olan satırlar: iki kolon `NULL`. Bugün anonim satır yok (çağıran yok); `0032` testlerinin
   elle boşalttığı satırlar kısıtlara uyar.
 
@@ -278,6 +293,10 @@ yazılan bir düzeltme betiği ya da yanlış bir `UPDATE` silinmiş bilgiyi yen
 - İki istek aynı anda okursa ikincinin `SaveChanges`'ı `DbUpdateConcurrencyException` alır → `409
   lead.already_anonymized`. Günlük satırı (D5) yalnız kaydı başarıyla yazan istekte.
 - `FOR UPDATE` yok (`0007` AC-9). `ExecuteUpdate` yok (C1).
+- **Ölçü** (B2): AC-12'nin bariyeri okuma ile `SaveChanges` arasındadır. Pozitif kontrol: eşzamanlılık
+  dalının (`DbUpdateConcurrencyException` → `409`) gerçekten koştuğu bir sayaçla ya da kayıtla ölçülür
+  (AC-70). Negatif kanıt: `IsConcurrencyToken` kaldırılınca iki `204` ve iki `lead.anonymized` satırı
+  görülür (AC-71).
 
 *Gerekçe:* `0018` AC-33'ün kanıtlanmış deseni; şema belirteç için yeni kolon istemiyor, D3'ün kolonu
 yeter.
@@ -357,8 +376,12 @@ anonimleştirmenin vaadi ("hiçbir yerde kalmaz") onu bu kartın konusu yapıyor
   kurala girer; ad ya da tipe göre ayrım yapılmaz (`0032` D25 gerekçesi).
 - Pozitif kontrol: kapı Notifications'ta en az bir kayıt bulur ve sayıyı raporlar; `OutboundMessage`'ın
   ezmesi kaldırılınca kırmızı verir.
-- Alıcı adresine yalnız `Recipient` özelliğiyle erişilir; depo taraması `0032` D25 / AC-116'nın
-  yöntemiyle `OutboundMessage` için yinelenir ve PR'a yazılır.
+- Alıcı adresine yalnız `Recipient` özelliğiyle erişilir. Depo taraması `0032` D25 / AC-116'nın
+  yöntemiyle **ezilen her Notifications kaydı için** yinelenir (B7): her türün adıyla `$"{x}"`,
+  `string.Concat`, `+` birleştirmesi, `ToString()`, `string.Format`, günlük şablonu argümanı ve sözlük
+  anahtarı aranır; sonuç PR'da tablodur.
+- Ezme bir kaydın metne çevrildiği yeri bozarsa (ör. alıcı `ToString` ile okunuyorsa) bunu ancak gerçek
+  teslim gösterir: `0032` AC-113 / AC-114'ün Mailpit ölçüsü bu kartta yeniden koşar (AC-79).
 
 *Gerekçe:* QA 2'nin bulgusu: bir `{Message}` günlük çağrısı alıcıyı ve gövdeyi basardı.
 *Bedel:* Notifications'ın kayıtları hata ayıklamada içeriğini göstermez.
@@ -370,6 +393,10 @@ anonimleştirmenin vaadi ("hiçbir yerde kalmaz") onu bu kartın konusu yapıyor
   satırlarının `LeadId`'leri panelde yeniden silinir. Günlük satırı bu yüzden tutulur (D5);
 - geri yükleme denemesinde (§ 6 "en az bir kez denenmiş") bu adım da denenir.
 - Günlükler için D23.
+- **Diskteki eski sürümler** (B5): `UPDATE` PostgreSQL'de eski satır sürümünü hemen silmez; `VACUUM`
+  çalışana kadar veri dosyasında, ayrıca WAL'de ve varsa WAL arşivinde (yedek zinciri) durur. Uygulama
+  `VACUUM` çalıştırmaz. Operatör notu: silme talebinden sonra `VACUUM leads.leads` elle çalıştırılabilir;
+  WAL arşivinin saklama süresi yedek saklama süresiyle aynı avukat sorusudur (AC-75).
 
 *Gerekçe:* Tuzak 6.
 *Bedel:* elle yapılan bir yordam. Otomatikleştirmek ayrı bir silme günlüğü deposu ister.
@@ -381,6 +408,9 @@ anonimleştirmenin vaadi ("hiçbir yerde kalmaz") onu bu kartın konusu yapıyor
   taşımaz (`0009`), ziyaretçi iletisi yalnız ziyaretçinin kendisine gider;
 - ters vekilin erişim günlüğünde silme ucu yalnız talep kimliği taşır;
 - Mailpit yalnız geliştirme ve CI ortamıdır; canlıda yoktur.
+- **PostgreSQL sunucu günlüğü** (B5): kısıt ihlallerinde sunucu `DETAIL: Failing row contains (…)`
+  satırını yazar ve bu satır kolon değerlerini taşır. Sunucu günlüğünün saklama süresi kısa tutulur;
+  `log_min_error_statement` ayarı operatöre not olarak yazılır (AC-75).
 
 *Bedel:* yok.
 
@@ -388,17 +418,28 @@ anonimleştirmenin vaadi ("hiçbir yerde kalmaz") onu bu kartın konusu yapıyor
 biçimler).
 - Bir Host testi gerçek akışı yürür:
   1. işaretli değerlerle talep bırakır (`POST /api/leads`): ad, E.164 telefon, e-posta, çok satırlı
-     mesaj; her biri koşuya özgü;
+     mesaj. **Dördü de koşuya özgüdür** (B8): telefonun son yedi hanesi, e-postanın yerel kısmı ve
+     **alan adı** koşudan türetilir (`<koşu>.isaret.example`). Maske parçası rastgele değil, işaretli bir
+     desendir: telefonun son yedi hanesi ve e-postanın yerel kısmı kendi başına da koşuya özgü bir
+     işaret taşır; böylece maskeli biçim başka testin verisiyle karışmaz. İşaretler **yalnız ASCII**'dir
+     (B4); ş'li ad A28'in ayrı satırıdır;
   2. outbox dağıtımını ve bildirim kuyruğunu bitene kadar işletir (sahte taşıyıcı);
   3. Yönetici olarak siler (`POST …/anonymize`).
 - **Veritabanı taraması:** `information_schema.columns`'tan **bütün şemaların** (`pg_catalog` ve
-  `information_schema` hariç) metin benzeri kolonları okunur: `text`, `varchar`, `char`, `citext`,
-  `json`, `jsonb`, bunların dizileri ve `bytea` (`encode(…, 'escape')`). Tablo listesi elle yazılmaz.
-  Her kolonda şunlar aranır:
+  `information_schema` hariç) metin benzeri kolonları okunur. **Kolon seçimi tür adından değil temel
+  türden yapılır** (B4): `pg_attribute` + `format_type` ya da `information_schema.columns.udt_name`
+  ile; `citext`, `ARRAY` (`_text`, `_varchar`), alan türleri (`DOMAIN`, temel türüne çözülür), `json`,
+  `jsonb` ve `bytea` dâhil. `data_type` sütunu `USER-DEFINED` / `ARRAY` döndürdüğü için tek başına
+  yetmez. Tablo listesi elle yazılmaz. Her kolonda şunlar aranır:
   - dört işaretin tamamı;
   - telefonun son 7 hanesi, e-postanın yerel kısmı ve alan adı (maskeleme, Tuzak 2);
-  - e-postanın (küçük harf) ve telefonun SHA-256 onaltılık özeti.
-  Sonuç **0 eşleşme**.
+  - e-postanın (küçük harf) ve telefonun SHA-256 onaltılık özeti;
+  - metin kolonlarında aynı değerlerin **JSON-kaçışlı** (`\u0040`, `\"`) ve **URL-kodlu** (`%40`,
+    `%2B`) hâlleri.
+  `bytea` kolonları hem `encode(…, 'hex')` hem `encode(…, 'escape')` ile taranır; özet ham 32 bayt
+  olarak da aranır (A27). Sonuç **0 eşleşme**.
+- **Kapsam dışı:** `tsvector` ve `xml` kolonları taranmaz; bugün şemada yoktur. Biri eklenirse kapı
+  bunu raporlar (taranmayan metin benzeri tür sayısı 0 olmalı).
 - **Günlük taraması** (iki pencere, şart (c)):
   - **Akışın tamamı** (talep bırakmadan silmeye): `0032` D11'in yakalayıcısı aynı seviye tanımıyla
     açıktır ve aynı işaret kümesi aranır. Sonuç 0. Bu, `0032` D11'in güvencesinin silme akışına
@@ -446,6 +487,8 @@ biçimler).
   | A23 | `OutboundMessage`'ın ezmesi kaldırılır ve dağıtıcı `{Message}` ile günlüğe yazar |
   | A24 | `EnableSensitiveDataLogging()` `LeadsDbContext`'te |
   | A25–A26 | D21'de |
+  | A27 | A12'nin `bytea` hâli: e-postanın SHA-256 özeti ham 32 bayt olarak saklanır |
+  | A28 | A7'nin ş'li adla hâli: işleyici istisnası ASCII olmayan adı (`Şule Işık`) taşır; `last_error`'a yazılır |
 
   Kırmızı vermeyen her satır bulgudur: ölçü genişletilir, satır silinmez. A21 ve A22 için akışa ilgili
   adım (tekrar isteği, reddeden sahte SMTP) eklenir.
@@ -471,7 +514,13 @@ D10, D11.
     silindi" (yerel tarih biçimi) görünür, düğme kaybolur. Odak sayfa başlığına gider;
   - `409` → görünüm kapanır, detay yeniden okunur, bilgi notu "Bu talebin bilgileri zaten silinmiş";
   - `404` → `0032` D15'in "Talep bulunamadı" hâli;
-  - `403` / `401` → `0032` D17'nin rol düşmesi / oturum düştü yolu;
+  - silme ucunun `403`'ü (B6) → görünüm **kapanmaz**, istek yinelenmez; detay ve `me` yeniden okunur.
+    Rol düşmüşse düğme kaybolur ve bilgi notu "Bu işlem için yetkiniz yok" görünür; detay okuması
+    `200` döndüğü sürece ekran kalır. `admin-no-access` yalnız **detay okuması** `403` alınca gösterilir
+    (`0032` D17);
+  - `CrossOriginGuard`'ın `403 identity.no_session`'ı `0031` AC-75 kuralına uyar: gezinme yapılmaz,
+    `location.assign` çağrılmaz; görünüm açık kalır ve "Silinemedi. Yeniden deneyin." basılır;
+  - `401` → `0032` D17'nin oturum düştü yolu;
   - ağ hatası ya da `5xx` → görünüm açık kalır, "Silinemedi. Yeniden deneyin."; düğmeler etkin.
 - **Aynı iletişimle bırakılmış talepler** (D6): detayda "Aynı e-posta ya da telefonla bırakılmış
   diğer talepler" başlıklı liste; her satır tarih, tip ve araç adıyla detay bağlantısıdır; ad yok.
@@ -532,8 +581,9 @@ bir güvenlik sınırı değildir.
   | A25 | e-posta önce belleğe okunur, eşleşme komutuna parametre olarak verilir |
   | A26 | ilgili taleplerin e-postası yanıta eklenir, eşleşme istemcide yapılır |
 
-*Gerekçe:* değer veritabanından hiç çıkmazsa günlüğe, istisna metnine ya da yanıta da düşemez. Parametre
-yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
+*Gerekçe:* kazanç dardır: eşleşme komutunun parametresi yalnız kimliktir, bu yüzden değer ne komut
+parametresi olarak günlüğe (A24'ün yolu) ne de istemciye çıkar. Değer veritabanı sunucusunun içinde
+yine işlenir; sunucu günlüğü D11'dedir.
 *Bedel:* yok.
 
 **D22 — Migration'ın ölçü yeri ve geri dönüş planı** (şart (b)).
@@ -567,10 +617,11 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
 *Bedel:* yok.
 
 **D24 — `0032`'den devralınan AP-08 notları** (şart (d); #159 @ `48b7131`'deki `0032` metni).
-- **`0032` AC-16'nın kuralı:** kişisel kolon adı komut metninde yalnız `IS NULL` / `IS NOT NULL`
-  biçiminde (ve `CASE WHEN` içinde) geçebilir; projeksiyonda değer olarak geçmez. Bu kart koşul
-  (birleştirme) biçimini de izinli sayar, çünkü D21'in eşleşmesi koşulda olmak zorunda; projeksiyon
-  kuralı aynıdır (AC-24).
+- **`0032` AC-16'nın kuralı:** kişisel kolon değer olarak seçilmez. Liste ucu için kolon adı yalnız
+  `IS NULL` / `IS NOT NULL` biçiminde geçebilir. Bu kartın eşleşme komutu koşulda eşitliğe de muhtaçtır;
+  bu yüzden kural AC-24'te "hiçbir `SELECT` listesinde geçmez, koşulda eşitlik ve `IS (NOT) NULL`
+  serbest" diye yazıldı ve dize aramasıyla değil yapısal ölçüyle kilitlendi (B9). `0032` AC-16'nın kendi
+  ölçüsüne bu kart dokunmaz.
 - **`0032` D11'in iki katmanı:** kişisel işaretler kapsamlar dâhil her yerde; kimlik işareti için
   `RequestPath` kapsamı hariç (D12, AC-69).
 - **`0032` D25'in genişlemesi:** kayıt türü `PrintMembers(StringBuilder)` ile tanınır (P2), çünkü
@@ -628,14 +679,16 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
 | `tests/Leads.Tests/Integration/KaliciligTests.cs:107` | `izlenen.Anonymize()` kalıcı olur | yeni imza; `anonymized_at` ve `anonymized_by_staff_id` de okunur | AC-6 |
 | `tests/Leads.Tests/Integration/AydinlatmaMetniBagiTests.cs:84` | anonimleştirmede L8 korunur | yeni imza; iddia değişmez | AC-3 |
 | `AydinlatmaMetniBagiTests.cs:78, 113, 156` | `privacy_notice_*` doğrudan `UPDATE` | **değişmez**; tetikleyici bu kolonlara dokunmaz | AC-9 |
-| `0032` detay DTO'sunun tam alan kümesi testi (`0032` D5 ile gelir) | alanlar tam olarak D5'inkiler | `anonymizedAt` ve `relatedLeads` eklenir | AC-20, AC-22, AC-57, e2e AC-42, AC-58 |
-| `0032` detay ucu komut sınırı (`0032` D5 ile gelir) | `0032`'nin sınırı | sınır +1 (D6) | AC-24 |
-| `0032` D25 kapısı (`0032` ile gelir) | Leads derlemeleri | Notifications derlemeleri eklenir; bulunan kayıt sayısı artar | AC-30, AC-31 |
-| `0032` AC-91 belge iddiası (`deploy.md` "panelde anonimleştirme yok") | cümle var | cümle kalkar; yeni cümleler | AC-52, AC-66 |
+| `tests/Host.Tests/TalepPaneliZinciriTests.cs:205` (`0032/AC-21, AC-25, AC-29, AC-28`) | detay D5'in alanlarını döner; `leads` 1 komut | `anonymizedAt` ve `relatedLeads` eklenir; `leads` sınırı 2 (D6) | AC-20, AC-22, AC-24, AC-57, e2e AC-42, AC-58 |
+| `tests/Host.Tests/TalepPaneliZinciriTests.cs:274` (`0032/AC-24`) | anonim talepte dört alan `null` | iddia değişmez; `anonymizedAt` `null` (elle boşaltılmış satır) | AC-20, AC-61 |
+| `tests/Host.Tests/TalepPaneliZinciriTests.cs:61` (`0032/AC-6`) | `/api/admin/leads` ve `/api/admin/newsletter` altında tam dört `GET` | dört `GET` + bir `POST` (`…/{id}/anonymize`) | AC-13 |
+| `tests/Architecture.Tests/TalepPaneliMimariTests.cs:27` (`0032/AC-93`) | Leads ve Notifications'ta yeni migration yok | Leads listesine yeni migration'ın adı eklenir; Notifications listesi **değişmez** | AC-56, AC-62 |
+| `tests/Leads.Tests/Domain/KayitMetniKapisiTests.cs:37, 54` (`0032/AC-106, AC-107`) | Leads ve Leads.Contracts derlemeleri; adıyla bilinen sekiz tür | Notifications derlemeleri eklenir; kapı çekirdeği tek yerde (D24); adıyla bilinen türlere `OutboundMessage` | AC-30, AC-31, AC-68 |
+| `frontend/src/app/admin/Talepler.test.tsx:445` (`0032/AC-66`) | anonim talepte not; `tel:` / `mailto:` yok | not + silme tarihi; `anonymizedAt` `null` ise tarih yok | AC-42, AC-20 |
+| `0032` AC-91 (`deploy.md` "anonimleştirmenin panelde olmadığı") | belge kriteri; #159'da otomatik testi yok | cümle kalkar; yeni cümleler. PR'da elle doğrulanır | AC-52, AC-66 |
 | `tests/Notifications.Tests/Infrastructure/SmtpTasiyiciTests.cs` | istisna nesnesiyle günlük (iddia edilmiyor) | günlükte adres yok iddiası eklenir | AC-28, AC-29 |
-| `0032` D15 anonim not testi | dört alan yerine not | not + silme tarihi; `anonymizedAt` `null` ise tarih yok | AC-42, AC-20 |
 
-`0032` testlerinin yolları #159 merge olunca kesinleşir; uygulama planı satır numaralarını yazar.
+Yollar #159 @ `48b7131`'den okundu. #159 merge'den önce değişirse uygulama planı satırları yeniden yazar (D24).
 
 ---
 
@@ -666,9 +719,11 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
 
 ### Uç (D1, D4, D5, D19)
 
-- **AC-12.** İki Yönetici isteği bariyerle aynı anda gönderilir: tam biri `204`, diğeri `409
-  lead.already_anonymized`; veritabanında tek `anonymized_by_staff_id`; tam bir `lead.anonymized`
-  günlük satırı.
+- **AC-12.** İki Yönetici isteği bariyerle aynı anda gönderilir. Bariyer **okuma ile `SaveChanges`
+  arasındadır**: bir `SaveChangesInterceptor` (`AnaSayfaMetinleriTests.cs:268`'deki `KayitBariyeri`
+  deseni, `0018`) iki isteği de talebi okuduktan sonra, yazmadan önce bekletir. Sonuç: tam biri `204`,
+  diğeri `409 lead.already_anonymized`; veritabanında tek `anonymized_by_staff_id`; tam bir
+  `lead.anonymized` günlük satırı.
 - **AC-13.** Yönetici, var olan silinmemiş talepte `204` alır; yanıt gövdesiz ve `no-store`.
 - **AC-14.** Yetki: satış danışmanı ve İçerik Editörü var olan, olmayan ve kılavuz olmayan kimlikte
   aynı gövdesiz `403`'ü alır; satır değişmez. Oturumsuz istek `401`.
@@ -694,10 +749,13 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
 - **AC-23.** Silinmiş talebin (`0032` D4'e göre anonim) `relatedLeads`'i boştur ve detay isteği eşleşme
   komutunu çalıştırmaz (komut sayısı `0032` sınırını aşmaz) (şart (a)).
 - **AC-24.** Detay ucunun `leads` şemasındaki komut sayısı `0032` sınırının bir fazlasını aşmaz.
-  Eşleşme komutunun metninde `full_name`, `phone`, `email` ve `message` projeksiyonda değer olarak
-  geçmez; yalnız birleştirme/eşleşme koşulunda ve `IS NULL` / `IS NOT NULL` biçiminde geçebilir
-  (`0032` AC-16'nın AP-08 kuralı, D24). Pozitif kontrol: projeksiyona değer olarak eklenen `email`
-  yakalanır.
+  Eşleşme komutunda `full_name`, `phone`, `email` ve `message` **hiçbir `SELECT` listesinde** geçmez:
+  en dıştaki sorgu, her iç sorgu, türetilmiş tablo ve `EXISTS` dâhil. Koşulda (`WHERE`, `JOIN … ON`)
+  eşitlik ve `IS NULL` / `IS NOT NULL` serbesttir. **Ölçü yapısaldır:** SQL bir ayrıştırıcıyla
+  çözülür ya da EF'in komut ağacı (`DbCommandInterceptor` + `SelectExpression`) gezilir; dize aramasına
+  dayanmaz (0030 dersi). Pozitif kontrol: türetilmiş tabloda `SELECT l0.email` taşıyan bir komut
+  yakalanır; en dıştaki projeksiyonda `email` taşıyan komut yakalanır; yalnız koşulda `email` taşıyan
+  komut geçer (B9).
 ### Bildirimler (D7, D8, D9)
 
 - **AC-25.** Ziyaretçi karşılığı kuyruktayken talep silinir, sonra kuyruk işletilir: ileti `Failed`,
@@ -713,9 +771,8 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
 - **AC-30.** Kayıt `ToString` kapısı Notifications derlemelerinde en az bir kayıt bulur, sayıyı
   raporlar; `OutboundMessage.ToString()` `"OutboundMessage [gizli]"` döner.
 - **AC-31.** `OutboundMessage`'ın ezmesi kaldırılınca kapı kırmızı verir (negatif kanıt).
-- **AC-32.** `OutboundMessage` için depo taraması (alıcıya yalnız `Recipient` ile erişim) PR'da
-  tablodur.
-
+- **AC-32.** Ezilen her Notifications kaydı için depo taraması (`$"{x}"`, `Concat`, `ToString`,
+  `Format`, günlük argümanı, sözlük anahtarı) PR'da tablodur; alıcıya yalnız `Recipient` ile erişilir.
 ### "Hiçbir yerde kalmaz" kapısı (D12)
 
 - **AC-33.** D12'nin akışı sonunda veritabanı taraması bütün şemaların metin benzeri kolonlarında
@@ -726,7 +783,7 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
   `lead.anonymized` satırını ve en az bir EF komut kaydını görür.
 - **AC-36.** Silme ucunun ve silmeden sonraki detay okumasının yanıt gövdesi ve başlıkları
   işaretlerden hiçbirini taşımaz.
-- **AC-37.** Sabotaj kataloğu PR'da tablodur: A1–A26'nın her biri ve DEV'in eklediği satırlar kırmızı
+- **AC-37.** Sabotaj kataloğu PR'da tablodur: A1–A28'in her biri ve DEV'in eklediği satırlar kırmızı
   verir; QA 2'nin denemeleri ayrı satırlardır.
 
 ### Panel (D13, D14, D20)
@@ -743,7 +800,7 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
 - **AC-43.** `409`'da görünüm kapanır, detay yeniden okunur ve "zaten silinmiş" notu görünür.
 - **AC-44.** Ağ hatasında ve `500`'de görünüm açık kalır, "Silinemedi. Yeniden deneyin." görünür,
   düğmeler etkindir.
-- **AC-45.** `403`'te `0032` D17'nin rol düşmesi yolu, `401`'de oturum düştü yolu çalışır.
+- **AC-45.** Silme ucunun `401`'inde `0032` D17'nin oturum düştü yolu çalışır.
 - **AC-46.** Aynı iletişimle bırakılmış talepler bölümü listelenir; her satır tarih, tip, araç adı ve
   detay bağlantısıdır; satırda ad yok. Liste boşsa bölüm DOM'da yok. İlgili bir talep silinip kaynağa
   dönüldüğünde o satır listede yoktur (e2e).
@@ -804,6 +861,36 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
   kişisel işaretler kapsamlar dâhil her yerde aranır. Pozitif kontrol: `BeginScope` ile e-posta yazan
   biçim (A18) kırmızı verir (şart (d), D24).
 
+### CLARIFY (QA 1, 2026-11-30)
+
+- **AC-70.** AC-12'nin pozitif kontrolü: aynı koşuda eşzamanlılık dalı tam bir kez çalışır
+  (`DbUpdateConcurrencyException` yakalandığında artan bir sayaç ya da yazılan bir kayıt ölçülür);
+  bariyer iki isteğin de okumayı bitirdiğini görmeden açılmaz (B2).
+- **AC-71.** AC-12'nin negatif kanıtı: `IsConcurrencyToken` kaldırılınca aynı test iki `204` ve iki
+  `lead.anonymized` satırı görür ve kırmızı verir; sonuç PR'da (B2).
+- **AC-72.** D12'nin kolon seçicisi `citext`, `text[]`, metin temelli bir `DOMAIN`, `jsonb` ve `bytea`
+  kolonlarını bulur: test kendi şemasında bu beş türde birer kolon açar, işaretli değer yazar ve
+  taramanın beşini de bulduğunu ölçer; `tsvector` / `xml` kolonu açıldığında "taranmayan tür" sayısı
+  1 olur (B4).
+- **AC-73.** D12'nin taraması aynı işareti JSON-kaçışlı ve URL-kodlu hâliyle bir `text` kolonunda,
+  hex ve ham bayt hâliyle bir `bytea` kolonunda bulur (pozitif kontrol, AC-72'nin şemasında) (B4).
+- **AC-74.** Tetikleyicinin ret hatası (`SqlState` ve metin) yalnız `leads.contact_immutable` ya da
+  `leads.anonymization_immutable` kodunu taşır; `MessageText`, `Detail` ve `Hint` reddedilen satırın
+  hiçbir değerini (eski ya da yeni e-posta, ad) içermez (B5).
+- **AC-75.** `docs/deploy.md`'de üç operatör notu: ölü satır sürümleri `VACUUM`'a kadar diskte, WAL ve WAL
+  arşivinde; uygulama `VACUUM` çalıştırmaz, operatör elle çalıştırabilir; PostgreSQL sunucu günlüğü
+  kısıt ihlalinde `Failing row contains` ile değer yazar, saklama süresi kısa tutulur (B5).
+- **AC-76.** Silme ucu `403` dönünce onay görünümü kapanmaz; detay ve `me` yeniden okunur; rol düşmüşse
+  düğme kaybolur ve "Bu işlem için yetkiniz yok" görünür; detay `200` iken `admin-no-access` görünmez.
+  Detay okuması `403` alırsa `admin-no-access` görünür (B6).
+- **AC-77.** Silme ucu `403 identity.no_session` (köken reddi) dönünce `location.assign` çağrılmaz,
+  görünüm açık kalır ve "Silinemedi. Yeniden deneyin." görünür (`0031` AC-75) (B6).
+- **AC-78.** D9'un kapısının adıyla bilinen türleri arasında `OutboundMessage` vardır ve
+  `"OutboundMessage [gizli]"` döner; kapının Notifications'ta bulduğu her kayıt türü için depo taraması
+  satırı PR'dadır (sayı kapının raporuyla aynı) (B7).
+- **AC-79.** `0032` AC-113 ve AC-114'ün Mailpit e2e'leri bu kartın head'inde yeniden koşar ve yeşildir:
+  talep iletisi doğru alıcıya, bülten teyidi doğru alıcıya ulaşır (B7).
+
 ---
 
 ## Definition of Done
@@ -813,7 +900,7 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
       düğme, onay görünümü, silinmiş detay, ilgili talepler, hata hâli; Arapça (`0033-ac48-ar.png`);
       320 px (`0033-ac49.png`). `0032` kanıtları yeniden üretilmez.
 - [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). D12'nin sabotaj tablosu
-      PR'da: en az 26 satır + DEV satırları, QA 2 denemeleri ayrı (AC-37).
+      PR'da: en az 28 satır + DEV satırları, QA 2 denemeleri ayrı (AC-37).
 - [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; `Leads` → `Notifications`
       bağımlılığı yok.
 - [ ] <!-- DoD:T5 --> Yeni migration **var**: `leads` şemasında iki kolon, iki kısıt, bir tetikleyici
