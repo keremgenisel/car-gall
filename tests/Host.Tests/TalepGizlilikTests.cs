@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using CarGallery.Modules.Identity.Contracts;
 using CarGallery.Modules.VehicleCatalog.Contracts.Listings;
@@ -30,12 +31,12 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
     [Fact(DisplayName = "0032/AC-39, AC-40, AC-42, AC-105 (işaret), AC-109: işaretli talep bırakılır (ve reddedilir), Yönetici ve danışman bütün okumaları yapar (ilansız talep dâhil); hiçbir kayıt ve konsol çıktısı işaret çekirdeğini taşımaz; detail_viewed ve EF komutu görünür; üretim filtreleri korunur")]
     public async Task Akis_IsaretSizmaz()
     {
+        // QA 2 Q6, Q7 — konsola doğrudan yazım ve ayrı konsol günlükçüsü de ölçülür. Yakalayıcı Host'tan ÖNCE kurulur:
+        // konsol günlükçüsü Console.Out'u kurulduğu anda saklar; sonra kurulsa Host'un kendi konsol çıktısı ölçülmezdi.
+        using KonsolYakalayici konsol = new();
         GizlilikYakalayicisi yakalayici = new();
         (HttpClient yonetici, HttpClient ziyaretci, IServiceProvider _) = await ortam.GizlilikHostuAsync(yakalayici);
         Isaretler isaret = Isaretler.Yeni();
-
-        // QA 2 Q6, Q7 — konsola doğrudan yazım ve ayrı konsol günlükçüsü de ölçülür.
-        using KonsolYakalayici konsol = new();
 
         Guid talep = await TalepBirakAsync(yonetici, ziyaretci, isaret);
         // QA 2 Q11 — talep bırakmanın hata dalı: aynı işaretlerle reddedilen istek.
@@ -75,6 +76,8 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
             .. (isaret.Sizar(konsolMetni) || isaret.KimlikSizar(konsolMetni) ? [$"konsol: {konsolMetni}"] : Array.Empty<string>()),
         ];
         Assert.True(sizan.Length == 0, string.Join("\n---\n", sizan));
+        // Pozitif kontrol: konsol ölçüsü Host'un kendi konsol günlükçüsünü görüyor (yakalayıcı Host'tan önce kuruldu).
+        Assert.Contains("CarGallery", konsolMetni, StringComparison.Ordinal);
 
         Assert.Equal(
             (HttpStatusCode.UnprocessableEntity, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity, HttpStatusCode.NotFound),
@@ -184,63 +187,82 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
         }
     }
 
-    /// <summary>QA 2 Q6, Q7 — test boyunca <c>Console.Out</c> ve <c>Console.Error</c> asıllarına da yazılarak yakalanır.</summary>
+    /// <summary>
+    /// QA 2 Q6, Q7 — test boyunca <c>Console.Out</c> ve <c>Console.Error</c> yalnız tampona yazılır.
+    ///
+    /// <para><b>Asıl yazıcıya iletmez (kilitlenme, CI'da 2 sa asılı kaldı):</b> <c>Console.SetOut</c> yazıcıyı
+    /// <c>SyncTextWriter</c>'a sarar ve Unix'te konsol akışı yazarken <c>lock (Console.Out)</c> alır. İletseydi
+    /// yakalayıcıyı saklamış günlükçü <c>Sync(Catal) → Sync(asıl)</c>, asılı saklamış günlükçü
+    /// <c>Sync(asıl) → lock(Console.Out = Sync(Catal))</c> sırasıyla kilit alır: iki iş parçacığı birbirini bekler.
+    /// Çatal başka kilit almaz.</para>
+    ///
+    /// <para>Bırakıldıktan sonra gelen yazımlar (çatalı saklamış günlükçüler) atılır; tampon büyümez.</para>
+    /// </summary>
     private sealed class KonsolYakalayici : IDisposable
     {
         private readonly TextWriter asilCikti = Console.Out;
         private readonly TextWriter asilHata = Console.Error;
-        private readonly StringWriter tampon = new();
+        private readonly Tampon tampon = new();
 
         internal KonsolYakalayici()
         {
-            Console.SetOut(new Catal(asilCikti, tampon));
-            Console.SetError(new Catal(asilHata, tampon));
+            Console.SetOut(new Catal(tampon));
+            Console.SetError(new Catal(tampon));
         }
 
-        internal string Metin()
-        {
-            lock (tampon)
-            {
-                return tampon.ToString();
-            }
-        }
+        internal string Metin() => tampon.Metin();
 
         public void Dispose()
         {
             Console.SetOut(asilCikti);
             Console.SetError(asilHata);
+            tampon.Kapat();
         }
 
-        private sealed class Catal(TextWriter asil, StringWriter tampon) : TextWriter
+        private sealed class Tampon
         {
-            public override System.Text.Encoding Encoding => asil.Encoding;
+            private readonly StringBuilder metin = new();
+            private bool kapali;
 
-            public override void Write(char value)
+            internal void Ekle(string? deger)
             {
-                asil.Write(value);
-                lock (tampon)
+                lock (metin)
                 {
-                    tampon.Write(value);
+                    if (!kapali)
+                    {
+                        metin.Append(deger);
+                    }
                 }
             }
 
-            public override void Write(string? value)
+            internal string Metin()
             {
-                asil.Write(value);
-                lock (tampon)
+                lock (metin)
                 {
-                    tampon.Write(value);
+                    return metin.ToString();
                 }
             }
 
-            public override void WriteLine(string? value)
+            internal void Kapat()
             {
-                asil.WriteLine(value);
-                lock (tampon)
+                lock (metin)
                 {
-                    tampon.WriteLine(value);
+                    kapali = true;
                 }
             }
+        }
+
+        private sealed class Catal(Tampon tampon) : TextWriter
+        {
+            public override Encoding Encoding => Encoding.UTF8;
+
+            public override void Write(char value) => tampon.Ekle(value.ToString());
+
+            public override void Write(string? value) => tampon.Ekle(value);
+
+            public override void Write(char[] buffer, int index, int count) => tampon.Ekle(new string(buffer, index, count));
+
+            public override void WriteLine(string? value) => tampon.Ekle(value + NewLine);
         }
     }
 
