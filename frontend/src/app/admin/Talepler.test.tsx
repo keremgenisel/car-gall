@@ -942,9 +942,52 @@ describe('0033 D13 — kişisel bilgileri silme', () => {
 
     bitir(new Response(null, { status: 500 }))
     expect(await within(gorunum).findByTestId('lead-anonymize-failed')).toBeTruthy()
+    // BULGU-6 — tek uyarı: görünüm açıkken hata yalnız görünümde, sayfada ikinci uyarı yok.
+    expect(screen.queryByTestId('lead-anonymize-page-failed')).toBeNull()
+    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1)
     const onay = within(gorunum).getByTestId('lead-anonymize-confirm')
     await waitFor(() => expect(onay.hasAttribute('disabled')).toBe(false))
     fireEvent.click(onay)
+    await waitFor(() => expect(silmeCagrisi).toBe(2))
+  })
+
+  it('0033 QA 2 BULGU-6: istek sürerken görünüm cancel olmadan kapanırsa (Chromium ikinci Esc) geciken 500 sayfada tek uyarı olarak görünür; düğme görünümü yeniden açar, uyarı kalkar ve istek yinelenir', async () => {
+    silmeKur({ status: 204 })
+    let gorunum = await gorunumuAc()
+    let bitir: (yanit: Response) => void = () => {}
+    let silmeCagrisi = 0
+    const asil = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((girdi: RequestInfo | URL, ayar?: RequestInit) => {
+        if (String(girdi).endsWith('/anonymize')) {
+          silmeCagrisi += 1
+          return new Promise<Response>((coz) => {
+            bitir = coz
+          })
+        }
+        return asil(girdi, ayar)
+      }),
+    )
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
+    await waitFor(() =>
+      expect(within(gorunum).getByTestId('lead-anonymize-confirm').textContent).toBe('Siliniyor…'),
+    )
+
+    // Chromium'un CloseWatcher korumasında ikinci Esc `cancel` üretmeden `close` eder.
+    ;(gorunum as HTMLDialogElement).close()
+    await waitFor(() => expect(gorunum.hasAttribute('open')).toBe(false))
+
+    bitir(new Response(null, { status: 500 }))
+    const uyari = await screen.findByTestId('lead-anonymize-page-failed')
+    expect(uyari.getAttribute('role')).toBe('alert')
+    expect(uyari.textContent).toBe('Silinemedi. Yeniden deneyin.')
+    expect(within(gorunum).queryByTestId('lead-anonymize-failed')).toBeNull()
+    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1)
+
+    gorunum = await gorunumuAc()
+    expect(screen.queryByTestId('lead-anonymize-page-failed')).toBeNull()
+    fireEvent.click(within(gorunum).getByTestId('lead-anonymize-confirm'))
     await waitFor(() => expect(silmeCagrisi).toBe(2))
   })
 

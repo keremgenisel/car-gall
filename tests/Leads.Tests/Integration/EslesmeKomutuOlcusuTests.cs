@@ -14,6 +14,8 @@ using CarGallery.Modules.Leads.Infrastructure;
 using CarGallery.Modules.VehicleCatalog.Contracts.Listings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Query.Internal;
@@ -147,6 +149,107 @@ public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
 
     private sealed record HamSatir(Guid Id, string? Eposta);
 
+    /// <summary>
+    /// QA 2 yeniden denetim — V1–V3: kişisel kolonu kendi İÇİNDE seçen kaynaklar, kolonu başka adla (<c>k</c>) dışarı
+    /// verir; projeksiyon ölçüsü adı tanımaz. Tablo kaynağı izin listesi onları "ölçülemiyor" diye kırmızı yapar. Görünüm
+    /// ve fonksiyon veritabanında gerçekten vardır (komut koşar, e-posta belleğe okunur).
+    /// </summary>
+    [Fact(DisplayName = "0033/AC-24, AC-57 (QA 2 V1–V3): ToView görünümü, HasDbFunction tablo değerli fonksiyonu ve ToSqlQuery, e-postayı başka adla seçse de 'ölçülemiyor' diye kırmızı; yalnız leads.leads'e bakan eşi temiz")]
+    public async Task TabloKaynagi_Bicimleri()
+    {
+        await database.ResetAsync();
+        await KaydetAsync("kaynak-v@ornek.com", "+905321110007");
+        const string Etiket = "0033 olcu-kaynak";
+        await using (LeadsDbContext kur = database.CreateContext())
+        {
+            await kur.Database.ExecuteSqlRawAsync(
+                "CREATE OR REPLACE VIEW leads.olcu_gorunum AS SELECT id, email AS k FROM leads.leads; "
+                + "CREATE OR REPLACE FUNCTION leads.olcu_fonksiyon() RETURNS TABLE(id uuid, k text) LANGUAGE sql AS 'SELECT id, email FROM leads.leads';");
+        }
+
+        try
+        {
+            (string Ad, bool Kirmizi, Func<LeadsDbContext, Task> Sorgu)[] bicimler =
+            [
+                ("V1 ToView görünümü, e-posta k adıyla", true, c => c.Set<GorunumSatiri>().Select(g => g.K).TagWith(Etiket).ToListAsync()),
+                ("V2 HasDbFunction tablo değerli fonksiyon", true, c => c.FromExpression(() => OlcuFonksiyonu()).Select(f => f.K).TagWith(Etiket).ToListAsync()),
+                ("V3 ToSqlQuery", true, c => c.Set<SorguSatiri>().Select(q => q.K).TagWith(Etiket).ToListAsync()),
+                ("yalnız leads.leads, kimlik (temiz)", false, c => c.Leads.Select(l => l.Id).TagWith(Etiket).ToListAsync()),
+            ];
+
+            foreach ((string ad, bool kirmizi, Func<LeadsDbContext, Task> sorgu) in bicimler)
+            {
+                Olcum olcum = new();
+                await using (LeadsDbContext context = OlcuBaglami(olcum, genisModel: true))
+                {
+                    await sorgu(context);
+                }
+
+                string[] bulgular = [.. olcum.ProjeksiyonBulgulari(Etiket)];
+                Assert.True(
+                    kirmizi ? bulgular.Length > 0 && bulgular.All(b => b.Contains("ölçülemiyor", StringComparison.Ordinal)) : bulgular.Length == 0,
+                    $"{ad}: beklenen {(kirmizi ? "kırmızı (ölçülemiyor)" : "temiz")}; {string.Join(" / ", bulgular)}");
+            }
+        }
+        finally
+        {
+            await using LeadsDbContext sil = database.CreateContext();
+            await sil.Database.ExecuteSqlRawAsync("DROP VIEW IF EXISTS leads.olcu_gorunum; DROP FUNCTION IF EXISTS leads.olcu_fonksiyon();");
+        }
+    }
+
+    /// <summary>V2'nin fonksiyonu; yalnız sorgu ağacında anlamı var.</summary>
+    public static IQueryable<FonksiyonSatiri> OlcuFonksiyonu() => throw new NotSupportedException();
+
+    public sealed class GorunumSatiri
+    {
+        public Guid Id { get; set; }
+
+        public string? K { get; set; }
+    }
+
+    public sealed class FonksiyonSatiri
+    {
+        public Guid Id { get; set; }
+
+        public string? K { get; set; }
+    }
+
+    public sealed class SorguSatiri
+    {
+        public Guid Id { get; set; }
+
+        public string? K { get; set; }
+    }
+
+    /// <summary>V1–V3 için ölçü bağlamının modeline üç kaynak ekler; düz modelin tabloları (izin listesi) değişmez.</summary>
+    private sealed class GenisModel(ModelCustomizerDependencies bagimliliklar) : RelationalModelCustomizer(bagimliliklar)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            modelBuilder.Entity<GorunumSatiri>(e =>
+            {
+                e.HasNoKey().ToView("olcu_gorunum", "leads");
+                e.Property(x => x.Id).HasColumnName("id");
+                e.Property(x => x.K).HasColumnName("k");
+            });
+            modelBuilder.Entity<FonksiyonSatiri>(e =>
+            {
+                e.HasNoKey().ToTable((string?)null);
+                e.Property(x => x.Id).HasColumnName("id");
+                e.Property(x => x.K).HasColumnName("k");
+            });
+            modelBuilder.HasDbFunction(typeof(EslesmeKomutuOlcusuTests).GetMethod(nameof(OlcuFonksiyonu))!).HasName("olcu_fonksiyon").HasSchema("leads");
+            modelBuilder.Entity<SorguSatiri>(e =>
+            {
+                e.HasNoKey().ToSqlQuery("SELECT id, email AS k FROM leads.leads");
+                e.Property(x => x.Id).HasColumnName("id");
+                e.Property(x => x.K).HasColumnName("k");
+            });
+        }
+    }
+
     /// <summary>P4 — parametre kuralının pozitif kontrolü: dize parametresi ve yabancı Guid kırmızı; eşi temiz.</summary>
     [Fact(DisplayName = "0033/AC-57 (pozitif kontrol): e-postayı parametre olarak geçiren komut ve kaynak olmayan Guid parametresi yakalanır; yalnız kaynak kimliği ve 20'lik sınır taşıyan komut temiz")]
     public async Task Parametre_Bicimleri()
@@ -204,9 +307,14 @@ public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
         Assert.Contains(olcum.ParametreBulgulari(LeadAdminQueries.RelatedLeadsTag, kaynak), bulgu => bulgu.Contains("görülmedi", StringComparison.Ordinal));
     }
 
-    private LeadsDbContext OlcuBaglami(Olcum olcum)
+    private LeadsDbContext OlcuBaglami(Olcum olcum, bool genisModel = false)
     {
         DbContextOptionsBuilder<LeadsDbContext> builder = new();
+        if (genisModel)
+        {
+            builder.ReplaceService<IModelCustomizer, GenisModel>();
+        }
+
         builder.UseNpgsql(database.ConnectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", LeadsDbContext.Schema))
             .ReplaceService<IQueryTranslationPostprocessorFactory, YakalayanSonIslemciFabrikasi>()
             .AddInterceptors(new KomutYakalayici(olcum))
@@ -283,6 +391,13 @@ public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
     /// <summary>Her <c>SelectExpression</c>'ın projeksiyonunda kişisel kolon arar; koşullar (WHERE, JOIN ON) serbest.</summary>
     private sealed class ProjeksiyonGezgini : ExpressionVisitor
     {
+        /// <summary>Modülün gerçek tabloları; ölçü bağlamının (genişletilmiş olabilen) modelinden DEĞİL, düz bağlamdan.</summary>
+        private static readonly Lazy<HashSet<(string?, string)>> IzinliTablolar = new(() =>
+        {
+            using LeadsDbContext duz = new(new DbContextOptionsBuilder<LeadsDbContext>().UseNpgsql("Host=olcu-baglanmaz").Options);
+            return [.. duz.Model.GetRelationalModel().Tables.Select(tablo => (tablo.Schema, tablo.Name))];
+        });
+
         private readonly List<string> bulgular = [];
 
         internal static IEnumerable<string> Bulgular(SelectExpression secim)
@@ -296,9 +411,24 @@ public sealed class EslesmeKomutuOlcusuTests(LeadsDatabase database)
         {
             // QA 2 BULGU-2 — ham SQL'in projeksiyonu ağaçta görünmez (`FromSqlRaw`, `Database.SqlQuery`): ölçü onu
             // temiz SAYMAZ.
-            if (node is FromSqlExpression)
+            // QA 2 yeniden denetim (V1–V3) — tablo kaynağı izin listesi: yalnız modülün GERÇEK tabloları (`leads.leads`,
+            // `leads.outbox_messages`) gezilebilir. Görünüm (`ToView`), tablo değerli fonksiyon (`HasDbFunction`), ham SQL
+            // (`FromSqlRaw`, `ToSqlQuery`) ve tanınmayan her kaynak kişisel kolonu kendi içinde seçebilir; ölçü onları
+            // temiz SAYMAZ.
+            switch (node)
             {
-                bulgular.Add("ham SQL ölçülemiyor (FromSqlExpression): projeksiyonu yapısal olarak gezilemez");
+                case FromSqlExpression:
+                    bulgular.Add("ham SQL ölçülemiyor (FromSqlExpression): projeksiyonu yapısal olarak gezilemez");
+                    break;
+                case TableValuedFunctionExpression fonksiyon:
+                    bulgular.Add($"tablo değerli fonksiyon ölçülemiyor ({fonksiyon.Schema}.{fonksiyon.Name}): gövdesi yapısal olarak gezilemez");
+                    break;
+                case TableExpression tablo when !(tablo.Table is ITable && IzinliTablolar.Value.Contains((tablo.Table.Schema, tablo.Table.Name))):
+                    bulgular.Add($"izin listesinde olmayan tablo kaynağı ölçülemiyor ({tablo.Table.GetType().Name} {tablo.Table.Schema}.{tablo.Table.Name})");
+                    break;
+                case TableExpressionBase kaynak when kaynak is not (SelectExpression or TableExpression or JoinExpressionBase or SetOperationBase):
+                    bulgular.Add($"tanınmayan tablo kaynağı ölçülemiyor ({kaynak.GetType().Name})");
+                    break;
             }
 
             if (node is SelectExpression secim)

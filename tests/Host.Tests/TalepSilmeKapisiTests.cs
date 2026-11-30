@@ -259,7 +259,7 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
     /// tablosunda. P8 (gzip'lenmiş bytea) bilinen sınırdır (D12 notu, AP-08): bulunmaz ve bu iddia edilir. P9'un
     /// <c>oid</c> kolonu (içerik <c>pg_largeobject</c>'te) taranmayan tür olarak raporlanır.
     /// </summary>
-    [Fact(DisplayName = "0033 QA 2 BULGU-1 (P0–P9): düz e-posta, gruplanmış ve ulusal telefon, JSON'un Base64'ü, e-posta özetinin Base64'ü, telefon rakamlarının SHA-256'sı, MD5 (Gravatar) ve bileşik tür bulunur; gzip'li bytea bilinen sınır; büyük nesne oid kolonu taranmayan tür")]
+    [Fact(DisplayName = "0033 QA 2 BULGU-1 (P0–P9, n2, n3, n5): düz e-posta, gruplanmış ve ulusal telefon, JSON'un Base64'ü, e-posta özetinin Base64'ü, telefon rakamlarının SHA-256'sı, MD5 (Gravatar), bileşik tür, büyük harfli e-postanın Base64'ü (n2), e-postanın SHA-1'i (n3) ve baytlarının onaltılık metni (n5) bulunur; gzip'li bytea bilinen sınır; büyük nesne oid kolonu taranmayan tür")]
     public async Task Tarayici_QaBicimleri()
     {
         Isaretler isaret = Isaretler.Yeni();
@@ -298,6 +298,9 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
             ("p5", "text", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(rakamlar)))),
             ("p6", "text", Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(isaret.Eposta.Trim().ToLowerInvariant())))),
             ("p8", "bytea", gzip),
+            ("n2", "text", Convert.ToBase64String(Encoding.UTF8.GetBytes(isaret.Eposta.ToUpperInvariant()))),
+            ("n3", "text", Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(kucuk)))),
+            ("n5", "text", Convert.ToHexString(Encoding.UTF8.GetBytes(isaret.Eposta))),
         ];
 
         await using NpgsqlConnection db = new(baglanti);
@@ -333,7 +336,7 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
         }
 
         string[] bulunan = [.. sonuc.Eslesmeler.Select(e => e.Kolon.Split('.')[1]).Distinct().Order(StringComparer.Ordinal)];
-        Assert.Equal(["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"], bulunan);
+        Assert.Equal(["n2", "n3", "n5", "p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"], bulunan);
         Assert.DoesNotContain("p8", bulunan);
         Assert.Equal(["p.p9.nesne"], sonuc.Taranmayanlar);
     }
@@ -388,6 +391,12 @@ public sealed class TalepSilmeKapisiTests(SessizKuyrukOrtami ortam, ITestOutputH
                     Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(Eposta.Trim().ToLowerInvariant()))),
                     Ozet(new string([.. Telefon.Where(char.IsAsciiDigit)])),
                     Telefon[^10..],
+                    // QA 2 yeniden denetim n2, n3, n5 — büyük harfli e-postanın Base64'ü, küçük harfli e-postanın SHA-1'i,
+                    // e-postanın UTF-8 baytlarının onaltılık METNİ. Liste sayımlıdır (D12 notu): listede olmayan türetme
+                    // biçimi bilinçli sınırdır.
+                    Convert.ToBase64String(Encoding.UTF8.GetBytes(Eposta.ToUpperInvariant())),
+                    Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(Eposta.ToLowerInvariant()))),
+                    Convert.ToHexStringLower(Encoding.UTF8.GetBytes(Eposta)),
                     .. degerler.SelectMany(KaymaliBase64),
                     .. degerler.Select(d => Convert.ToBase64String(Encoding.UTF8.GetBytes(d))),
                     .. degerler.Select(d => new string([.. d.Reverse()])),

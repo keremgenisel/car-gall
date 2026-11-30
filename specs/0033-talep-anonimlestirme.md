@@ -453,6 +453,9 @@ biçimler).
   - Türetilmiş belirteçler: küçük harfli e-postanın SHA-256'sının Base64'ü; MD5 (Gravatar); telefon rakamlarının
     SHA-256'sı (`+` ile ve `+` olmadan); daha büyük bir metnin içinde Base64'lenmiş değer için üç bayt hizasında
     Base64 belirteci.
+  - QA 2 yeniden denetim (n2, n3, n5): büyük harfli e-postanın Base64'ü; küçük harfli e-postanın SHA-1'i; e-postanın
+    UTF-8 baytlarının onaltılık metni.
+  - **Belirteç listesi sayımlıdır; listede olmayan türetme biçimi bilinçli sınırdır.**
 - **Bilinen sınır (AP-08):** sıkıştırılmış (`gzip`) `bytea` içeriği ve büyük nesne (`pg_largeobject`) içeriği
   taranmaz. Büyük nesneye işaret eden `oid` kolonu "taranmayan tür" olarak raporlanır; sıkıştırılmış içerik bulunmaz
   (QA 2 P8).

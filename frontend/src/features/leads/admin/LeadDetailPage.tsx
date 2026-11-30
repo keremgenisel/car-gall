@@ -51,6 +51,10 @@ export function LeadDetailPage({
   const [submitting, setSubmitting] = useState(false)
   const [dialogNote, setDialogNote] = useState<'failed' | 'forbidden' | null>(null)
   const [pageNote, setPageNote] = useState<'already' | 'forbidden' | null>(null)
+  // QA 2 BULGU-6 — görünüm istek sürerken kapandıysa (Chromium ikinci Esc'te `cancel` vermeden kapatır) hata sayfada
+  // gösterilir; görünüm açıksa yalnız görünümde. Ref: sonuç geldiğinde görünümün GÜNCEL durumu okunur.
+  const [pageFailed, setPageFailed] = useState(false)
+  const dialogOpen = useRef(false)
   const inFlight = useRef(false)
   const title = useRef<HTMLHeadingElement>(null)
   const focusTitle = useRef(false)
@@ -171,6 +175,7 @@ export function LeadDetailPage({
     inFlight.current = true
     setSubmitting(true)
     setDialogNote(null)
+    setPageFailed(false)
 
     try {
       await anonymizeLead(leadId, locale)
@@ -209,7 +214,12 @@ export function LeadDetailPage({
         ])
       } else {
         // AC-44, AC-77 — ağ hatası, `5xx` ve köken reddi (`403 identity.no_session`, gezinme yok): görünüm açık.
-        setDialogNote('failed')
+        // BULGU-6 — görünüm o arada kapandıysa hata sayfada (tek uyarı: ikisi birden gösterilmez).
+        if (dialogOpen.current) {
+          setDialogNote('failed')
+        } else {
+          setPageFailed(true)
+        }
       }
     } finally {
       inFlight.current = false
@@ -296,6 +306,12 @@ export function LeadDetailPage({
         </p>
       ) : null}
 
+      {pageFailed ? (
+        <p className="lead-detail__note" role="alert" data-testid="lead-anonymize-page-failed">
+          {t('leads.anonymize.failed')}
+        </p>
+      ) : null}
+
       {canAnonymize ? (
         <div className="lead-detail__actions">
           <Button
@@ -303,6 +319,8 @@ export function LeadDetailPage({
             data-testid="lead-anonymize"
             onClick={() => {
               setDialogNote(null)
+              setPageFailed(false)
+              dialogOpen.current = true
               setConfirming(true)
             }}
           >
@@ -440,7 +458,10 @@ export function LeadDetailPage({
         open={confirming}
         // QA 2 BULGU-3 — her yerel kapanış durumu eşitler; istek sürerken Esc görünümü kapatamaz (`cancelable`),
         // "Vazgeç" de pasif. Sonuç ve hata görünümde kalır, düğme yeniden çalışır.
-        onClose={() => setConfirming(false)}
+        onClose={() => {
+          dialogOpen.current = false
+          setConfirming(false)
+        }}
         label={t('leads.anonymize.title')}
         className="lead-anonymize"
         testId="lead-anonymize-dialog"

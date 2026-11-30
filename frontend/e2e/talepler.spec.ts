@@ -304,7 +304,57 @@ test('0033 QA 2 BULGU-3: istek sürerken Esc görünümü kapatmaz; geciken 500 
   await page.keyboard.press('Escape')
   await expect(gorunum).toBeVisible()
   await expect(gorunum.getByTestId('lead-anonymize-failed')).toBeVisible()
+  // BULGU-6 — tek uyarı: görünüm açıkken hata yalnız görünümde.
+  await expect(page.getByTestId('lead-anonymize-page-failed')).toHaveCount(0)
+  await expect(page.locator('[role="alert"]')).toHaveCount(1)
   await expect(gorunum.getByTestId('lead-anonymize-confirm')).toBeEnabled()
   await gorunum.getByTestId('lead-anonymize-confirm').click()
   await expect.poll(() => silme).toBe(2)
 })
+
+for (const [ad, basma] of [
+  ['E2', 2],
+  ['E3', 3],
+] as const) {
+  test(`0033 QA 2 BULGU-6 (${ad}): istek sürerken ${basma} kez Esc (150 ms arayla) — Chromium görünümü cancel olmadan kapatır; geciken 500 sayfada tek uyarı olarak görünür, düğme yeniden çalışır`, async ({
+    page,
+  }) => {
+    await yoneticiOlarakGirAsync(page, SEED, YONETICI_PAROLA)
+    await taklitAsync(page)
+    let silme = 0
+    await page.route(
+      (url) => url.pathname === `/api/admin/leads/${L1}/anonymize`,
+      async (route) => {
+        silme += 1
+        await new Promise((coz) => setTimeout(coz, 1_500))
+        await route.fulfill({ status: 500, body: '' })
+      },
+    )
+
+    await page.goto(`/admin/leads/${L1}`)
+    await page.getByTestId('lead-anonymize').click()
+    const gorunum = page.getByTestId('lead-anonymize-dialog')
+    await gorunum.getByTestId('lead-anonymize-confirm').click()
+    await expect(gorunum.getByTestId('lead-anonymize-confirm')).toHaveText('Siliniyor…')
+    for (let i = 0; i < basma; i += 1) {
+      if (i > 0) {
+        await page.waitForTimeout(150)
+      }
+      await page.keyboard.press('Escape')
+    }
+
+    const uyari = page.getByTestId('lead-anonymize-page-failed')
+    await expect(uyari).toBeVisible()
+    await expect(uyari).toHaveAttribute('role', 'alert')
+    await expect(uyari).toHaveText('Silinemedi. Yeniden deneyin.')
+    await expect(gorunum).toBeHidden()
+    await expect(page.locator('[role="alert"]')).toHaveCount(1)
+    expect(silme).toBe(1)
+
+    await page.getByTestId('lead-anonymize').click()
+    await expect(gorunum).toBeVisible()
+    await expect(uyari).toHaveCount(0)
+    await gorunum.getByTestId('lead-anonymize-confirm').click()
+    await expect.poll(() => silme).toBe(2)
+  })
+}
