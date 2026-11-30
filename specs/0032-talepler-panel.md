@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak |
+| **Durum** | Onaylandı (2026-11-30 — Proje Yöneticisi kararı) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `Leads`: iki yeni yönetim okuma ucu (liste, detay), erişim günlüğü satırı · `Notifications`: bülten özeti ucu · `VehicleCatalog.Contracts`: ilan → araç kimliği okuması · `Identity.Contracts`: yeni `LeadsPolicy` · Frontend: panel rotası `shared/lib/route.ts`, `shared/lib/adminAccess.ts`, yeni Talepler ekranları (`features/leads/admin`), Pano kayıt defterine dördüncü kayıt · `docs/architecture.md` § 1 ve § 7 · `docs/deploy.md` |
 | **Bağımlı spec'ler** | `0005` (**D1**, R13, X4, **X5**) · `0006` (C18/AC-23 rota taraması, C19) · `0009` (D1 dar projeksiyon, AC-25) · `0017` (AC-111, AC-113) · `0018` (abonelik durumları, X6, AC-99 yaprak) · `0019` (L8, **AC-55** bağımlılık haritası) · `0029` (AC-53 "değer günlüğe girmez", iki hata biçimi) · `0030` (D9 `no-store`, kapı dersleri) · `0031` (**D2**, **D4**, D8, D16, D18, AC-11, **AC-61**, AC-72) |
-| **Karar bekliyor** | **D1–D22** Proje Yöneticisi onayından. SS1–SS6 sahip kararı (2026-11-30). |
+| **Karar bekliyor** | yok — D1–D22 Proje Yöneticisi kararı (2026-11-30, dört ek şartla: (a)–(d); şartların karşılığı D23, D24); SS1–SS6 sahip kararı (2026-11-30). |
 
 > **Sahibin cevapları (2026-11-30):** altısı da önerilen seçenek. D'ler zaten bunlara göre yazılmıştı;
 > kriter değişmedi.
@@ -20,6 +20,20 @@
 >   (X2, X3, D19).
 > - **SS5 (b):** erişim kaydı sistem günlüğüne (D12).
 > - **SS6 (a):** bülten için etkin abone ve teyit bekleyen (D8).
+>
+> **Proje Yöneticisi kararı (2026-11-30):** D1–D22 onaylandı. Dört ek şart işlendi ve her biri bir
+> kritere döndü:
+> - **(a)** adres satırında kişisel veri yok; liste ucu yalnız `page` ve `pageSize` alır, tanımadığı
+>   parametreye `422` döner: D4, D23 → **AC-94**, **AC-95**, **AC-96**;
+> - **(b)** Pano kutusunun isteği ad ve iletişim bilgisi taşımaz; kutunun kendi dar ucu var, sözleşme
+>   ve SQL'de ölçülür: D16, D24 → **AC-97**, **AC-98**, **AC-99**, **AC-100**;
+> - **(c)** `pageSize` üst sınırı Leads'te sabit (100) ve kırpılır; detay ucu yetkisiz role her
+>   kimlikte aynı `403`'ü döner: D4, D5 → **AC-101**, **AC-102**, **AC-103**;
+> - **(d)** sabotaj kataloğu en az 20 satır; DEV kendi biçimleriyle genişletir, QA 2 ayrıca dener:
+>   D11 → **AC-104**.
+>
+> Var olan numaralar değişmedi. AC-1–AC-4, AC-6, AC-12, AC-13, AC-22, AC-23, AC-72, AC-74 ve AC-75
+> şartlara göre yeniden yazıldı.
 
 > **Kaynak:** `0031` SS1'de sahibin seçtiği dördüncü kutu, "son gelen talepler ve bülten abone sayısı"
 > (sahip kararı, 2026-11-29). Proje Yöneticisi kutuyu `0031`'den ayırdı. Gerekçe: talepler bugün
@@ -61,7 +75,7 @@ arayabilmesi, ve içerik editörünün hiçbir talep bilgisine ulaşamaması.
 - **R5.** İçerik Editörü talep listesini, detayı ve Pano'nun talep kutusunu görmez. Sunucu bu üç
   okumayı ona reddeder (SS1).
 - **R6.** Pano'ya bir **talep ve bülten kutusu** eklenir (`0031` D4: tek kayıt). Kutuda en çok beş
-  son talep ve bülten sayıları görünür. Kutu yalnız Talepler ekranını görebilen role görünür;
+  son talep ve bülten sayıları görünür. Kutuya müşterinin adı ve iletişim bilgisi hiç gelmez. Kutu yalnız Talepler ekranını görebilen role görünür;
   görünmeyen kutunun isteği gitmez (`0031` AC-11 deseni).
 - **R7.** Bülten sayısı iki sayıdır (SS6). **Etkin abone**, teyit etmiş ve çıkmamış kişidir; bülten
   ona gider. **Teyit bekleyen**, teyit bağlantısının süresi hâlâ geçerli kişidir.
@@ -97,6 +111,7 @@ arayabilmesi, ve içerik editörünün hiçbir talep bilgisine ulaşamaması.
 - **C9.** Yeni migration yok. `leads` ve `notifications` şemaları değişmez (D4).
 - **C10.** Personelin şubesi bir yetki sınırı değildir (`Staff.cs` C2). Danışman bütün şubelerin
   taleplerini görür (D3, SS1).
+- **C11.** Adres satırı ve sorgu dizesi kişisel veri taşımaz (D23).
 
 ### KAPSAM DIŞI
 
@@ -224,9 +239,10 @@ arayabilmesi, ve içerik editörünün hiçbir talep bilgisine ulaşamaması.
 > Hepsi **önerdir**, Proje Yöneticisi onayı bekler. Her birinde *gerekçe* ve *bedel* var.
 
 **D1 — Talebin okuma yüzeyi panelde açılır.** `0005` D1'in "okuma yüzeyi yok" kararı X5'in nedenine
-dayanıyordu: korumasız liste. `/api/admin` koruması (`0006`) o nedeni kaldırdı. Üç uç açılır:
+dayanıyordu: korumasız liste. `/api/admin` koruması (`0006`) o nedeni kaldırdı. Dört uç açılır:
 - `GET /api/admin/leads`: liste (`Leads`);
-- `GET /api/admin/leads/{id:guid}`: detay (`Leads`);
+- `GET /api/admin/leads/recent`: Pano'nun dar son talepler okuması (`Leads`, D24);
+- `GET /api/admin/leads/{id}`: detay (`Leads`);
 - `GET /api/admin/newsletter/summary`: bülten sayıları (`Notifications`).
 
 Karar Defteri'ne bir satır girer (D19).
@@ -236,7 +252,7 @@ politika ve hata yalıtımı. Pano'ya ayrı bir toplama ucu yazılmaz.
 
 **D2 — Yeni politika `AdminSurface.LeadsPolicy` = `"admin.leads"`** (SS1 (a)).
 - Roller: `manager`, `sales_advisor`. Politika `IdentityModule.AddAuthorization`'da tanımlanır (C4).
-- Üç ucun **üçü de** bu politikayı taşır. Bülten özeti dâhil: kutunun görünürlüğü tek bir yükleme
+- Dört ucun **dördü de** bu politikayı taşır. Bülten özeti dâhil: kutunun görünürlüğü tek bir yükleme
   bağlı. Kutu görünüyorsa iki isteği de `200` almalı, görünmüyorsa ikisi de reddedilmeli.
 - `Leads.csproj` ve `Notifications.csproj` `Identity.Contracts`'a bağlanır. Bu bir sözleşme projesi;
   `0009` AC-31'in "yalnız `X.Contracts`" kuralına uyar.
@@ -256,14 +272,15 @@ ilkesi ad uygunluğundan önce gelir.
 
 **D4 — Liste ucu.** `GET /api/admin/leads?page=&pageSize=` → `PagedResult<LeadAdminListItemDto>`.
 - **Sıra:** `captured_at` azalan, eşitlikte `id` azalan. Sıra seçeneği yok.
-- **Sayfa:**
-  - `pageSize` varsayılanı ve üst sınırı `AdminPaging`'den gelir (25 / 100). Host bunları
-    `AddLeads`'e verir.
-  - Aşan değer üst sınıra kırpılır.
-  - `page < 1` ya da sayı değilse 1 olur; `pageSize < 1` ya da sayı değilse varsayılan olur.
-  - Tanınmayan parametre yok sayılır (araç listesiyle aynı gerekçe: adres çubuğundan gelen ipucu
-    hata ekranının karşılığı değil).
-  - Son sayfanın ötesi `200`, boş `items` ve doğru `totalCount` döner.
+- **Sayfa** (şart (c)):
+  - varsayılan 25, üst sınır **100**. İkisi de `Leads`'te **sabittir**
+    (`LeadAdminPaging.DefaultPageSize`, `LeadAdminPaging.MaxPageSize`); `AdminPaging` yapılandırması
+    onları değiştirmez;
+  - aşan değer üst sınıra **kırpılır**, hata dönmez (`docs/conventions.md` § 3);
+  - `page < 1` ya da sayı değilse 1 olur; `pageSize < 1` ya da sayı değilse varsayılan olur;
+  - son sayfanın ötesi `200`, boş `items` ve doğru `totalCount` döner.
+- **Sorgu parametreleri** (şart (a), D23): yalnız `page` ve `pageSize`. Başka her parametre `422`
+  döner.
 - **Satır, tam olarak** şu alanlar:
   - `id`, `type` (kod), `status` (kod: `new`, `assigned`, `in_contact`, `concluded`);
   - `capturedAt`, `branchId`, `vehicleModelName`;
@@ -277,10 +294,13 @@ ilkesi ad uygunluğundan önce gelir.
 
 *Gerekçe:* galeri hacminde (yılda binlerle ölçülür) sıralama tam tarama da olsa milisaniyeler sürer.
 İndeks bir migration ve şema değişikliği demek.
+*Gerekçe (sabit sınır):* sınır yapılandırmadan gelseydi, araç listesi için büyütülen
+`AdminPaging:MaxPageSize` tek istekte binlerce kişinin adını döndürürdü. Kişisel veri taşıyan
+listenin sınırı yapılandırmayla gevşemez. Kırpma, kurala uyar ve panelin kendi isteğini kırmaz.
 *Bedel:* hacim büyürse indeks ayrı bir kartla gelir. Uygulama planı yerelde 10 000 satırla süreyi
-ölçüp PR'a yazar.
+ölçüp PR'a yazar. Leads'in sınırı yöneticinin ayarından bağımsız.
 
-**D5 — Detay ucu.** `GET /api/admin/leads/{id:guid}` → `LeadAdminDetailDto`:
+**D5 — Detay ucu.** `GET /api/admin/leads/{id}` → `LeadAdminDetailDto`:
 - `id`, `type`, `status`, `capturedAt`, `submittedLocale`, `branchId`;
 - `consentGiven`, `privacyNoticeStatus` (kod: `published`, `not_published`, `not_recorded`);
 - `contact`: `{ fullName, phone, email, message }`; her alan `null` olabilir;
@@ -293,10 +313,17 @@ Kurallar:
 - Bilinmeyen kimlik `404` döner, gövde Leads'in tek alanlı biçiminde:
   `{ type, status: 404, errorCode: "lead.not_found" }`, `application/problem+json`.
   `LeadProblems.From` `lead.not_found`'u `404`'e eşler; geri kalan eşleme değişmez.
-- Kılavuz biçiminde olmayan `{id}` rota kısıtına takılır: gövdesiz `404`.
+- **Rota kısıtı yok** (şart (c)). `{id}` dize olarak bağlanır ve işleyicide ayrıştırılır. Kılavuz
+  olmayan kimlik yetkili role aynı `lead.not_found` `404`'ünü döner.
+- **Varlık sızmaz:** yetki politikası işleyiciden önce çalışır. Yetkisiz rol var olan, olmayan ve
+  kılavuz olmayan kimlik için **aynı** `403`'ü alır; oturumsuz istek her durumda `401`.
+  `{id:guid}` kısıtı kalsaydı kılavuz olmayan kimlik yönlendirmede eşleşmez ve yetkisiz role de
+  `404` dönerdi: biçim bilgisi sızardı ve "her durumda `403`" kuralı bozulurdu.
+- `recent` sabit bir parçadır ve parametreli `{id}` rotasından önce eşleşir (ASP.NET Core rota
+  önceliği). `recent` adlı bir talep kimliği olamaz.
 - Komut sınırı: `leads` şemasında 1, `vehicle_catalog` şemasında en çok 1.
 
-*Bedel:* yok.
+*Bedel:* kimliğin ayrıştırılması işleyicide tek satır.
 
 **D6 — Araç bağlantısı için dar sözleşme.** `VehicleCatalog.Contracts`'a
 `IListingVehicleQueries.FindVehicleIdAsync(Guid listingId, CancellationToken)` → `Guid?` eklenir.
@@ -328,11 +355,11 @@ kaldırdı (C3).
 
 *Bedel:* yok.
 
-**D9 — `no-store` işleyicide yazılır.** Üç uç da `Cache-Control: no-store` başlığını kendi
+**D9 — `no-store` işleyicide yazılır.** Dört uç da `Cache-Control: no-store` başlığını kendi
 işleyicisinde yazar (`Dealership` deseni). `VehicleCatalog`'un filtresi taşınmaz.
 *Gerekçe:* filtreyi `BuildingBlocks`'a taşımak oraya ASP.NET Core referansı getirirdi. Onu bugüne
 kadar yalnız primitive'ler taşıyor (`docs/architecture.md` § 2).
-*Bedel:* üç yerde birer satır. Her biri bir Host testiyle ölçülür.
+*Bedel:* dört yerde birer satır. Her biri bir Host testiyle ölçülür.
 
 **D10 — Hata biçimi.** Bu kartın uçlarında gövde ya da doğrulanan bir alan yok, yani `0029`'un `422`
 yolu **yok**. Dönebilecekler:
@@ -349,13 +376,14 @@ budur. Yetki ve şema kuralları kaynak metni taramaz; kayıtlı politikayı, u�
 referanslarını ölçer (AC-5, AC-6, AC-38). Yazılış biçimi olmadıkları için sabotaj kataloğu
 gerektirmezler.
 - **Ölçü:** Host testi işaret değerli bir talep bırakır. Ad, telefon, e-posta ve mesaj benzersiz
-  işaretler taşır. Test sonra listeyi ve detayı okur. Bu sırada **bütün kategoriler** `Trace`
+  işaretler taşır. Test sonra listeyi, Pano okumasını ve detayı okur; bir liste isteğine de işaretli,
+  tanınmayan bir sorgu parametresi koyar (`422` alır, D23). Bu sırada **bütün kategoriler** `Trace`
   seviyesinde yakalanır: mesaj, şablon argümanları, kapsamlar ve istisna metni. Hiçbir kayıt
   işaretlerden birini taşımaz.
 - **Pozitif kontrol** (`0030` dersi): aynı yakalayıcı D12'nin erişim satırını ve en az bir EF komut
   kaydını görür. Yakalayıcı kopuksa test kırmızı verir; boşta yeşil kalmaz.
-- **Sabotaj kataloğu** (Proje Yöneticisi şartı, 0030/0031 dersi): negatif kanıt aşağıdaki 16 olağan
-  biçimin **her birini** ayrı ayrı uygular, testin kırmızı verdiğini ölçer ve geri alır. Sonuç
+- **Sabotaj kataloğu** (Proje Yöneticisi şartı (d), 0030/0031 dersi): negatif kanıt aşağıdaki 20
+  olağan biçimin **her birini** ayrı ayrı uygular, testin kırmızı verdiğini ölçer ve geri alır. Sonuç
   PR'da tablo olarak verilir. Sabotaj geçici bir dosyadır, commit'lenmez (`git diff` ile
   uygulandığı doğrulanır; "negatif kanıtta sabotaj atlanabilir" dersi). Biçimler:
 
@@ -377,6 +405,17 @@ gerektirmezler.
   | S14 | `LeadsDbContext`'te `EnableSensitiveDataLogging()` |
   | S15 | işlenmeyen istisna; metni adı taşır, Host'un hata işleyicisi günlüğe yazar |
   | S16 | başka bir kategoriden yazım (Host ara katmanı), değer `HttpContext.Items` üzerinden |
+  | S17 | arka planda yazım: talep olayının bildirim işleyicisi e-postayı günlüğe yazar; test dağıtımın bitmesini bekler |
+  | S18 | `EventId`'nin adına değer: `new EventId(1, contact.Email)` |
+  | S19 | önceden serileştirilmiş metin: `logger.LogInformation("{Body}", JsonSerializer.Serialize(dto))` |
+  | S20 | `Microsoft.AspNetCore.Hosting.Diagnostics` sabitlemesinin (`0029` AC-54) kaldırılması; test işaretli bir sorgu parametresiyle istek atar (D23) |
+
+  **Katalog en az 20 satırdır** (şart (d)). Sırası:
+  1. bu spec'in S1–S20'si;
+  2. DEV, uygulamada kendi bulduğu 15–20 olağan biçimi satır olarak ekler;
+  3. QA 2 merge öncesi turunda kendi denemelerini ayrıca yapar ve sonucunu PR'a yazar.
+
+  Kırmızı vermeyen her satır bir bulgudur: ölçü genişletilir, satır silinmez.
 
 - **Kayıt yapılarının metni:** `ContactDetails`, `LeadAdminListItemDto` ve `LeadAdminDetailDto`
   `ToString()`'i kişisel değer basmaz. `PrintMembers` ezilir ya da `ToString` sabit bir metin döner.
@@ -384,7 +423,7 @@ gerektirmezler.
   anındaki işarettir.
 
 *Gerekçe:* `0009` AC-25'in metin taraması `Notifications`'ta kalır. Leads için metin taraması S6,
-S10, S11 ve S16'yı göremezdi (Tuzak 3).
+S10, S11, S16 ve S19'u göremezdi (Tuzak 3).
 *Bedel:* Host testi biraz yavaş; Trace seviyesi bütün kategorileri açar.
 
 **D12 — Erişim kaydı uygulama günlüğüne** (SS5 (b)).
@@ -456,9 +495,9 @@ değer taşımayan yol bu. Saklama süresi barındırmanın günlük ayarına ba
 - Kutu (`data-testid="dashboard-leads"`) iki parça taşır. Her parçanın kendi `useTileData`'sı ve
   dört durumu var. İki istek paralel gider (`0031` D18):
   1. **Son talepler** (`dashboard-leads-recent`):
-     - `GET /api/admin/leads?page=1&pageSize=5`;
+     - `GET /api/admin/leads/recent` (D24); liste ucu **kullanılmaz** (şart (b));
      - en çok 5 satır; her satırda tip, araç modeli ve zaman;
-     - müşterinin **adı yok** (SS2 (a));
+     - müşterinin **adı yok** (SS2 (a)); ad kutuya hiç gelmez, gizlenmez;
      - satır `/admin/leads/{id}` bağlantısıdır; altta "Tüm talepler" (`/admin/leads`);
      - boşsa "Henüz talep yok".
   2. **Bülten** (`dashboard-leads-newsletter`): "Etkin abone" ve "Teyit bekleyen" sayıları.
@@ -471,7 +510,8 @@ değer taşımayan yol bu. Saklama süresi barındırmanın günlük ayarına ba
 
 *Gerekçe:* sahip "talepler ve bülten" dedi, Proje Yöneticisi tek kayıt istedi. İki parça,
 `0031` D18'in "bir kutunun hatası öbürünü düşürmez" kuralını kutunun içine taşır. Pano kutusunda ad
-yok: Pano her girişte açılan ekran ve omuz üstünden okunur.
+yok: Pano her girişte açılan ekran ve omuz üstünden okunur. Ad arayüzde gizlenseydi yine de
+tarayıcıya inerdi (geliştirici araçları, önbellek); bu yüzden sözleşmede de yok (D24).
 *Bedel:* `DashboardTile` iki kez kullanılır ya da kutu kendi çerçevesini çizer. Kutu sona eklenir;
 sıralamayı sahip isterse sonra değiştirir.
 
@@ -524,6 +564,40 @@ paketinin farkı ölçülür ve PR'a yazılır.
 da bülten kaydı yok" diyordu. Bu, kutunun `0031`'e sızmamasının kanıtıydı. Test `0032/AC-73`'e
 döner: tam dört kayıt, sırası belli. `0031` spec metnine dokunulmaz; o kartın kaydıdır.
 *Bedel:* yok.
+
+**D23 — Adres satırında kişisel veri yok; tanınmayan sorgu parametresi `422`** (şart (a)).
+- Liste ucu yalnız `page` ve `pageSize` tanır. `recent`, `summary` ve detay ucu hiç parametre
+  tanımaz.
+- Tanınmayan herhangi bir parametre (değeri boş olsa bile, adı ne olursa olsun) `422` döner:
+  `{ type, status: 422, errorCode: "lead.unknown_query_parameter" }`. Bülten ucu aynı kuralla
+  `newsletter.unknown_query_parameter` döner.
+- Gövde parametrenin **adını da değerini de** taşımaz. Kimin ne gönderdiği yanıtla geri yansımaz
+  (`0029` dersi: hata yolu gelen anahtarı taşıyabilir).
+- Ad parametresinin büyük/küçük harfi tanınır (`Page`, `PAGESIZE` geçerli); yinelenen `page` geçerli
+  değildir ve `422` döner.
+- Panel adresi de aynı kurala uyar: liste ekranının adresinde yalnız `?page=` olabilir, detayın
+  adresinde yalnız kimlik.
+
+*Gerekçe:* adres tarayıcı geçmişine, `Referer` başlığına ve ters vekilin günlüğüne girer. Bir gün biri
+ada göre arama eklemek isterse `?q=Ayşe` sessizce yok sayılıp günlüğe giden bir değer olmamalı; ilk
+testte `422` ile kırılmalı. Araç listesinin "yok say" kuralı (`0010b`) ipucu taşıyan bir adresi
+korumak içindi; burada korunacak bir ipucu yok, korunacak bir kişi var.
+*Bedel:* araç listesiyle davranış farkı. Panel kendi isteğine fazladan parametre eklerse `422` alır;
+bu bilerek istenen kırılmadır (AC-96).
+
+**D24 — Pano için dar uç: `GET /api/admin/leads/recent`** (şart (b)).
+- Yanıt: en çok 5 öğeli dizi, `captured_at` azalan, eşitlikte `id` azalan. Her öğe tam olarak
+  `{ id, type, capturedAt, vehicleModelName }`.
+- `fullName`, `isAnonymized`, `branchId` ve `status` **yok**. Kutu bunları basmıyor.
+- Sayı sabittir (5); parametre almaz (D23).
+- Projeksiyon SQL'dedir. Komut metni `full_name`, `phone`, `email`, `message` ve `idempotency_key`
+  kolon adlarını içermez. `leads` şemasında tam 1 komut.
+- `LeadsPolicy`, `no-store`.
+
+*Gerekçe:* liste ucunun `fullName`'i kutunun istemcisine inerdi. "Arayüzde gizlemek yetmez" şartı
+sözleşmede ölçülmek istiyor. Dar uç, kutunun ihtiyacını tam olarak tanımlar.
+*Bedel:* `Leads`'te bir uç ve bir sorgu daha. `0031` D16'nın "var olan uç" ilkesinden bilinçli
+ayrılış: var olan uç kişisel veri taşıyor.
 
 ---
 
@@ -590,16 +664,16 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 | Test | Bugün ne ölçüyor | Neden değişir | Yeni hâli | e2e ikizi |
 |---|---|---|---|---|
 | `frontend/src/app/admin/Pano.test.tsx:659` `0031/AC-61` | kayıt defteri tam üç kayıt; talep ya da bülten kaydı **yok** | D16 dördüncü kaydı ekler, D22 | `0032/AC-73`: tam dört kayıt, sıra `[vehicle-counts, recent-vehicles, draft-content, leads]` | yok → yeni `0032/AC-87` |
-| `Pano.test.tsx:84` `varsayilan()` | beş yolun taklidi | taklit edilmeyen yol `404` döner; Yönetici ve danışmanda talep kutusu hataya düşer. `0031/AC-62` gibi "hata yok" ölçen testler kırılır | `/api/admin/leads` ve `/api/admin/newsletter/summary` taklitleri eklenir | — (yardımcı) |
+| `Pano.test.tsx:84` `varsayilan()` | beş yolun taklidi | taklit edilmeyen yol `404` döner; Yönetici ve danışmanda talep kutusu hataya düşer. `0031/AC-62` gibi "hata yok" ölçen testler kırılır | `/api/admin/leads/recent` ve `/api/admin/newsletter/summary` taklitleri eklenir | — (yardımcı) |
 | `Pano.test.tsx:148` `KUTULAR` | üç kutu kimliği; AC-6, AC-34 ve AC-60/61 bunu kullanır | Yönetici artık dört kutu görür | `KUTULAR` dört kayıt; İçerik Editörü testleri (AC-8) üç kutuluk ayrı bir listeyle | `pano.spec.ts:20` değişmez (bkz. alttaki satır) |
 | `Pano.test.tsx:173` `0031/AC-6` başlığı | "Yönetici kökte üç kutulu Pano'yu görür" | dört kutu | başlık "dört kutulu"; gövde `KUTULAR`'dan | `pano.spec.ts:217` AC-65: gövde geçer, başlık bayatlar; dokunulmaz |
-| `Pano.test.tsx:730` `0031/AC-70` | Yöneticinin tam **dört** isteği paralel | iki istek daha | altı istek: dörde ek olarak `/api/admin/leads` ve `/api/admin/newsletter/summary` | `pano.spec.ts:261` AC-71 değişmez (yalnız kendi kutularına bakar) |
+| `Pano.test.tsx:730` `0031/AC-70` | Yöneticinin tam **dört** isteği paralel | iki istek daha | altı istek: dörde ek olarak `/api/admin/leads/recent` ve `/api/admin/newsletter/summary` | `pano.spec.ts:261` AC-71 değişmez (yalnız kendi kutularına bakar) |
 | `Pano.test.tsx:345` `0031/AC-34` döngüsü | her kutunun ucu `401` alınca gezinme | yeni kutunun iki ucu var | eşlemeye `dashboard-leads` iki satırla girer (iki uç ayrı ayrı) | `0032/AC-81` |
 | `Pano.test.tsx:310` `YUKLEYEN_GORUNUMLER` | yükleme yapan her ekranın `401` yolu | iki yeni ekran | `/admin/leads` ve `/admin/leads/l1` eklenir | `0032/AC-61` e2e'si yok; `401` yolu `0031` e2e'siyle aynı yardımcıdan geçer |
 | `Pano.test.tsx:630` `0031/AC-61, AC-60` (genişleme) | `[...KUTULAR, test-kutusu]` sırası | `KUTULAR` dört | gövde değişmez, `KUTULAR` dört olduğu için geçer | — |
 | `frontend/src/app/admin/IcerikPaneli.test.tsx:160` `0017/AC-111` | İçerik Editörünün gezinmesi `['Pano', 'İki adımlı doğrulama', 'Araçlar']` | **değişmez**: editör "Talepler"i görmez | aynı; `0032/AC-49`'un kanıtı | `0032/AC-86` |
 | `tests/Architecture.Tests/IzinMetniMimariTests.cs:156` `0019/AC-55` | Leads satırı = `[Content, VehicleCatalog, VehicleReference]` (sabit) ve koddaki referanslar | `Leads.csproj` → `Identity.Contracts` (D2) | sabit liste `Identity`'yi de taşır; harita satırı D19 ile güncellenir; DisplayName değişmez | — (mimari) |
-| `tests/Host.Tests/YonetimYuzeyiKorumasiTests.cs:21` `0006/AC-23` | `/api/admin` altındaki her uç oturumsuz `401` | **değişmez**: üç yeni uç kendiliğinden taranır | aynı; `0032/AC-1`'in genel kanıtı | — |
+| `tests/Host.Tests/YonetimYuzeyiKorumasiTests.cs:21` `0006/AC-23` | `/api/admin` altındaki her uç oturumsuz `401` | **değişmez**: dört yeni uç kendiliğinden taranır | aynı; `0032/AC-1`'in genel kanıtı | — |
 | `tests/Architecture.Tests/BildirimSinirTests.cs:93` `0009/AC-31` | Notifications yalnız `X.Contracts`'a bağlı, tek atlama | **değişmez**: `Identity.Contracts` bir sözleşme projesi; `AdminSurface` bir arayüz değil | aynı | — |
 | `docs/evidence/0031-ac15.png`, `0031-ac64.png`, `0031-yukleniyor.png`, `0031-hata.png`, `0031-bos.png` | `0031`'in görsel kanıtı | danışman ve Yönetici Pano'sunda dördüncü kutu görünür | **yeniden üretilmez** (`EVIDENCE_WRITE` yalnız kendi spec'iyle; `0031` B4 emsali). `0031-ac16.png` ve `0031-ac63-ar.png` editörün; değişmez | — |
 
@@ -609,16 +683,16 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 
 ### Yetki (D2, D3, D17)
 
-- **AC-1.** Oturumsuz `GET /api/admin/leads`, `GET /api/admin/leads/{id}` ve
-  `GET /api/admin/newsletter/summary` `401` döner.
-- **AC-2.** Yönetici üç uçtan `200` alır.
-- **AC-3.** Satış Danışmanı üç uçtan `200` alır.
-- **AC-4.** İçerik Editörü üç uçtan `403` alır.
+- **AC-1.** Oturumsuz `GET /api/admin/leads`, `GET /api/admin/leads/recent`,
+  `GET /api/admin/leads/{id}` ve `GET /api/admin/newsletter/summary` `401` döner.
+- **AC-2.** Yönetici dört uçtan `200` alır.
+- **AC-3.** Satış Danışmanı dört uçtan `200` alır.
+- **AC-4.** İçerik Editörü dört uçtan `403` alır.
 - **AC-5.** Host'un `AuthorizationOptions`'ında `"admin.leads"` politikası vardır ve tek rol şartı
   tam olarak `manager` ile `sales_advisor`'ı ister. Ölçü kayıtlı politikanın kendisidir, kaynak metni
   değil.
 - **AC-6.** Host'un uç listesinde `/api/admin/leads` ve `/api/admin/newsletter` ile başlayan uçlar
-  tam olarak bu kartın üç `GET` ucudur. Başka metot ya da yol yoktur (C1).
+  tam olarak bu kartın dört `GET` ucudur. Başka metot ya da yol yoktur (C1).
 - **AC-7.** `BranchId`'si A şubesi olan bir danışman, A ve B şubelerine bırakılmış iki talebi de
   listede görür.
 - **AC-8.** Danışmanın rolü oturum açıkken İçerik Editörü'ne çevrilir; aynı oturumun bir sonraki liste
@@ -629,8 +703,9 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 - **AC-9.** Liste `capturedAt` azalan sıradadır. Aynı `capturedAt`'li iki talep `id` azalan sıradadır.
 - **AC-10.** Yanıt `PagedResult` zarfındadır: `items`, `page`, `pageSize`, `totalCount`.
 - **AC-11.** `pageSize` verilmezse 25'tir.
-- **AC-12.** `pageSize=1000` `200` döner ve `pageSize` 100'e kırpılır.
-- **AC-13.** `page=0`, `page=-1` ve `page=abc` 1. sayfayı döner; `pageSize=abc` varsayılanı.
+- **AC-12.** `pageSize=1000` `200` döner, yanıtın `pageSize`'ı 100'dür ve `items` en çok 100 öğedir.
+- **AC-13.** `page=0`, `page=-1` ve `page=abc` 1. sayfayı döner; `pageSize=abc` ve `pageSize=0`
+  varsayılanı (25).
 - **AC-14.** Son sayfanın ötesi `200`, boş `items` ve doğru `totalCount` döner.
 - **AC-15.** Bir satırın JSON anahtarları tam olarak `id`, `type`, `status`, `capturedAt`,
   `branchId`, `vehicleModelName`, `fullName`, `isAnonymized`'dır.
@@ -645,9 +720,10 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 ### Detay ucu (D5, D6)
 
 - **AC-21.** Detay D5'teki alanların hepsini, talep anındaki değerleriyle döner.
-- **AC-22.** Bilinmeyen kılavuz kimlik `404` döner, `application/problem+json`,
+- **AC-22.** Yetkili role bilinmeyen kılavuz kimlik `404` döner, `application/problem+json`,
   `errorCode: "lead.not_found"`.
-- **AC-23.** Kılavuz olmayan kimlik (`/api/admin/leads/abc`) `404` döner.
+- **AC-23.** Yetkili role kılavuz olmayan kimlik (`/api/admin/leads/abc`) AC-22 ile aynı `404`'ü ve
+  gövdeyi döner.
 - **AC-24.** Anonim talepte `contact`'ın dört alanı `null`, `isAnonymized: true`. `consentGiven`,
   `privacyNoticeStatus` ve `vehicle` korunur.
 - **AC-25.** `vehicle.vehicleId`, talebin ilanının aracının kimliğidir.
@@ -677,7 +753,7 @@ Talepte müşterinin adı, telefonu ve e-postası var.
   istisna metni dâhil.
 - **AC-40.** Pozitif kontrol: aynı yakalayıcı bu akışta bir `lead.detail_viewed` kaydı ve en az bir
   `Microsoft.EntityFrameworkCore.Database.Command` kaydı görür.
-- **AC-41.** Negatif kanıt: D11 kataloğunun S1–S16 biçimlerinin her biri ayrı ayrı uygulanınca AC-39
+- **AC-41.** Negatif kanıt: D11 kataloğunun S1–S20 biçimlerinin her biri ayrı ayrı uygulanınca AC-39
   kırmızı verir. Sonuçlar PR'da tablodadır.
 - **AC-42.** Başarılı her detay isteği tam bir `lead.detail_viewed` kaydı yazar: seviye
   `Information`, `LeadId` talebin, `StaffId` isteyenin kimliği.
@@ -733,13 +809,14 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 ### Pano kutusu (D16)
 
 - **AC-72.** Yönetici ve danışman `dashboard-leads` kutusunu görür. İçerik Editörü ve tanınmayan rol
-  görmez ve onlarda `/api/admin/leads` ile `/api/admin/newsletter/summary` istekleri gitmez.
+  görmez ve onlarda `/api/admin/leads` ile başlayan ve `/api/admin/newsletter/summary` istekleri
+  gitmez.
 - **AC-73.** Uygulamanın kayıt defteri tam dört kayıttır, sırası
   `[vehicle-counts, recent-vehicles, draft-content, leads]`.
 - **AC-74.** Kutunun iki isteği hiç çözülmeyen sözlerle kurulunca ikisi de yapılmıştır:
-  `/api/admin/leads?page=1&pageSize=5` ve `/api/admin/newsletter/summary`.
+  `/api/admin/leads/recent` ve `/api/admin/newsletter/summary`. Sorgu dizeleri boştur.
 - **AC-75.** Son talepler parçası en çok 5 satır basar. Her satır `^/admin/leads/[^/]+$` bağlantısıdır
-  ve tipi, araç modelini ve zamanı taşır. Sunucunun döndüğü `fullName` kutunun metninde yoktur.
+  ve tipi, araç modelini ve zamanı taşır.
 - **AC-76.** Talep yokken parçada "Henüz talep yok" görünür.
 - **AC-77.** Bülten parçası iki sayıyı etiketiyle basar; Arapçada Latin rakamla.
 - **AC-78.** Bülten ucu `500` dönünce yalnız bülten parçası "Yeniden dene" basar; son talepler parçası
@@ -778,6 +855,31 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 - **AC-92.** İlk paket main'e göre en çok +48 B (gzip) büyür.
 - **AC-93.** `leads` ve `notifications` şemalarında yeni migration yoktur.
 
+### Ek şartlar (Proje Yöneticisi, 2026-11-30)
+
+- **AC-94.** (a) Liste ucuna tanınmayan bir sorgu parametresi (`q=x`, `name=`, `sort=new`) `422`
+  döner, `errorCode: "lead.unknown_query_parameter"`. Gövde parametrenin adını ve değerini içermez.
+- **AC-95.** (a) `recent`, detay ve bülten özeti uçlarına herhangi bir sorgu parametresi `422` döner;
+  bülten ucunda `errorCode: "newsletter.unknown_query_parameter"`.
+- **AC-96.** (a) Panelin liste, detay ve Pano isteklerinin sorgu dizesi yalnız `page` ve `pageSize`
+  taşır. Liste ekranının tarayıcı adresi en çok `?page=` taşır.
+- **AC-97.** (b) `GET /api/admin/leads/recent` yanıtının öğelerinin JSON anahtarları tam olarak `id`,
+  `type`, `capturedAt`, `vehicleModelName`'dir; öğe sayısı en çok 5'tir.
+- **AC-98.** (b) `recent` isteğinin `leads` şemasındaki komut metni (TraceId ile süzülmüş)
+  `full_name`, `phone`, `email`, `message` ve `idempotency_key` kolon adlarını içermez; komut sayısı
+  tam 1'dir.
+- **AC-99.** (b) Pano'nun Yönetici için yaptığı isteklerde `/api/admin/leads?` biçimli bir liste
+  isteği yoktur.
+- **AC-100.** (b) İşaret adlı bir talep varken Pano'nun bütün yanıtlarının gövdesi (ağ katmanında
+  yakalanan) işareti içermez. [E]
+- **AC-101.** (c) `AdminPaging:MaxPageSize=1000` ve `AdminPaging:PageSize=500` ile kurulan Host'ta
+  liste ucunun varsayılanı 25, `pageSize=1000`'in sonucu 100'dür.
+- **AC-102.** (c) İçerik Editörü var olan bir kimliği, olmayan bir kılavuz kimliği ve `abc`'yi
+  istediğinde üçü de `403` döner; üç yanıtın durum kodu, gövdesi ve `Content-Type`'ı aynıdır.
+- **AC-103.** (c) Oturumsuz istek aynı üç kimlik için aynı `401`'i alır.
+- **AC-104.** (d) PR'daki sabotaj tablosu en az 20 satırdır: S1–S20 ve DEV'in eklediği satırlar.
+  Her satırda AC-39'un kırmızı sonucu vardır. QA 2'nin ayrı denemeleri ayrı bir bölümde yazılıdır.
+
 ---
 
 ## Definition of Done
@@ -786,8 +888,8 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 - [ ] <!-- DoD:T2 --> Arayüz kriterlerinin **görsel kanıtı** eklendi (`docs/evidence/0032-ac<n>.png`):
       liste, detay, anonim detay, Pano kutusu; boş, hata ve yükleniyor durumları; Arapça liste ve detay
       (`0032-ac83-ar.png`); 320 px (`0032-ac84.png`). `0031` kanıtları yeniden üretilmez (test tablosu).
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). D11'in S1–S16 negatif kanıt
-      tablosu PR'da.
+- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`). D11'in negatif kanıt
+      tablosu PR'da: en az 20 satır, QA 2 denemeleri ayrı (AC-104).
 - [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok. `0019/AC-55` güncellendi.
 - [ ] <!-- DoD:T5 --> Yeni migration **yok** (C9, AC-93).
 - [ ] <!-- DoD:T6 --> Çeviri anahtarları TR/AR/EN üçünde de eklendi; eksik anahtar kontrolü yeşil.
