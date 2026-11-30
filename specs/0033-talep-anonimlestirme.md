@@ -22,6 +22,9 @@
 >
 > **Proje Yöneticisi kararı (2026-11-30):** D1–D20 onaylandı. Dört ek şart işlendi ve her biri bir
 > kritere döndü:
+> - Ek karar (2026-11-30, `db98f45`'ten sonra): ilgili talep öğesinden `isAnonymized` çıkarıldı; öğe
+>   `{ id, type, capturedAt, vehicleModelName }` (D6, AC-22). AC-60'ın "silinen ilgili talep listeden
+>   düşer" davranışı aynen kalır.
 > - **(a)** "diğer talepler" eşleşmesi sunucuda, talebin kimliğiyle; e-posta ve telefon istemciye ve
 >   adres satırına çıkmaz; silinmiş talep eşleşme kaynağı olamaz; öğeler kişisel veri taşımaz: D6, D21
 >   → **AC-57**–**AC-61**; AC-21–AC-24 ve AC-46 bu şarta göre yeniden yazıldı;
@@ -294,7 +297,7 @@ yüklemede hangi taleplerin yeniden silineceğini söyleyen tek kaynaktır (Tuza
 **D6 — Detay DTO'su ve aynı iletişimle bırakılmış talepler** (SS2 (a), SS4 (a), şart (a)).
 - `LeadAdminDetailDto`'ya (`0032` D5) iki alan eklenir:
   - `anonymizedAt`: ISO tarih ya da `null`;
-  - `relatedLeads`: `[{ id, type, capturedAt, vehicleModelName, isAnonymized }]`, `capturedAt` azalan,
+  - `relatedLeads`: `[{ id, type, capturedAt, vehicleModelName }]`, `capturedAt` azalan,
     eşitlikte `id` azalan, en çok 20. **Ad dâhil** kişisel alan yok.
 - **Eşleşme sunucuda, talebin kimliğiyle** (D21): istemci yalnız detay ucunu çağırır; e-posta ve
   telefon ne istek adresine, ne gövdeye, ne yanıta girer.
@@ -303,9 +306,9 @@ yüklemede hangi taleplerin yeniden silineceğini söyleyen tek kaynaktır (Tuza
   eşleşmez). Ad karşılaştırılmaz.
 - **Silinmiş talep kaynak olamaz** (şart (a)): kaynak `0032` D4'e göre anonimse liste boştur ve eşleşme
   komutu çalışmaz.
-- **Silinmiş talep hedef de olamaz:** dört kolonu `NULL` olduğu için tanım gereği eşleşmez. Bu yüzden
-  öğelerin `isAnonymized`'ı bugünkü tanımla her zaman `false`'tur; alan `0032` liste satırının biçimiyle
-  aynı kalsın diye ve şartın istediği alan listesi için durur. Sonuç: yönetici ilgili bir talebi
+- **Silinmiş talep hedef de olamaz:** dört kolonu `NULL` olduğu için tanım gereği eşleşmez. Öğede
+  `isAnonymized` alanı **yoktur** (Proje Yöneticisi kararı, 2026-11-30): her zaman `false` olacak bir alan
+  ölü sözleşmedir ve ilerde ona güvenilip yanlış bir şey kurulabilirdi. Sonuç: yönetici ilgili bir talebi
   sildikten sonra kaynak talebe döndüğünde o talep listeden **düşer**. Liste "henüz silinmemiş diğer
   talepler"dir.
 - Detay ucunun komut sınırı `0032`'deki değerine **+1** (D21'in tek komutu). İndeks yok (`0032` D4
@@ -520,7 +523,7 @@ bir güvenlik sınırı değildir.
   gönderilmez. Tek parametre kaynak kimliğidir (AC-57).
 - Kaynağın anonimliği `0032` D4 ile zaten okunan detay satırından bilinir; anonimse komut çalışmaz
   (AC-23).
-- Projeksiyon yalnız D6'nın beş alanıdır; kişisel kolonlar yalnız koşulda ve `IS (NOT) NULL` biçiminde
+- Projeksiyon yalnız D6'nın dört alanıdır; kişisel kolonlar yalnız koşulda ve `IS (NOT) NULL` biçiminde
   geçer (AC-24, `0032` AC-16'nın AP-08 kuralı).
 - Sabotaj kataloğuna (D12) iki satır eklenir:
 
@@ -686,7 +689,7 @@ yolu `EnableSensitiveDataLogging` (A24) ile değeri günlüğe taşırdı.
   listede değildir; telefonu `NULL` olan iki talep telefondan, e-postası `NULL` olan iki talep
   e-postadan eşleşmez.
 - **AC-22.** `relatedLeads` en çok 20 satır, `capturedAt` azalan (eşitlikte `id` azalan); her öğenin
-  anahtarları **tam olarak** `id`, `type`, `capturedAt`, `vehicleModelName`, `isAnonymized`'dır. Ad,
+  anahtarları **tam olarak** `id`, `type`, `capturedAt`, `vehicleModelName`'dir; `isAnonymized` yoktur. Ad,
   telefon, e-posta ve mesaj yoktur (şart (a)).
 - **AC-23.** Silinmiş talebin (`0032` D4'e göre anonim) `relatedLeads`'i boştur ve detay isteği eşleşme
   komutunu çalıştırmaz (komut sayısı `0032` sınırını aşmaz) (şart (a)).
