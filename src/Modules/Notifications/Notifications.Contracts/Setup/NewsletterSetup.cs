@@ -28,4 +28,8 @@ public sealed record NewsletterSetup(
     int ValidRequestWindowMinutes,
     int AddressConfirmationLimit,
     int AddressWindowHours,
-    string UnsubscribeSigningKey);
+    string UnsubscribeSigningKey)
+{
+    // `0033` D9 — `0032` D25 kuralı: kayıt metni alanlarını (alıcı, gövde, adres, yapılandırma) basmaz.
+    public override string ToString() => "NewsletterSetup [gizli]";
+}

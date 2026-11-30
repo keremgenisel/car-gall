@@ -26,4 +26,9 @@
     <ProjectReference Include="..\..\src\Modules\Notifications\Notifications\Notifications.csproj" />
   </ItemGroup>
 
+  <!-- `0033` AC-68 — kayıt ToString kapısının çekirdeği iki projede AYNI dosyadan derlenir (kopya değil). -->
+  <ItemGroup>
+    <Compile Include="..\Shared\KayitMetniKapisi.cs" Link="Shared\KayitMetniKapisi.cs" />
+  </ItemGroup>
+
 </Project>

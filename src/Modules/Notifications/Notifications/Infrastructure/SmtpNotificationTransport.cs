@@ -63,9 +63,11 @@ internal sealed class SmtpNotificationTransport(
             // Bozuk adres KALICIDIR (AC-17): yeniden denemek aynı adresi aynı şekilde
             // reddeder. Sağlayıcının reddiyle aynı sınıf, çünkü sonuç aynı — mesaj bu
             // alıcıya hiçbir zaman gitmeyecek.
+            // `0033` D8 — istisna NESNESİ günlüğe verilmez: metni ayrıştırılan adresi taşıyabilir. Yalnız kararlı
+            // alanlar: tür adı ve konum.
             logger.LogWarning(
-                exception,
-                "Adres ayrıştırılamadı; mesaj kalıcı olarak başarısız: {Offset}",
+                "Adres ayrıştırılamadı; mesaj kalıcı olarak başarısız: {ExceptionType} {Offset}",
+                exception.GetType().Name,
                 exception.TokenIndex);
 
             return SendResult.Permanent(NotificationErrors.RecipientRejected);
@@ -76,9 +78,12 @@ internal sealed class SmtpNotificationTransport(
             // RFC 5321 § 4.2.1'de tanımlıdır ve tahmin edilmesi gerekmez.
             bool permanent = (int)exception.StatusCode >= 500;
 
+            // `0033` D8 — istisna NESNESİ günlüğe verilmez: sağlayıcının `RCPT TO` reddi metni çoğu sunucuda alıcı
+            // adresini taşır (`550 5.1.1 <x@y>: …`) ve MailKit onu `Message`'a koyar. Günlük silinemez; silinemeyen
+            // yere kişisel değer yazılmaz. Yalnız kararlı alanlar: tür adı, durum ve hata kodu.
             logger.LogWarning(
-                exception,
-                "SMTP sağlayıcısı mesajı reddetti: {StatusCode} {ErrorCode} {Permanent}",
+                "SMTP sağlayıcısı mesajı reddetti: {ExceptionType} {StatusCode} {ErrorCode} {Permanent}",
+                exception.GetType().Name,
                 (int)exception.StatusCode,
                 exception.ErrorCode,
                 permanent);
