@@ -398,6 +398,13 @@ public sealed class BaglamaOrtami : IAsyncLifetime
 
     internal string Baglanti => container.GetConnectionString();
 
+    /// <summary>
+    /// `0032` D11 (S17) — ortamın BÜTÜN Host'larının kayıtları. Host'lar aynı veritabanını paylaşır ve her birinin
+    /// outbox dağıtıcısı koşar: arka plan işi (bildirim işleyicisi) hangisinde çalışacağı belli olmayan bir Host'ta
+    /// koşabilir. Yokluk ölçüsü hepsine bakar.
+    /// </summary>
+    internal IEnumerable<string> TumKayitlar() => Gunlukler.Values.Distinct().SelectMany(gunluk => gunluk.Kuyruk);
+
     /// <summary>`0032` — Host'ların paylaştığı sabit saatin şimdisi (bülten özetinin "süresi geçerli" ölçüsü).</summary>
     internal DateTimeOffset Simdi => saat.UtcNow;
 

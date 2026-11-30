@@ -56,7 +56,9 @@ public sealed class TalepGizlilikTests(BaglamaOrtami ortam) : IClassFixture<Bagl
                     || kayit.YolsuzMetin.Contains(isaret.Kimlik, StringComparison.Ordinal))
                 .Select(kayit => kayit.Metin),
         ];
-        Assert.True(sizan.Length == 0, string.Join("\n---\n", sizan));
+        // S17 — arka plan işi ortamın başka bir Host'unda koşmuş olabilir: kişisel işaretler oraya da girmez.
+        string[] baskaHost = [.. ortam.TumKayitlar().Where(kayit => isaret.Kisisel.Any(deger => kayit.Contains(deger, StringComparison.Ordinal)))];
+        Assert.True(sizan.Length == 0 && baskaHost.Length == 0, string.Join("\n---\n", sizan.Concat(baskaHost)));
 
         Assert.Equal(
             (HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity, HttpStatusCode.NotFound),
