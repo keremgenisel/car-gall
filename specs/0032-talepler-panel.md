@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-11-30 — Proje Yöneticisi kararı) |
+| **Durum** | Onaylandı (2026-11-30 — Proje Yöneticisi kararı) · QA 1 CLARIFY turu işlendi (6 bulgu, 0/2/4) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `Leads`: iki yeni yönetim okuma ucu (liste, detay), erişim günlüğü satırı · `Notifications`: bülten özeti ucu · `VehicleCatalog.Contracts`: ilan → araç kimliği okuması · `Identity.Contracts`: yeni `LeadsPolicy` · Frontend: panel rotası `shared/lib/route.ts`, `shared/lib/adminAccess.ts`, yeni Talepler ekranları (`features/leads/admin`), Pano kayıt defterine dördüncü kayıt · `docs/architecture.md` § 1 ve § 7 · `docs/deploy.md` |
 | **Bağımlı spec'ler** | `0005` (**D1**, R13, X4, **X5**) · `0006` (C18/AC-23 rota taraması, C19) · `0009` (D1 dar projeksiyon, AC-25) · `0017` (AC-111, AC-113) · `0018` (abonelik durumları, X6, AC-99 yaprak) · `0019` (L8, **AC-55** bağımlılık haritası) · `0029` (AC-53 "değer günlüğe girmez", iki hata biçimi) · `0030` (D9 `no-store`, kapı dersleri) · `0031` (**D2**, **D4**, D8, D16, D18, AC-11, **AC-61**, AC-72) |
-| **Karar bekliyor** | yok — D1–D22 Proje Yöneticisi kararı (2026-11-30, dört ek şartla: (a)–(d); şartların karşılığı D23, D24); SS1–SS6 sahip kararı (2026-11-30). |
+| **Karar bekliyor** | yok — D1–D22 Proje Yöneticisi kararı (2026-11-30, dört ek şartla: (a)–(d); şartların karşılığı D23, D24; CLARIFY kararlarının karşılığı D25, D26); SS1–SS6 sahip kararı (2026-11-30). |
 
 > **Sahibin cevapları (2026-11-30):** altısı da önerilen seçenek. D'ler zaten bunlara göre yazılmıştı;
 > kriter değişmedi.
@@ -33,6 +33,18 @@
 >   D11 → **AC-104**.
 >
 > Ek karar (2026-11-30): kılavuz olmayan kimlik yetkili role `404` döner: D5 → **AC-105**.
+>
+> **CLARIFY (QA 1, 2026-11-30):** 6 bulgu (0/2/4). Proje Yöneticisi kararıyla hepsi işlendi:
+> - B1: Context ve Tuzak 1 düzeltildi; kişisel veri taşıyan kayıtların `ToString`'i "[gizli]" basar,
+>   bunu çalışma anında bir kapı ölçer: D25 → **AC-106**, **AC-107**, **AC-108**; AC-44 yeniden
+>   yazıldı; S6 ve S11 DTO'lara yönlendirildi;
+> - B2: D11'in yakalayıcısı üretim filtreleriyle tanımlandı: **AC-109**; `docs/deploy.md` notu (D19,
+>   AC-91);
+> - B3: D10'a `422` ve `404` kodları ile eşlemeleri;
+> - B4: D14'ün sayfalama metni;
+> - B5: `canAccess` kapalı başlar ve her görünüm açık bir kümededir: D26 → **AC-110**, **AC-111**,
+>   **AC-112**; test tablosuna satır;
+> - B6: D12'de kaydın yazılma yeri; AC-43'e satır.
 >
 > Var olan numaralar değişmedi. AC-1–AC-4, AC-6, AC-12, AC-13, AC-22, AC-23, AC-72, AC-74 ve AC-75
 > şartlara göre yeniden yazıldı.
@@ -165,9 +177,17 @@ arayabilmesi, ve içerik editörünün hiçbir talep bilgisine ulaşamaması.
   `trade_in` tipli talep olamaz. `LeadTypeCode` kodları `information_request` biçiminde.
 - `LeadProblems.From` hız sınırı dışındaki her hatayı `422` yapar (`LeadProblems.cs`). Bir
   `not_found` kodu bugün yok.
-- `ContactDetails` ve `VehicleSnapshot` birer `readonly record struct`. Derleyicinin ürettiği
-  `ToString()` **bütün üyeleri basar**; `{Contact}` diye günlüğe yazılan bir değer ad, telefon ve
-  e-postayı taşır (D11).
+- `ContactDetails` ve `VehicleSnapshot` birer `readonly record struct`. Üyeleri `internal`; derleyicinin
+  ürettiği `PrintMembers` yalnız **public** üyeleri basar. Bu yüzden `{Contact}` bugün kişisel veri
+  basmaz (QA 1 B1, ölçüldü). Bir üye `public` yapıldığı gün basmaya başlar.
+- Asıl risk konumsal (positional) kayıtlarda. Konumsal parametreler tür `internal` olsa bile
+  **public** özellik olur ve `ToString()` onları basar. Bugün kişisel veri basan kayıtlar:
+  - `CaptureLeadRequest` ve `CaptureLeadCommand`: ad, telefon, e-posta, mesaj;
+  - `Leads.Contracts`'taki `LeadNotificationDto`: e-posta.
+- `EmailAddress.ToString()` elle yazılmış ve **adresin kendisini** döndürür (`EmailAddress.cs:55`).
+  Kodda bu dönüşüme dayanan bir yer bulunamadı; çağıranlar `.Value` kullanıyor.
+- Bu kartın yeni DTO'ları (`LeadAdminListItemDto`, `LeadAdminDetailDto` ve iletişim alt kaydı) public
+  konumsal kayıt olacağından aynı riski taşır (D25).
 - Bildirim tarafının dar okuması (`LeadNotificationQueries`) projeksiyonu SQL'e yazıyor. Desen
   aynen kullanılır.
 
@@ -220,8 +240,9 @@ arayabilmesi, ve içerik editörünün hiçbir talep bilgisine ulaşamaması.
 
 ### Tuzaklar
 
-1. **Kayıt yapısının `ToString()`'i.** `logger.LogInformation("{Contact}", lead.Contact)` derlenir
-   ve dört kişisel alanı basar. Metin taraması bunu adla yakalayamaz (D11).
+1. **Kayıtların `ToString()`'i.** `logger.LogInformation("{Detail}", detail)` derlenir ve public
+   konumsal kaydın bütün kişisel alanlarını basar. `ContactDetails` bugün basmıyor, çünkü üyeleri
+   `internal`. Metin taraması iki durumu da adla ayırt edemez (D11, D25).
 2. **EF hassas veri günlüğü.** `EnableSensitiveDataLogging()` açılırsa parametre değerleri
    `Microsoft.EntityFrameworkCore.Database.Command`'a girer. Bugün kapalı. Ölçü bunu da kapsamalı.
 3. **Metin taraması olağan biçimi kaçırır** (`0030` dersi). Yerel değişkene alınan bir e-posta,
@@ -260,7 +281,7 @@ politika ve hata yalıtımı. Pano'ya ayrı bir toplama ucu yazılmaz.
   `0009` AC-31'in "yalnız `X.Contracts`" kuralına uyar.
 - Panelde `adminAccess.ts` `LEADS_VIEWS = {'leads', 'lead-detail'}` kümesini alır.
   `canAccess(role, 'leads')` = `role === 'manager' || role === 'sales_advisor'`. Tanınmayan rol
-  `false` alır.
+  `false` alır. Kümelerin düzeni D26'da.
 
 *Gerekçe:* bülten sayısı kişisel veri değil ama ticari bir bilgi. Ayrı ölçüt koymak "kutu görünür ama
 yarısı `403`" hâlini doğururdu.
@@ -371,14 +392,23 @@ işleyicisinde yazar (`Dealership` deseni). `VehicleCatalog`'un filtresi taşın
 kadar yalnız primitive'ler taşıyor (`docs/architecture.md` § 2).
 *Bedel:* dört yerde birer satır. Her biri bir Host testiyle ölçülür.
 
-**D10 — Hata biçimi.** Bu kartın uçlarında gövde ya da doğrulanan bir alan yok, yani `0029`'un `422`
-yolu **yok**. Dönebilecekler:
+**D10 — Hata biçimi.** Bu kartın uçlarında gövde ya da doğrulanan bir alan yok. Dönebilecekler:
 - `200`;
 - `401` (oturum yok);
 - `403` (rol);
-- `404` (detay, D5).
+- `404 lead.not_found` (detay, D5);
+- `422 lead.unknown_query_parameter` ve `422 newsletter.unknown_query_parameter` (D23).
 
-Bir gün filtre gelirse Leads'in tek alanlı biçimi (`errorCode` + `field`) kullanılır.
+Eşlemeler:
+- **`LeadProblems.From`:** `lead.not_found` → `404`, `lead.rate_limited` → `429`, geri kalan her kod
+  → `422`. `lead.unknown_query_parameter` bu varsayılana düşer.
+- **`NewsletterProblems.From`:** bugünkü `switch` değişmez; `newsletter.unknown_query_parameter`
+  varsayılan `422`'ye düşer.
+- İki kodun gövdesinde `field` ya da başka bir parametre **yok** (D23). Bu, `0029`'un tek alanlı
+  biçiminin (`errorCode` + `field`) bilinçli eksik hâlidir: alan adı istemciden gelen anahtardır.
+
+Bir gün filtre gelirse filtre değerinin hatası Leads'in tek alanlı biçimini (`errorCode` + `field`)
+kullanır.
 *Bedel:* yok.
 
 **D11 — Kişisel veri günlüğe girmez: çalışma anında işaret değeriyle ölçülür.** Bu kartın tek kapısı
@@ -387,9 +417,20 @@ referanslarını ölçer (AC-5, AC-6, AC-38). Yazılış biçimi olmadıkları i
 gerektirmezler.
 - **Ölçü:** Host testi işaret değerli bir talep bırakır. Ad, telefon, e-posta ve mesaj benzersiz
   işaretler taşır. Test sonra listeyi, Pano okumasını ve detayı okur; bir liste isteğine de işaretli,
-  tanınmayan bir sorgu parametresi koyar (`422` alır, D23). Bu sırada **bütün kategoriler** `Trace`
-  seviyesinde yakalanır: mesaj, şablon argümanları, kapsamlar ve istisna metni. Hiçbir kayıt
-  işaretlerden birini taşımaz.
+  tanınmayan bir sorgu parametresi koyar (`422` alır, D23). Yakalanan her kayıtta mesaj, şablon
+  argümanları, kapsamlar ve istisna metni aranır. Hiçbir kayıt işaretlerden birini taşımaz.
+- **Yakalayıcının seviyeleri** (QA 1 B2):
+  - **Üretim filtre kuralları korunur.** `appsettings.json` (`Microsoft.AspNetCore: Warning`) ve
+    `RequestLogSuppression` (`Microsoft.AspNetCore.Hosting.Diagnostics` her sağlayıcıda `Warning`,
+    `0029` AC-54) aynen çalışır. Test sağlayıcısı bu kurallardan muaf değildir.
+  - Üstüne `CarGallery.*` ve `Microsoft.EntityFrameworkCore` `Trace`'e açılır.
+  - `Microsoft.AspNetCore` `Information`'a açılır. Gerekçe: operatörün makul yükseltmesi
+    `Information`'dır; `Debug` sorun giderme seviyesidir.
+  - **Bilinçli istisna:** `Microsoft.AspNetCore.Routing.Matching.DfaMatcher`'ın `Debug` kaydı istek
+    yolunu yazar. Bu kartın panel yolları yalnız kimlik taşır (C11), kişisel veri taşımaz. Bu yüzden
+    yakalayıcı `Microsoft.AspNetCore`'u `Debug`'a açmaz. Not `docs/deploy.md`'ye girer (D19).
+  - "Bütün kategoriler `Trace`" tanımı bırakıldı. O tanım üretim kurallarını da ezerdi; S20'yi
+    anlamsızlaştırırdı.
 - **Pozitif kontrol** (`0030` dersi): aynı yakalayıcı D12'nin erişim satırını ve en az bir EF komut
   kaydını görür. Yakalayıcı kopuksa test kırmızı verir; boşta yeşil kalmaz.
 - **Sabotaj kataloğu** (Proje Yöneticisi şartı (d), 0030/0031 dersi): negatif kanıt aşağıdaki 20
@@ -404,12 +445,12 @@ gerektirmezler.
   | S3 | `logger.Log(LogLevel.Debug, "… {Name}", contact.FullName)` |
   | S4 | `logger.LogTrace("… {Message}", contact.Message)` |
   | S5 | kaynak üreticili `[LoggerMessage]` yöntemi, `string email` parametresiyle |
-  | S6 | kaynak üreticili `[LoggerMessage]` yöntemi, `ContactDetails contact` parametresiyle (`ToString`) |
+  | S6 | kaynak üreticili `[LoggerMessage]` yöntemi, `LeadAdminDetailDto detail` parametresiyle; DTO'nun ezmesi (D25) kaldırılmış |
   | S7 | `logger.BeginScope(new Dictionary<string, object> { ["phone"] = … })` |
   | S8 | `logger.BeginScope("{Email}", contact.Email)` |
   | S9 | dize enterpolasyonu: `logger.LogInformation($"… {contact.Email}")` |
   | S10 | takma ad: `var e = contact.Email; logger.LogInformation("{E}", e)` |
-  | S11 | `{Contact}` ile kayıt yapısının kendisi |
+  | S11 | `{Contact}` ile iletişim alt kaydı (`LeadAdminContactDto`); kaydın ezmesi kaldırılmış |
   | S12 | `{@Detail}` ile yanıt DTO'su |
   | S13 | anonim nesne: `new { contact.Message }` |
   | S14 | `LeadsDbContext`'te `EnableSensitiveDataLogging()` |
@@ -418,7 +459,7 @@ gerektirmezler.
   | S17 | arka planda yazım: talep olayının bildirim işleyicisi e-postayı günlüğe yazar; test dağıtımın bitmesini bekler |
   | S18 | `EventId`'nin adına değer: `new EventId(1, contact.Email)` |
   | S19 | önceden serileştirilmiş metin: `logger.LogInformation("{Body}", JsonSerializer.Serialize(dto))` |
-  | S20 | `Microsoft.AspNetCore.Hosting.Diagnostics` sabitlemesinin (`0029` AC-54) kaldırılması; test işaretli bir sorgu parametresiyle istek atar (D23) |
+  | S20 | `RequestLogSuppression`'ın kaldırılması; `Microsoft.AspNetCore` `Information`'da olduğu için istek günlüğü işaretli sorgu parametresini yazar (D23) |
 
   **Katalog en az 20 satırdır** (şart (d)). Sırası:
   1. bu spec'in S1–S20'si;
@@ -427,14 +468,15 @@ gerektirmezler.
 
   Kırmızı vermeyen her satır bir bulgudur: ölçü genişletilir, satır silinmez.
 
-- **Kayıt yapılarının metni:** `ContactDetails`, `LeadAdminListItemDto` ve `LeadAdminDetailDto`
-  `ToString()`'i kişisel değer basmaz. `PrintMembers` ezilir ya da `ToString` sabit bir metin döner.
-  Birim testiyle ölçülür (AC-44). Bu kuralın tek başına kapı olmaması bilinçli; asıl ölçü çalışma
-  anındaki işarettir.
+  S6 ve S11 iki kez koşar. Ezme yerindeyken aynı günlük çağrısı **yeşil** kalır; bu D25'in savunmasını
+  gösterir. Ezme kaldırılınca **kırmızı** verir; bu da çalışma anındaki ölçünün onu gördüğünü
+  gösterir.
+
+- **Kayıtların metni:** D25 ve onun kapısı.
 
 *Gerekçe:* `0009` AC-25'in metin taraması `Notifications`'ta kalır. Leads için metin taraması S6,
 S10, S11, S16 ve S19'u göremezdi (Tuzak 3).
-*Bedel:* Host testi biraz yavaş; Trace seviyesi bütün kategorileri açar.
+*Bedel:* Host testi biraz yavaş. `Microsoft.AspNetCore`'un `Debug` kayıtları ölçülmez (bilinçli istisna).
 
 **D12 — Erişim kaydı uygulama günlüğüne** (SS5 (b)).
 - Detay ucu, `200` döndüğünde bir kayıt yazar:
@@ -442,6 +484,9 @@ S10, S11, S16 ve S19'u göremezdi (Tuzak 3).
   - olay adı `lead.detail_viewed`;
   - yapılandırılmış alanlar yalnız `LeadId` ve `StaffId` (oturumun `NameIdentifier`'ı).
 - `404`, `403`, `401` ve liste isteği kayıt yazmaz.
+- **Yazılma yeri** (QA 1 B6): kayıt, başarılı yanıt nesnesi kurulduktan **sonra**, işleyicinin
+  dönüşünden hemen önce yazılır. Araç kimliği okuması (D6) ya da başka bir adım istisna atarsa
+  (`500`), kayıt yazılmaz. Böylece kayıt, gerçekten gösterilen bir talebi anlatır.
 - Kategori Leads'in endpoint sınıfıdır.
 
 *Gerekçe:* KVKK'nın teknik tedbirleri kişisel veriye erişimin izlenebilmesini ister. Bugün en ucuz,
@@ -469,7 +514,12 @@ değer taşımayan yol bu. Saklama süresi barındırmanın günlük ayarına ba
     (`0031` AC-62 deseni);
   - `403` → `admin-no-access` (D17);
   - `401` → `0031` D8'in oturum düştü yolu.
-- **Sayfalama:** araç listesinin bugünkü sayfalama bileşeni ve davranışı. Tek sayfada denetim basılmaz.
+- **Sayfalama:**
+  - "Önceki" / "Sonraki" düğmeleri ve sayfa göstergesi araç listesinin bugünkü bileşeniyle aynı;
+  - tek sayfada denetim basılmaz;
+  - sayfa değişince adres `replaceState` ile `?page=<n>` olur; adreste başka parametre olmaz (D23);
+    geçmiş büyümez;
+  - 1. sayfanın adresi `/admin/leads`'tir, `?page=1` taşımaz.
 - **320 px:** her satır alt alta bir karttır; yatay kaydırma yok.
 - **RTL:** `dir="rtl"`, Latin rakam (`intlLocale`).
 
@@ -550,7 +600,9 @@ Tip etiketleri vitrin kataloğundan okunur.
   - saklama süresinin sahip sorusu olduğu;
   - panelde anonimleştirme olmadığı ve gerekirse nasıl yapılacağı;
   - `lead.detail_viewed` satırlarının saklama süresi;
-  - `/api/admin/leads/{id}` erişim günlüğünde yalnız kimlik taşıdığı.
+  - `/api/admin/leads/{id}` erişim günlüğünde yalnız kimlik taşıdığı;
+  - "`Microsoft.AspNetCore` `Debug`'a açılırsa istek yolu günlüğe girer; panel yolları yalnız kimlik
+    taşır" (D11, QA 1 B2).
 - `docs/domain.md`: yeni terim yok.
 
 *Bedel:* yok.
@@ -608,6 +660,65 @@ bu bilerek istenen kırılmadır (AC-96).
 sözleşmede ölçülmek istiyor. Dar uç, kutunun ihtiyacını tam olarak tanımlar.
 *Bedel:* `Leads`'te bir uç ve bir sorgu daha. `0031` D16'nın "var olan uç" ilkesinden bilinçli
 ayrılış: var olan uç kişisel veri taşıyor.
+
+**D25 — Kişisel veri taşıyan kayıtların `ToString`'i "[gizli]" basar; bunu bir kapı ölçer** (QA 1 B1).
+- **Kural:** derleyicinin ürettiği `ToString()`'i bir dize üyesini basacak olan her kayıt (`record`,
+  `record struct`), `ToString()`'i ezer ve sabit `"<TürAdı> [gizli]"` döner. Kapsam `Leads` ve
+  `Leads.Contracts` derlemeleri.
+- **Bugün etkilenenler** (Context):
+  - `CaptureLeadRequest`, `CaptureLeadCommand`, `LeadNotificationDto`;
+  - bu kartın `LeadAdminListItemDto`, `LeadAdminDetailDto`, `LeadAdminContactDto`,
+    `LeadAdminRecentItemDto` kayıtları.
+- **`EmailAddress.ToString()`:** adresi döndürmeyi bırakır ve aynı sabit metni döner. Uygulama planı,
+  bu dönüşüme dayanan bir çağrı olmadığını derleyiciyle doğrular: ezme geçici olarak `Obsolete(error)`
+  işaretlenir ve derleme yeşil kalır.
+- **Kişisel olmayan dize** (para birimi kodu, model adı) taşıyan kayıt da kurala girer. Ad ya da tipe
+  bakarak ayırmak kapının olağan biçimi kaçırmasına yol açardı (0030 dersi).
+- **Kapı (çalışma anında, ad bağımsız):** bir mimari test iki derlemedeki her kayıt türünü yansımayla
+  bulur. Her birini başlatılmamış nesne olarak kurar ve bütün dize alanlarına benzersiz işaretler
+  yazar: `internal` ve özel destek alanları dâhil, iç içe kayıtların alanları da. Sonra `ToString()`'i
+  çağırır. Hiçbir sonuç işaret taşımaz. Kayıt türü, derleyicinin ürettiği `EqualityContract`
+  üyesinden tanınır.
+- **Pozitif kontrol:** kapı en az 7 kayıt türü bulur ve sayıyı raporlar. `LeadAdminDetailDto`'nun
+  ezmesi kaldırılınca kırmızı verir. `ContactDetails`'in bir üyesi `public` yapılınca kırmızı verir.
+- **Sabotaj kataloğu** (kapı olduğu için; en az 10 satır):
+
+  | # | Biçim |
+  |---|---|
+  | K1 | ezmenin silinmesi |
+  | K2 | `ToString() => base.ToString()` |
+  | K3 | `PrintMembers` ezilir ve e-postayı ekler |
+  | K4 | yeni, ezmesiz public konumsal kayıt; alan adı kişisel görünmüyor (`string? Note`) |
+  | K5 | ezmesiz iç içe kayıt (üst kayıt ezilmiş, alt kayıt ezilmemiş) |
+  | K6 | ezmesiz `record struct` |
+  | K7 | `internal` bir üyenin `public` yapılması (`ContactDetails.Email`) |
+  | K8 | ezme, işaretli alanı dize enterpolasyonuyla döndürür |
+  | K9 | `Leads.Contracts`'ta ezmesiz yeni kayıt |
+  | K10 | `init` özellikli (konumsal olmayan) public dize üyeli kayıt |
+
+  Kırmızı vermeyen satır bulgudur; tablo PR'dadır (AC-108).
+
+*Gerekçe:* QA 1 `ContactDetails`'in bugün basmadığını ölçtü. Asıl açık konumsal kayıtlardı ve
+üçü bugün açık. Kural ad değil davranış ölçtüğü için yeni kayıtları da kendiliğinden kapsar.
+*Bedel:* var olan üç kayıt ve `EmailAddress` bu kartta değişir. Hata ayıklarken kaydın içeriği
+`ToString`'de görünmez.
+
+**D26 — `canAccess` kapalı başlar; her görünüm açık bir kümededir** (QA 1 B5).
+- `canAccess`'in varsayılanı `false` olur.
+- `AdminView` birleşimi bir `ADMIN_VIEWS` dizisinden (`as const`) türetilir. Her görünüm dört kümeden
+  **tam birindedir**:
+  - `AUTHENTICATED_VIEWS`: her rol (tanınmayan rol dâhil);
+  - `MANAGER_VIEWS`;
+  - `CONTENT_VIEWS`;
+  - `LEADS_VIEWS`.
+- Bugün varsayılana düşen yedi görünüm `AUTHENTICATED_VIEWS`'e yazılır: `dashboard`, `password`,
+  `vehicles`, `vehicle-new`, `vehicle-edit`, `vehicle-media`, `two-factor`. Davranış değişmez.
+- Bir vitest `ADMIN_VIEWS`'in her değerinin tam bir kümede olduğunu ölçer. Kümesi olmayan ya da iki
+  kümede olan görünümde test kırılır.
+
+*Gerekçe:* Tuzak 4'ün kökü varsayılanın açık olmasıydı. Kapalı varsayılan, yeni ekranı unutmayı
+"herkese açık" değil "kimseye açık değil" yapar ve ilk testte görünür.
+*Bedel:* yeni her görünüm bir kümeye yazılmak zorunda.
 
 ---
 
@@ -681,6 +792,8 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 | `Pano.test.tsx:345` `0031/AC-34` döngüsü | her kutunun ucu `401` alınca gezinme | yeni kutunun iki ucu var | eşlemeye `dashboard-leads` iki satırla girer (iki uç ayrı ayrı) | `0032/AC-81` |
 | `Pano.test.tsx:310` `YUKLEYEN_GORUNUMLER` | yükleme yapan her ekranın `401` yolu | iki yeni ekran | `/admin/leads` ve `/admin/leads/l1` eklenir | `0032/AC-61` e2e'si yok; `401` yolu `0031` e2e'siyle aynı yardımcıdan geçer |
 | `Pano.test.tsx:630` `0031/AC-61, AC-60` (genişleme) | `[...KUTULAR, test-kutusu]` sırası | `KUTULAR` dört | gövde değişmez, `KUTULAR` dört olduğu için geçer | — |
+| `frontend/src/shared/lib/adminAccess.ts` `canAccess` varsayılanı (testi yok; `Pano.test.tsx:238` `0031/AC-11` ve `:206` `0031/AC-9` `auditor` dolaylı ölçüyor) | kümede olmayan görünüm her role **açık** | D26: kapalı başlar | yedi görünüm `AUTHENTICATED_VIEWS`'te; `0031/AC-9` ve `AC-11` değişmeden geçer; yeni `0032/AC-110–112` | `pano.spec.ts:121` `0031/AC-15` değişmez |
+| `CaptureLeadRequest`, `CaptureLeadCommand`, `LeadNotificationDto`, `EmailAddress` `ToString()` (testi yok) | derleyicinin ya da elle yazılmış metni kişisel veriyi basar | D25 | `"<TürAdı> [gizli]"`; `0032/AC-106` | — |
 | `frontend/src/app/admin/IcerikPaneli.test.tsx:160` `0017/AC-111` | İçerik Editörünün gezinmesi `['Pano', 'İki adımlı doğrulama', 'Araçlar']` | **değişmez**: editör "Talepler"i görmez | aynı; `0032/AC-49`'un kanıtı | `0032/AC-86` |
 | `tests/Architecture.Tests/IzinMetniMimariTests.cs:156` `0019/AC-55` | Leads satırı = `[Content, VehicleCatalog, VehicleReference]` (sabit) ve koddaki referanslar | `Leads.csproj` → `Identity.Contracts` (D2) | sabit liste `Identity`'yi de taşır; harita satırı D19 ile güncellenir; DisplayName değişmez | — (mimari) |
 | `tests/Host.Tests/YonetimYuzeyiKorumasiTests.cs:21` `0006/AC-23` | `/api/admin` altındaki her uç oturumsuz `401` | **değişmez**: dört yeni uç kendiliğinden taranır | aynı; `0032/AC-1`'in genel kanıtı | — |
@@ -767,9 +880,11 @@ Talepte müşterinin adı, telefonu ve e-postası var.
   kırmızı verir. Sonuçlar PR'da tablodadır.
 - **AC-42.** Başarılı her detay isteği tam bir `lead.detail_viewed` kaydı yazar: seviye
   `Information`, `LeadId` talebin, `StaffId` isteyenin kimliği.
-- **AC-43.** `404`, `403` ve liste isteği `lead.detail_viewed` kaydı yazmaz.
-- **AC-44.** İşaret değerli `ContactDetails`, `LeadAdminListItemDto` ve `LeadAdminDetailDto`
-  nesnelerinin `ToString()`'i işaretleri içermez.
+- **AC-43.** Şu istekler `lead.detail_viewed` kaydı yazmaz:
+  - `404`, `403` ve liste isteği;
+  - araç kimliği okuması istisna attığı için `500` dönen detay isteği (D12).
+- **AC-44.** İşaret değerli `ContactDetails`'in `ToString()`'i işaretleri içermez. Pozitif kontrol:
+  `Email` üyesi `public` yapılınca test kırmızı verir.
 
 ### Panel rotası ve gezinme (D13)
 
@@ -860,8 +975,12 @@ Talepte müşterinin adı, telefonu ve e-postası var.
 - **AC-89.** `docs/architecture.md` § 1'de Leads satırı `Identity`'yi gösterir ve `0019/AC-55`
   yeşildir. Notifications satırı da `Identity`'yi gösterir.
 - **AC-90.** § 7 Karar Defteri'nde `0032`'li "Panelde talep okuma yüzeyi" satırı vardır.
-- **AC-91.** `docs/deploy.md` § 5'te "Talepler — KVKK" maddesi vardır. Madde saklama süresini,
-  anonimleştirmenin panelde olmadığını ve `lead.detail_viewed` kayıtlarının saklanmasını anar.
+- **AC-91.** `docs/deploy.md` § 5'te "Talepler — KVKK" maddesi vardır. Madde şunları anar:
+  - saklama süresi;
+  - anonimleştirmenin panelde olmadığı;
+  - `lead.detail_viewed` kayıtlarının saklanması;
+  - "`Microsoft.AspNetCore` `Debug`'a açılırsa istek yolu günlüğe girer; panel yolları yalnız kimlik
+    taşır" notu.
 - **AC-92.** İlk paket main'e göre en çok +48 B (gzip) büyür.
 - **AC-93.** `leads` ve `notifications` şemalarında yeni migration yoktur.
 
@@ -899,6 +1018,27 @@ Talepte müşterinin adı, telefonu ve e-postası var.
     taşımaz (D11'in yakalayıcısı).
   - Kestrel'li Host'ta `/api/admin/leads/%00x` `400` döner, `500` dönmez ve yanıt gövdesi `x`'i
     içermez (`0029` AC-67).
+
+### CLARIFY (QA 1, 2026-11-30)
+
+- **AC-106.** *(B1)* `Leads` ve `Leads.Contracts`'taki her kayıt türü, bütün dize alanlarına
+  işaret yazılmış hâlde (iç içe kayıtlar ve `internal` alanlar dâhil) `ToString()`'te işaret
+  taşımaz. `CaptureLeadRequest`, `CaptureLeadCommand`, `LeadNotificationDto` ve bu kartın dört DTO'su
+  `"<TürAdı> [gizli]"` döner. `EmailAddress.ToString()` adresi döndürmez.
+- **AC-107.** *(B1)* Pozitif kontrol: kapı en az 7 kayıt türü bulur. `LeadAdminDetailDto`'nun ezmesi
+  kaldırılınca kırmızı verir.
+- **AC-108.** *(B1)* PR'da D25'in K1–K10 sabotaj tablosu vardır ve her satır kırmızıdır.
+- **AC-109.** *(B2)* D11'in yakalayıcısında:
+  - `Microsoft.AspNetCore.Hosting.Diagnostics` kategorisinden kayıt yoktur;
+  - `Microsoft.AspNetCore` altından en az bir `Information` kaydı ve `CarGallery.*` altından en az
+    bir kayıt vardır;
+  - `Microsoft.AspNetCore` altından `Debug` kaydı yoktur.
+- **AC-110.** *(B5)* `canAccess` hiçbir kümede olmayan bir görünüm adı için her rolde `false` döner.
+- **AC-111.** *(B5)* `ADMIN_VIEWS`'in her değeri dört kümeden tam birindedir. Kümesi olmayan bir
+  görünüm eklenince test kırmızı verir.
+- **AC-112.** *(B5)* `dashboard`, `password`, `vehicles`, `vehicle-new`, `vehicle-edit`,
+  `vehicle-media` ve `two-factor` için `canAccess` `manager`, `sales_advisor`, `content_editor` ve
+  `auditor` rollerinde `true` döner.
 
 ---
 
