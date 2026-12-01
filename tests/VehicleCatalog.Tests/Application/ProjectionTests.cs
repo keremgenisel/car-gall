@@ -2,6 +2,7 @@ using CarGallery.BuildingBlocks;
 using CarGallery.Modules.VehicleCatalog.Application.Projection;
 using CarGallery.Modules.VehicleCatalog.Domain;
 using CarGallery.Modules.VehicleCatalog.Infrastructure.ReadModel;
+using CarGallery.Modules.VehicleCatalog.Tests.Integration;
 
 namespace CarGallery.Modules.VehicleCatalog.Tests.Application;
 
@@ -10,7 +11,7 @@ public sealed class ProjectionTests
     private static readonly DateTimeOffset Yayin = new(2026, 3, 1, 9, 0, 0, TimeSpan.Zero);
 
     private static readonly ListingSlug Slug =
-        ListingSlug.Create("Toyota Corolla", 2019, new ListingId(Guid.CreateVersion7())).Value;
+        TestIlanAdresi.Olustur(2019, new ListingId(Guid.CreateVersion7())).Value;
 
     private static readonly Dictionary<string, string> SubeAdlari = new()
     {
@@ -116,6 +117,6 @@ public sealed class ProjectionTests
     /// değişikliğini testin gövdesine taşımamak için var.
     /// </summary>
     private static ListingSlug Adres(Listing listing) =>
-        ListingSlug.Create("Toyota Corolla", 2020, listing.Id).Value;
+        TestIlanAdresi.Olustur(2020, listing.Id).Value;
 
 }

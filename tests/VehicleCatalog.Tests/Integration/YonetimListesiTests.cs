@@ -464,6 +464,6 @@ public sealed class YonetimListesiTests(ShowcaseDatabase database)
     /// değişikliğini testin gövdesine taşımamak için var.
     /// </summary>
     private static ListingSlug Adres(Listing listing) =>
-        ListingSlug.Create("Toyota Corolla", 2020, listing.Id).Value;
+        TestIlanAdresi.Olustur(2020, listing.Id).Value;
 
 }

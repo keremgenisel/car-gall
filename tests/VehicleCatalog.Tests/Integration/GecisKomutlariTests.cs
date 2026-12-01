@@ -232,7 +232,7 @@ public sealed class GecisKomutlariTests(ShowcaseDatabase database)
         Guid aracId,
         ListingAction eylem,
         FakeMediaAssetQueries medya,
-        string kanonikAd = "Toyota Corolla")
+        string? kanonikAd = null)
     {
         await using VehicleCatalogDbContext context = database.CreateContext();
 

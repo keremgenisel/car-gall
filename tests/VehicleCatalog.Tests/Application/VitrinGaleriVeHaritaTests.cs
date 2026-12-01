@@ -506,7 +506,7 @@ public sealed class VitrinGaleriVeHaritaTests(ShowcaseDatabase database)
                     OptionalFieldValue.OfAmount(Money.Create(9_900m, "TRY", 2).Value));
             }
 
-            ListingSlug adres = ListingSlug.Create("Toyota Corolla", arac.ModelYear, ilan.Id).Value;
+            ListingSlug adres = TestIlanAdresi.Olustur(arac.ModelYear, ilan.Id).Value;
             Assert.True(ilan.Publish(adres, new FixedClock(Simdi)).IsSuccess);
             await KatalogYazicilari.Yansitma(context, medya).ProjectAsync(arac, ilan, read: null, CancellationToken.None);
             await context.SaveChangesAsync();

@@ -131,7 +131,7 @@ public sealed class OneCikarmaKomutuTests(ShowcaseDatabase database)
         Listing ilan = Listing.CreateDraft(arac.Id, Listing.NormalWeight);
 
         Assert.True(ilan.Publish(
-            ListingSlug.Create("Toyota Corolla", arac.ModelYear, ilan.Id).Value,
+            TestIlanAdresi.Olustur(arac.ModelYear, ilan.Id).Value,
             new FixedClock(Kayit)).IsSuccess);
 
         await using VehicleCatalogDbContext context = database.CreateContext();

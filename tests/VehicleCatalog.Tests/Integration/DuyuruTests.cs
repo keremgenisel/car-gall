@@ -88,7 +88,8 @@ public sealed class DuyuruTests(ShowcaseDatabase database)
         Guid varlik = medya.Ekle(MediaProcessingStatus.Ready);
         Guid aracId = await AracEkleAsync(varlik);
 
-        await UygulaAsync(aracId, ListingAction.Publish, medya);
+        // Adı ölçen test adı açıkça verir (`0034` D5).
+        await UygulaAsync(aracId, ListingAction.Publish, medya, kanonikAd: "Toyota Corolla");
 
         OutboxMessage mesaj = await TekMesajAsync();
         JsonElement govde = JsonDocument.Parse(mesaj.Payload).RootElement;
@@ -230,7 +231,8 @@ public sealed class DuyuruTests(ShowcaseDatabase database)
         ListingAction eylem,
         FakeMediaAssetQueries medya,
         bool basariBekle = true,
-        DateTimeOffset? an = null)
+        DateTimeOffset? an = null,
+        string? kanonikAd = null)
     {
         await using VehicleCatalogDbContext context = database.CreateContext();
 
@@ -241,7 +243,7 @@ public sealed class DuyuruTests(ShowcaseDatabase database)
             KatalogYazicilari.Birim(context, saat),
             KatalogYazicilari.Yansitma(context, medya),
             medya,
-            new FakeModelNameResolver(),
+            new FakeModelNameResolver(kanonikAd),
             InvariantGuardOptions<VehicleCatalogDbContext>.Default,
             saat);
 

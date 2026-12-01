@@ -214,7 +214,8 @@ public sealed class VitrinVeAdresTests(ShowcaseDatabase database)
 
         Assert.Null(await AdresAsync(aracId));
 
-        await UygulaAsync(aracId, ListingAction.Publish, medya, IlkYayin);
+        // Adı ölçen test adı açıkça verir (`0034` D5).
+        await UygulaAsync(aracId, ListingAction.Publish, medya, IlkYayin, kanonikAd: "Toyota Corolla");
 
         string? adres = await AdresAsync(aracId);
 
@@ -304,7 +305,8 @@ public sealed class VitrinVeAdresTests(ShowcaseDatabase database)
         Guid aracId,
         ListingAction eylem,
         FakeMediaAssetQueries medya,
-        DateTimeOffset an)
+        DateTimeOffset an,
+        string? kanonikAd = null)
     {
         await using VehicleCatalogDbContext context = database.CreateContext();
 
@@ -315,7 +317,7 @@ public sealed class VitrinVeAdresTests(ShowcaseDatabase database)
             KatalogYazicilari.Birim(context, saat),
             KatalogYazicilari.Yansitma(context, medya),
             medya,
-            new FakeModelNameResolver(),
+            new FakeModelNameResolver(kanonikAd),
             InvariantGuardOptions<VehicleCatalogDbContext>.Default,
             saat);
 
