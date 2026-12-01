@@ -223,6 +223,8 @@ haber vermeye devam eder. Burada adı, ölçülen oranı ve tanısıyla durur; k
 | Test | Oran (yük altında, 150 tekrar × tur) | Tanı | Kart |
 |---|---|---|---|
 | `ComparePage.test.tsx` — "frontend-003 QA 2 BULGU-5: … çözülünce odak o sütunun model bağlantısına" | `0034` öncesi 4/600; `0034`'ten sonra 1/600, 3/450, 1/300 | Kırmızıda BMW bağlantısı basılı, `compare-loading` yok, odak `<body>`'de. `useRetryFocus`'un etkisi satır içi `scope`/`fallback` işlevlerine bağlı; her render'da yeniden koşuyor. Yük altında bir render sırası `pending`'i odaklamadan boşaltıyor ya da odaklanan bağlantı yeniden bağlanıyor. `0034` testin yarışını (çözücü istek yapılmadan çağrılıyordu) kapattı; kalan mekanizma ürün kodunda (`0034` C1 gereği orada düzeltilmedi). İlk CI görülmesi: run 46605652511. | ürün kartı açıldı: "useRetryFocus odak kaybı" (FavoritesPage de kapsamda; ilk adım tarayıcıda yeniden üretim) |
+| `Pano.test.tsx` — "0031/AC-11: her rol için bir kutu yalnız, kaydındaki ekran o role açıksa görünür …" | **aday, ölçülmedi** — `0034` QA 2'nin yük altındaki koşusunda 1/11 | Tanı yok: tekrar ölçüsü yapılmadı. Bu satır gözlemi kaydeder; ölçü ve tanı ayrı kartta. | — |
+| `Talepler.test.tsx` — "0033/AC-43: 409 → görünüm kapanır, detay yeniden okunur, \"zaten silinmiş\" notu" | **aday, ölçülmedi** — `0034` QA 2'nin yük altındaki koşusunda 1/11 | Tanı yok: tekrar ölçüsü yapılmadı. Bu satır gözlemi kaydeder; ölçü ve tanı ayrı kartta. | — |
 
 ### CI kapıları — frontend
 
