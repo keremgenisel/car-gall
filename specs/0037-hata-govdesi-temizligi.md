@@ -1,0 +1,454 @@
+# 0037 — Hata gövdesi temizliği: ayrılmış üyeler, istemci anahtarı, renk ↔ başlık sırası
+
+| | |
+|---|---|
+| **Durum** | Taslak |
+| **Sahip** | Analist (ajan) |
+| **Onaylayan** | Takım Yöneticisi |
+| **Modül(ler)** | `BuildingBlocks` (yeni `ProblemBody`; `TextRule.FieldKey`/`KeyOr` kalkar) · sekiz problem yazıcısı (`Identity`, `Leads`, `Content`, `VehicleReference`, `VehicleCatalog`, `Dealership`, `Notifications`, `Media`) · anahtar yansıtan sekiz site (`VehicleReference`, `Dealership` ×3, `Content` ×2, `VehicleCatalog` ×2, `Media`) · `Host.Tests`, `Architecture.Tests`, modül test projeleri · `docs/conventions.md` § 5 |
+| **Bağımlı spec'ler** | `0036` (#170; AC-10 gövde eşi), `0035` (matris 04/20.04 satırı, AC-24/25 işaret yöntemi, BULGU-5), `0029` (QA 2 BULGU-4: `IsCleanKey`; D5, D10, AC-41), `0024` (AC-16), `0025` (AC-18, AC-70), `0012a` (AC-14), `0022` (dil süzgeci) |
+| **Karar bekliyor** | Proje Yöneticisi: D1–D8. Sahibe soru yok. |
+
+> **Kaynak:** Proje Yöneticisi kararı (2026-12-01): `0036`'nın madde 3'ü ayrı kart. Kaynağı `0035` QA 2 BULGU-5
+> (önceden var). Ölçüm `0036`'nın sondasında yapıldı (`3d2e993`, geçici Host.Tests, commit edilmedi). Panel
+> ölçümü bu kartta, `5519656` üzerinde kod okumasıyla yapıldı. Sıra: `0036` → **`0037`** → useRetryFocus →
+> hero font CLS → bakım. Sözleşme kırığı yüzünden acil, ama `0036`'nın önüne geçmez.
+>
+> **PM şartları (bölünme kararında):**
+> - Problem yazıcısında istemciden gelen parametre ayrılmış üyeleri (`type`/`title`/`status`/`detail`/
+>   `instance`/`errorCode`/`traceId`) asla ezmez. Sekiz yazıcının hepsi, tek düzeltme ya da kapıyla;
+>   her yazıcıya sabotaj eşi → D1, D2, AC-1–AC-4.
+> - Yansıtma: anahtarı sınırlamak/biçimlendirmek mi, hiç yansıtmamak mı? Panel `field`/`locale`'den ne
+>   kullanıyor, ölç; denetim karakteri asla ham dönmez → D3, § Context "Panel ne kullanıyor", AC-5–AC-9.
+> - Renk ↔ başlık tek sıra → D4, AC-10–AC-11.
+> - `0035` matrisinin 04. satırı burada değişir ve "Bilerek değişecek eski testler"de → T1.
+> - `0036` O2 (yeri olmayan alanın hatası basılmıyor) bu kartın "panel ne kullanıyor" ölçüsüne girdi → X3.
+
+---
+
+## Intent
+
+Panelin her ekranı sunucudan gelen hatayı aynı biçimde okuyor: bir hata kodu, bir durum ve hangi alanın
+yanlış olduğu. Bugün bir ekranda bu biçim bozulabiliyor. İstemci dil kodu olarak "status" gönderirse
+yanıtın durum alanı bir yazıya dönüşüyor, "errorCode" gönderirse hata kodunun kendisi değişiyor. Başka
+yerlerde istemcinin uydurduğu bir anahtar, uzunluğu ne olursa olsun, yanıtta aynen geri dönüyor; araç
+renginde görünmez denetim karakterleri bile geri dönüyor. Aynı yanlış girdi rengin ve başlığın
+alanlarında farklı sırayla denetlendiği için farklı hata alıyor. Bu kart hata yanıtının biçimini
+istemciden korur: yanıt yalnız sunucunun tanıdığı adları taşır ve aynı türden alanlar aynı sırayla
+denetlenir. Panelin bugün gösterdiği hiçbir şey değişmez; ölçüldü.
+
+---
+
+## Requirements
+
+- **R1.** Bütün problem yanıtlarında ayrılmış üyeler (`type`, `title`, `status`, `detail`, `instance`,
+  `errorCode`, `traceId`) yalnız yazıcının kendi değerini taşır. Bir hata parametresi bu adlardan birini
+  taşırsa parametre yanıta **yazılmaz**.
+- **R2.** Hata yanıtı (`field`, `fields` listesi, alan başına anahtar ve `locale` parametresi) istemciden
+  gelen bir **anahtarı** (dil kodu, gün, sosyal platform, opsiyonel alan anahtarı) yalnız anahtar
+  sunucunun **tanıdığı kümenin** üyesiyse taşır:
+  - etkin diller;
+  - yedi gün kodu;
+  - bilinen sosyal platformlar;
+  - alan defteri.
+
+  Kümede olmayan anahtar yerine alanın **temel adı** yazılır (`displayNames`, `name`, `address`,
+  `displayName`, `socialLinks`, `openingHours`, `locales`, `optionalValues`). `locale` parametresi o zaman
+  hiç yazılmaz. Hata kodu değişmez.
+- **R3.** Aynı temel ada düşen birden çok tanınmayan anahtar listede **tek** girdi olur (ilk hatanın kodu).
+- **R4.** Araç rengi ve ilan başlığı/açıklaması aynı sırayla denetlenir: girdiler gövde sırasıyla. Bir girdi
+  içinde sıra dil → metin kuralı → uzunluk. Renkte bundan sonra "en az bir dolu değer" denetlenir.
+- **R5.** `docs/conventions.md` § 5 R1 ve R2'yi kural olarak taşır.
+
+---
+
+## Constraints
+
+### Uyulması zorunlu
+
+- **C1.** Hata kodları ve HTTP durumları değişmez. Değişen yalnız R2'nin alan anahtarı ve R4'ün sırası.
+- **C2.** Panel değişmez (`frontend/` diff boş). Ölçüldü: panel tanınmayan anahtarı hiçbir yerde
+  kullanmıyor (§ Context).
+- **C3.** Tanınan anahtarın yanıtı değişmez. `displayNames.en`, `name.tr`, `socialLinks.instagram`,
+  `openingHours.monday`, `tr.title`, `damage_record_amount` ve renkte `locale: tr` bugünkü gibi döner
+  (var eşleri, AC-7).
+- **C4.** Bağlama hatasının gövdesi (`BindingErrorHandler`, `0029` D8–D10) ve sabit gövdeli kapılar
+  (kimlik kapıları, hız sınırları) değişmez. Parametre yazmıyorlar (D2 listesi).
+- **C5.** Migration yok.
+- **C6.** `0036`'nın AC-10'u (gövde eşi) yeşil kalır. O ölçü yanıtı VAR eşiyle karşılaştırıyor ve R2'den
+  bağımsızdır.
+
+### KAPSAM DIŞI
+
+- **X1.** Renk uzunluk hatasına `locale` parametresi eklemek. Bugün `vehicle.text_too_long` renkte
+  `field=color` taşıyor, `locale` taşımıyor; başlıkta taşıyor. *Neden:* yeni parametre, panelin
+  `errorKeyFor`'unu (`VehicleEditPage.tsx:227-232`) etkiler. Ayrı karar.
+- **X2.** Hata gövdesini `ProblemDetails` tipine taşımak ya da `title`/`detail` eklemek. *Neden:* `0006`
+  ve `CatalogProblems` yorumu (`VehicleAdminEndpoints.cs:510-512`) bilerek yazmıyor.
+- **X3.** `0036` O2: ekranda yeri olmayan alanın hatası hiçbir yerde basılmıyor. Bu kart onu
+  **düzeltmez**: R2'nin temel adı da (`name`, `locales`, `socialLinks`) ekranda işlenmiyor, tanınmayan
+  anahtarla aynı. *Neden:* panel değişikliği; PM'in açacağı panel formları kartı (O1, O3 ile). Bu kartın
+  ölçümü o karta girdi olarak yazıldı (§ Context, son satır).
+- **X4.** Günlükte istemci anahtarı. Bugün komutlar anahtarı günlüğe yazmıyor (`0035` AC-25 yöntemi). AC-8
+  bunu korur, yeni bir günlük kuralı eklemez.
+
+---
+
+## Context
+
+### Ölçüm (`3d2e993`, gerçek istek; `0036` sondası)
+
+**Ayrılmış üye ezilmesi.** Sayfa kaydetme (`PUT /api/admin/content/pages/{id}`), dil kodu = ad:
+
+| Dil kodu | Yanıt |
+|---|---|
+| `status` | `{"type":"about:blank","status":"content.locale_not_enabled","errorCode":"content.validation_failed","fields":"status"}` |
+| `type` | `"type":"content.locale_not_enabled"` |
+| `errorCode` | `"errorCode":"content.locale_not_enabled"` (`validation_failed` kayboldu) |
+| `traceId`, `title` | o adla bir üye eklendi |
+| `fields` | `"fields":"fields"`. `FieldErrors.ToError` sözlük başlatıcısı aynı anahtarı ezdi (`FieldErrors.cs`) |
+
+Aynı sonuç SSS kaydetme, sayfa yayınla ve `PUT /home`'da (`status`). Neden: Content `fields` anahtarını
+**öneksiz** dil kodu olarak yazıyor (`TextRule.KeyOr(locale, "locales")`, `ContentCommands.cs:351`, `:373`,
+`:473`; `HomeTextCommands.cs:82`). Yazıcı da parametreleri ayrılmış üyelerden **sonra** yazıyor
+(`ContentEndpoints.cs:203-213`).
+
+**Sekiz yazıcı, aynı desen** (`body[parameter.Key] = parameter.Value;`, ayrılmış üyelerden sonra):
+
+| Yazıcı | Yer |
+|---|---|
+| `IdentityProblems.From` | `IdentityProblems.cs:25-66` |
+| `LeadProblems.From` | `LeadProblems.cs:25-48` |
+| `ContentProblems.From` | `ContentEndpoints.cs:191-215` |
+| `ReferenceProblems.From` | `ReferenceAdminEndpoints.cs:110-132` |
+| `CatalogProblems.From` | `VehicleAdminEndpoints.cs:514-560` |
+| `DealershipProblems.From` | `DealershipAdminEndpoints.cs:223-249` |
+| `NewsletterProblems.From` | `NewsletterProblems.cs:22-43` |
+| `MediaProblems.From` | `MediaProblems.cs:20-50` |
+
+İstemciden bugün yalnız Content ulaşılabilir; öbürlerinin anahtarları önekli (`name.<dil>`) ya da sabit.
+`"about:blank"` yazan öbür yedi yer sabit gövde yazıyor, parametre yazmıyor (D2 listesi).
+
+**Yansıtma** (temiz ama tanınmayan anahtar; `TextRule.IsCleanKey` uzunluk sınırı koymuyor):
+
+| Site | Yer | Örnek yanıt |
+|---|---|---|
+| Marka/model görünen ad | `ReferenceCommands.cs:47` (`FieldKey`) | `field=displayNames.ISARET0036DIL`; 300 `k` aynen |
+| Şube ad/adres, galeri görünen ad | `DealershipLocales.cs:33` (`FieldKey`) | `"name.ISARET0036DIL":"dealership.locale_not_enabled"` |
+| Galeri sosyal hesap | `Gallery.cs:194` (`FieldKey`) | `"socialLinks.ISARET0036AG":"gallery.social_platform_unknown"` |
+| Şube çalışma saatleri | `OpeningHours.cs:74` (`FieldKey`) | `"openingHours.ISARET0036GUN":"opening_hours.unknown_day"` |
+| Sayfa, SSS, yayın, ana sayfa | `ContentCommands.cs:351`, `:373`, `:473`; `HomeTextCommands.cs:82` (`KeyOr`) | `"ISARET0036DIL":"content.locale_not_enabled"`; 300 `k` aynen |
+| Araç opsiyonel alan | `UpdateVehicleCommand.cs:316` (`KeyOr`) | `field=isaret0036alan`; 300 `k` aynen |
+| **Araç rengi (düzenleme ve kayıt)** | `VehicleWriteRules.cs:45-50` (`LocalizedError(..., code)`, **temizlenmeden**) | `"locale":"ISARET\u0001"` (denetim karakteri ham); 300 `k` aynen |
+| Medya alt metni | `SetAltTextCommand.cs:47-51` (`KeyOr`) | `"locale":"ISARET0036DIL"` |
+
+**Renk ↔ başlık sırası** (`VehicleWriteRules.cs:42-66` ↔ `:258-292`):
+- Renk: bütün değerlere metin kuralı → bütün değerlere uzunluk → dil → "en az bir dolu".
+- Başlık/açıklama: önce bütün dillerin etkinliği, sonra girdi başına metin → uzunluk.
+
+| Gövde | Renk | Başlık |
+|---|---|---|
+| `{ISARET: "B\u0000"}` | `text.invalid_characters` `locale=ISARET` | `vehicle.locale_not_enabled` |
+| `{en: 300 k, tr: "B\u0000"}` | `text.invalid_characters` `locale=tr` | `vehicle.text_too_long` `locale=en` |
+
+### Panel ne kullanıyor (`5519656`, kod okuma; PM şartı)
+
+| Ekran | Okunan | Yer | Tanınmayan anahtarla |
+|---|---|---|---|
+| Marka/model | `field` → `setErrors({[field]: …})`; yalnız `canonicalName` ve **etkin dillerin** `displayNames.<dil>`'i basılır | `referenceForm.ts:38-39`, `BrandEditPage.tsx:131`, `:191`, `DisplayNameFields.tsx:32`, `ModelSection.tsx:204`, `:230` | eşleşen alan yok, hiçbir yerde basılmaz (O2) |
+| Şube, galeri | `fields` listesi → alan başına; basılan anahtarlar `name.<etkin dil>`, `address.<…>`, `displayName.<etkin dil>`, `socialLinks.<bilinen platform>`, `openingHours.<gün>` | `dealershipForm.ts:15-23`, `BranchEditPage.tsx:309`, `GalleryProfilePage.tsx:259`, `:296`, `OpeningHoursFieldset.tsx:64`, `:145` | basılmaz (O2) |
+| Sayfa, SSS, ana sayfa | `fields` → `<etkin dil>.<alan>` | `contentErrors.ts:9-17`, `ContentEditPage.tsx:161-166` | basılmaz, şerit de yok (O2) |
+| Araç düzenleme | `field` ve `parameters.locale`; hata yalnız `field` ve `locale` eşleşen girdide basılır; işaretlenemeyen alan genel şeride düşer | `VehicleEditPage.tsx:164-165`, `:227-232`, `:239-258`, `:556` | renk: `locale=ISARET` hiçbir dil girdisine eşleşmez, `color` işaretlenebilir olduğu için şerit de yok → **kaybolur**. Opsiyonel: `field=isaret…` işaretlenemez → genel şerit |
+| Araç kaydı | `field` | `VehicleFormPage.tsx:155`, `:190`, `:222` | aynı |
+| Medya alt metni | yalnız `errorCode` | `MediaAssetCard.tsx:82-89` | `locale` okunmaz |
+| Personel, talep formu | `field` (sabit adlar) | `AddStaffForm.tsx:53-66`, `LeadForm.tsx:88-91` | istemci anahtarı yansıtmıyor |
+
+**Sonuç:** panel istemci anahtarını yalnız **tanıdığı** bir alana eşleştirmek için kullanıyor; tanınmayan
+anahtarın hiçbir kullanımı yok. R2'nin temel adı da bugünkü tanınmayan anahtar gibi basılmaz (X3). Araç
+renginde temel ad + `locale`'siz yanıt bugünkünden **iyi**: `locale` yoksa `errorKeyFor` hatayı renk
+girdilerinde gösterir (`:230`, `submission.locale === null`). *Panel formları kartına girdi:* üç form
+ailesi (marka/model, şube/galeri, içerik) eşleşmeyen alan hatasını sessizce düşürüyor; araç formu
+`markable` kümesiyle şeride düşürüyor (`VehicleEditPage.tsx:234-258`, `0035`'te ölçüldü). Desen hazır.
+
+### `TextRule.FieldKey` / `KeyOr` (`0029` QA 2 BULGU-4)
+
+`TextRule.cs:194-206`. `0029` "yasak karakter kendi hata yanıtıyla geri dönmez" sorununu **biçimle**
+çözdü (temiz anahtar yansır). Kalan iki boşluk ölçüldü: uzunluk ve ayrılmış ad. R2 biçim yerine
+**üyelik** kullanır.
+
+---
+
+## Verilen kararlar
+
+**D1 — Tek gövde kurucusu: `BuildingBlocks/Errors/ProblemBody`.** Modüller ayrı derlemeler olduğu için
+`public static`: `Dictionary<string, object?> ProblemBody.Create(int status, Error error)`.
+- Parametreler önce yazılır, ayrılmış üyeler **en son** yazılır.
+- `ProblemBody.Reserved` kümesindeki (`type`, `title`, `status`, `detail`, `instance`, `errorCode`,
+  `traceId`; sıradan karşılaştırma) adlı parametre hiç yazılmaz.
+- Sekiz yazıcı durum eşlemesini kendinde tutar. Gövdeyi `ProblemBody.Create` ile kurar ve bugünkü
+  `TypedResults.Json(…, "application/problem+json", status)` çağrısıyla döner.
+- `BuildingBlocks` ASP.NET'e bağlanmaz: dönüş BCL tipi.
+- *Gerekçe:* PM şartı "tek düzeltme". Sekiz kopya, sekiz ayrı unutma fırsatı.
+- *Bedel:* ayrılmış adlı parametre **sessizce düşer**. D3'ten sonra istemci anahtarı parametre adına giremez;
+  bir gün kod kendisi böyle bir parametre üretirse düşer, `500` olmaz. Bilerek seçildi: istemci girdisiyle
+  tetiklenebilecek bir yolu `500`'e çevirmek, kırığı başka bir kırığa çevirirdi. AC-1 düşmeyi ölçer.
+
+**D2 — Kapı: sabit dosya listesi, Roslyn.** Architecture testi `src/` altında `"about:blank"` dize sabitini
+taşıyan **her** `.cs` dosyasını bulur ve sınıflar:
+- **Yazıcılar** (sabit liste, sekiz dosya; § Context tablosu): `ProblemBody.Create(` çağrısı vardır.
+  `Parameters` üzerinde `foreach` yoktur. Sabit olmayan dizinli öğe ataması (`body[x] = …`) yoktur.
+- **Sabit gövdeler** (sabit liste, yedi dosya): `BindingErrorHandler.cs`, `LoginRateLimitPolicy.cs`,
+  `PasswordChangeGate.cs`, `TwoFactorSetupGate.cs`, `CrossOriginGuard.cs`, `LeadRateLimitPolicy.cs`,
+  `NewsletterRateLimitPolicy.cs`. Öğe ataması yalnız dize sabiti dizinle yapılır (`body["field"] = field`
+  serbest).
+- `ProblemBody.cs`'in kendisi.
+
+İki listede de olmayan bir dosya `"about:blank"` yazarsa kırmızı ("yeni yazıcı listeye eklenir"). Listedeki
+dosya yoksa kırmızı.
+- *Gerekçe:* yeni bir modül yazıcısı kopyalayarak doğar; kapı onu doğduğu anda yakalar.
+- *Bedel (bilinen sınırlar, baştan):* `"about:blank"`'ı sabitten (`const`) okuyan ya da gövdeyi başka bir
+  sözlük adıyla kurup kopyalayan yazıcı görülmez. **Sayılan liste bitmez (PM kuralı):** CLARIFY'da bir
+  genişletme turu. Sonra kaçırılan biçim bu Bedel'e yazılır, yalnız yanlış kırmızı düzeltilir.
+
+**D3 — Yansıtma: tanınan kümenin üyesi değilse hiç yansıtma (sınırlama değil).** R2.
+- Her site kendi kümesini kullanır:
+  - etkin diller: `ReferenceLocales`, `DealershipLocales.Enabled`, `ContentLocaleOptions`, araç
+    `locales`, `MediaOptions.EnabledLocales`;
+  - `OpeningHours.Days`;
+  - `SocialPlatform.Find`;
+  - `VehicleFieldDefinitions.TryGet`.
+- `TextRule.FieldKey` ve `TextRule.KeyOr` silinir. Çağrılan yer kalmaz ve derleme kalanı bulur.
+- Tanınan kümede olan anahtar bugünkü gibi yazılır (C3).
+- *Neden sınırlama değil:* sınırlama (ör. dil `^[a-z]{2,3}$`, öbür anahtar `^[A-Za-z][A-Za-z0-9_]{0,31}$`)
+  ayrılmış adları ve denetim karakterini de keserdi. `0024` AC-16 (`socialLinks.myspace`) ve `0025` AC-18
+  (`openingHours.funday`) de korunurdu. Ama:
+  - (i) panelin tanınmayan anahtarla yapacağı hiçbir şey yok (ölçüldü);
+  - (ii) sınırlı biçim yine istemcinin seçtiği bir adı yanıta koyar, bu da her yeni sitede yeniden
+    düşünülecek bir karar olur;
+  - (iii) PM `0035` 04. satırının (`yok_alan`) değişeceğini öngördü, sınırlama onu değiştirmezdi.
+- *Bedel:* bilinçli eski kararlar değişir: `0024` AC-16, `0025` AC-18/AC-70, `0012a` AC-14'ün `locale`
+  ayrıntısı, `0029` BULGU-4 testinin bir yarısı (T1). API'yi elle kullanan bir geliştirici hangi anahtarın
+  yanlış olduğunu yanıttan okuyamaz, kendi gövdesinden okur.
+
+**D4 — Renk ve ilan metni tek doğrulayıcıdan geçer.** `VehicleWriteRules`'ta girdi başına bir yerelleştirilmiş
+metin denetimi kalır (bugünkü `BuildListingText`'in döngüsü):
+- dil etkin değil → `vehicle.locale_not_enabled`, `field`, `locale` yok;
+- metin kuralı → `field` + `locale`;
+- uzunluk → bugünkü parametrelerle (renkte `locale` yok, X1).
+
+`ValidateColor` bu döngüyü çağırır ve sonra "en az bir dolu"yu denetler. Düzenleme ve kayıt aynı yolu
+kullanır (bugün de ortak).
+- *Gerekçe:* R4. Rengin ham anahtar sızıntısı da burada kapanır: `locale` parametresine yalnız etkin dil
+  ulaşır.
+- *Bedel:* bir dilde yasak karakter, öbüründe uzunluk olan renkte dönen hata değişebilir (gövde sırası).
+  Panel tek dilde gösterir; bir gidiş-dönüş.
+
+**D5 — Ölçü: işaretli matris + var eşleri + günlük.** Yeni `tests/Host.Tests/HataGovdesiTests.cs`.
+- Her site için ayırt edici işaretli anahtar gönderilir (`ISARET0037…`, büyük harf; temiz; bir de 300
+  karakter ve `\u0001`'li biçim).
+- Yanıt gövdesinde ve isteğin `TraceId`'li günlük kayıtlarında işaret yoktur. `0035`'in `IsaretVar`'ı
+  (`AracYazmaSirasiTests.cs:346`, `internal static`) çağrılır.
+- Var eşleri aynı sınıfta. Ayrılmış ad satırları sekiz adla.
+- *Gerekçe:* `0035` AC-24/25 yöntemi; işaret aramasının kendi denetimi (16–32 onaltılık koşu) orada var.
+- *Bedel:* yeni bir site matrise eklenmezse görülmez. Yapısal kapı yok (D3'ün kümesi siteye özgü);
+  § 5 kuralı yazarı uyarır.
+
+**D6 — Yazıcı başına test (sabotaj eşi).** Her modülün test projesinde bir birim testi: `XProblems.From(Error)`
+ayrılmış adlı yedi parametreyle çağrılır.
+- `type` = `about:blank`, `status` = yazıcının eşlediği tamsayı, `errorCode` = kod;
+- `title`/`detail`/`instance`/`traceId` yok;
+- ayrılmış olmayan parametre (`field`) yazılmış.
+
+Sekiz test, sekiz proje (`InternalsVisibleTo` hepsinde var).
+- *Gerekçe:* PM şartı. Kapı (D2) yapıyı, test davranışı ölçer.
+- *Bedel:* yok.
+
+**D7 — `docs/conventions.md` § 5.** "Hata sözleşmesi"ne iki madde: (1) ayrılmış üyeler (R1);
+(2) istemci anahtarı yalnız tanınan kümenin üyesiyse, yoksa temel ad (R2, R3). `0029`'un "Metin kuralı"
+maddesindeki "hata, modülün bugünkü alan biçimiyle döner" cümlesinin yanına `0037`'ye atıf.
+
+**D8 — Matris 04/20.04 ve öbür eski testler bu kartta güncellenir (T1).** Değişen yalnız beklenen `field`.
+Satırın kendisi, kodu ve durumu aynı.
+
+---
+
+## Sahibe sorular
+
+Yok. D3 eski spec kararlarını (`0024` AC-16, `0025` AC-18) değiştiriyor. Bunlar ürün metni değil, hata
+yanıtının alan anahtarı; panelde görünmüyorlar (ölçüldü). PM'in yetkisinde.
+
+---
+
+## Bilerek değişecek eski testler
+
+| # | Test | Bugün | Sonra | Neden |
+|---|---|---|---|---|
+| T1 | `Host.Tests/AracYazmaSirasiTests.cs:60` (satır 04) ve `:78` (20.04) | `field` = `yok_alan` | `optionalValues` | D3 |
+| T2 | `Dealership.Tests/Domain/CalismaProgramiTests.cs:66-79` (`0025` AC-18, AC-70) | `openingHours.funday`, `openingHours.Monday` | tek `openingHours` (R3) | D3 |
+| T3 | `Host.Tests/CalismaSaatleriZinciriTests.cs:170-181` | aynı | aynı | D3 |
+| T4 | `Dealership.Tests/Domain/SosyalHesapTests.cs:114-120` (`0024` AC-16) | `socialLinks.myspace` | `socialLinks` | D3 |
+| T5 | `Host.Tests/SosyalHesapZinciriTests.cs:208-213` | aynı | aynı | D3 |
+| T6 | `Content.Tests/Integration/AnaSayfaMetinleriTests.cs:244` | alan `ar` | `locales` | D3 |
+| T7 | `Media.Tests/Integration/AltMetniUcuTests.cs:66-80` (`0012a` AC-14) | `locale` = gönderilen kod | `locale` parametresi yok | D3 |
+| T8 | `VehicleReference.Tests/MarkaYonetimiTests.cs:239` | `displayNames.de` | `displayNames` | D3 |
+| T9 | `Dealership.Tests/Domain/MetinKuraliTests.cs:184-192` | `FieldKey`/`KeyOr` | silinir; yerine D1'in `ProblemBody` testi (AC-1) ve AC-5'in satırları | D3 |
+
+**Değişmeyen (ölçüldü):** `PanelDogrulamaTests.cs:206-227` (`0029` BULGU-4) sonucu aynı (`name`,
+`optionalValues`). `AracKaydiTests.cs:158-183`, `AracDuzenlemeTests.cs:262-276` ve `PanelDogrulamaTests.cs:453-499`
+tek hatalı ya da etkin dilli, sonuçları aynı. Uygulamada yeşil kalmayan başka bir test çıkarsa bu listenin
+eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
+
+---
+
+## Acceptance Criteria
+
+**Ayrılmış üyeler (D1, D2, D6)**
+
+- **AC-1.** `ProblemBody.Create` birim testleri (`BuildingBlocks` testleri `Shared` altında ya da
+  `Architecture.Tests` yanında; DEV seçer, PR'a yazar):
+  - yedi ayrılmış adın her biri parametre olarak verildiğinde yanıtta yazıcının değeri ya da (`title`,
+    `detail`, `instance`, `traceId` için) üye yok;
+  - `status` tamsayı;
+  - ayrılmış olmayan parametreler yazılmış;
+  - parametresiz hata yalnız üç üye taşır.
+- **AC-2.** D6: sekiz yazıcının her biri için birer test, sekiz test projesinde. `XProblems.From`'a
+  `status`, `type` ve `errorCode` adlı parametreler + `field` verilir. Yanıtta `status` yazıcının
+  tamsayısı, `type` = `about:blank`, `errorCode` = hatanın kodu, `field` = verilen değer.
+- **AC-3.** Gerçek istek: sayfa kaydetme, SSS kaydetme, sayfa yayınlama ve `PUT /home`'da dil kodu sırayla
+  `status`, `type`, `errorCode`, `fields`, `traceId`, `title`, `detail`, `instance` olan her istek `422`
+  döner. Gövde: `status` = 422 (tamsayı), `type` = `about:blank`, `errorCode` =
+  `content.validation_failed`, `fields` = `locales` (yayınlamada `locale`) ve o anahtar =
+  `content.locale_not_enabled`. Gövdenin üyeleri yalnız bu beşidir.
+- **AC-4.** D2 kapısı: listedeki sekiz yazıcıda `ProblemBody.Create(` çağrısı var, `Parameters` üzerinde
+  `foreach` yok. Listedeki yedi sabit gövdede yalnız sabit dizinli öğe ataması. Listede olmayan,
+  `"about:blank"` taşıyan dosya yok. Listedeki her dosya var. *Var eşi:* aynı tarayıcı bugünkü `main`'in
+  sekiz yazıcısında `foreach` bulur (testin kendi kontrol satırı, kaynak metin sabitiyle).
+
+**Yansıtma (D3, D5)**
+
+- **AC-5.** İşaretli matris. Her satırda işaretli anahtar `422` döner; kod bugünküyle aynı; `field`/alan
+  anahtarı **temel ad**; işaret gövdede yok:
+  - marka (ekle, düzenle), model (ekle, düzenle) görünen ad → `field=displayNames`;
+  - şube açma/düzenleme `names` ve `addresses` → `fields=name` / `address`;
+  - galeri görünen ad → `displayName`;
+  - galeri sosyal hesap → `socialLinks`;
+  - şube çalışma saati günü → `openingHours`;
+  - sayfa, SSS, ana sayfa → `locales`; sayfa ve SSS yayınla/geri çek → `locale` (bugünkü temel adlar,
+    `ContentCommands.cs:351`, `:373`);
+  - araç düzenleme opsiyonel anahtar → `field=optionalValues`;
+  - araç düzenleme ve kayıt rengi → `vehicle.locale_not_enabled` `field=color`, `locale` yok;
+  - medya alt metni → `media.locale_not_enabled`, `locale` yok.
+  - dil kümesi olan her sitede (marka/model, şube, galeri görünen ad, içerik, renk, medya) işarete ek
+    olarak biçimi geçerli ama etkin olmayan `de` da gönderilir; sonuç aynı (temel ad, `de` gövdede yok).
+- **AC-6.** AC-5'in her sitesi aynı sonucu iki biçimle daha verir: 300 karakterlik anahtar (`k`) ve `\u0001`
+  içeren anahtar. Yanıt gövdesinde U+0000–U+001F ve U+007F–U+009F aralığından karakter yoktur: ne ham ne de
+  JSON kaçışı olarak (`\u0000`–`\u001f`, `\u007f`–`\u009f`).
+- **AC-7.** *Var eşleri (C3).*
+  - Marka `displayNames.en` 300 karakter → `display_name_too_long` `displayNames.en`.
+  - Şube `names.tr` boş → `name.tr`.
+  - Galeri `socialLinks.instagram` geçersiz adres → `socialLinks.instagram`.
+  - `openingHours.monday` geçersiz saat → bugünkü `openingHours.monday…` anahtarı (gün öneki korunur).
+  - Sayfa `tr` başlık NUL → `tr.title`.
+  - Araç opsiyonel `damage_record_amount` `abc` → `field=damage_record_amount`.
+  - Araç rengi `tr` NUL → `field=color` `locale=tr`.
+  - Medya `tr` sınırı aşan metin → `media.alt_text_too_long` `locale=tr`.
+- **AC-8.** AC-5 satırlarının her birinde isteğin `TraceId`'li günlük kayıtları ≥ 1'dir ve hiçbirinde işaret
+  yoktur (`GizlilikYakalayicisi`, `0035` AC-25 yöntemi).
+- **AC-9.** R3: şube `names`'te iki tanınmayan dil → `fields=name` (tek girdi). Çalışma saatlerinde iki
+  tanınmayan gün → tek `openingHours` girdisi, kod `opening_hours.unknown_day`. Sosyal hesapta iki
+  tanınmayan platform → tek `socialLinks`.
+
+**Renk ↔ başlık (D4)**
+
+- **AC-10.** Araç düzenleme ve kayıtta, renk:
+  - `{ISARET0037RENK: "B\u0000"}` → `vehicle.locale_not_enabled` `field=color`;
+  - `{en: 300 k, tr: "B\u0000"}` → `vehicle.text_too_long` `field=color`;
+  - `{tr: "B\u0000", en: 300 k}` → `text.invalid_characters` `field=color` `locale=tr`;
+  - `{tr: "   "}` → `vehicle.core_field_missing` `field=color` (dolu değer yok, bugünkü gibi).
+- **AC-11.** Aynı üç gövde ilan başlığında: `vehicle.locale_not_enabled` `listingTitle`;
+  `vehicle.text_too_long` `listingTitle` `locale=en`; `text.invalid_characters` `listingTitle` `locale=tr`.
+  AC-10 ile AC-11'in kodları satır satır aynıdır.
+- **AC-12.** `0035`'in `AracYazmaSirasiTests`'i T1 dışında değişmeden yeşil kalır (renk satırı 10 ve 20.10:
+  `{tr: "\u0000"}` bugünkü gibi `text.invalid_characters` `color`).
+
+**Belge ve sınır**
+
+- **AC-13.** `docs/conventions.md` § 5'te iki yeni madde vardır (D7). QA 2 okur.
+- **AC-14.** Uygulama PR'ında `tests/` altında değişen eski testler yalnız T1–T9 dosyalarıdır; yeni dosyalar
+  serbest. Ölçü: `git diff --name-status origin/main...HEAD -- tests/`, `M` satırları T listesinin
+  dosyalarıyla karşılaştırılır.
+- **AC-15.** `frontend/` değişmez (`git diff --quiet origin/main...HEAD -- frontend/`). Panelin vitest
+  takımı yeşil.
+- **AC-16.** `0036`'nın Host testleri (AC-10'un gövde eşi dahil) yeşil kalır. `0036` henüz main'de değilse
+  bu satır onun merge'ünden sonra koşturulur ve PR'a yazılır.
+
+### Sabotaj kataloğu
+
+Her biçim geçici commit'te uygulanır, `git diff` ile doğrulanır ve kırmızı beklenir. Var eşleri (AC-7,
+AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
+
+| # | Sabotaj | Kırmızıya döndürmesi gereken |
+|---|---|---|
+| S1 | `ProblemBody.Create` ayrılmış üyeleri önce, parametreleri sonra yazar | AC-1, AC-3 |
+| S2 | `Reserved` kümesinden `traceId` çıkar | AC-1, AC-3 (`traceId` satırı) |
+| S3 | `Reserved` büyük/küçük harf duyarsız yapılır ve `Status` parametresi düşer | AC-1 (ayrılmış olmayan `Status` yazılmalı) |
+| S4–S11 | Sekiz yazıcının her biri, tek tek, eski `foreach` gövdesine döndürülür | o yazıcının AC-2 testi ve AC-4 |
+| S12 | Yeni bir modül yazıcısı listeye eklenmeden `"about:blank"` yazar (geçici dosya) | AC-4 |
+| S13 | Sabit gövdeli bir kapıya `body[key] = value` (değişken dizin) eklenir | AC-4 |
+| S14 | Content'te dil hatası yeniden çıplak dil koduyla yazılır | AC-3, AC-5 |
+| S15 | `DealershipLocales.Filter` tanınmayan dili yeniden `name.<kod>` yazar | AC-5, AC-9 |
+| S16 | `OpeningHours` tanınmayan günü yeniden `openingHours.<gün>` yazar | AC-5, AC-9 |
+| S17 | `Gallery` tanınmayan platformu yeniden `socialLinks.<kod>` yazar | AC-5, AC-9 |
+| S18 | Opsiyonel alan tanınmayan anahtarı yeniden `field`'a yazar | AC-5, T1 satırı |
+| S19 | Renkte dil denetimi yeniden metin kuralından sonra | AC-10 (ilk satır), AC-5 (renk `locale`), AC-6 (`\u0001` ham) |
+| S20 | Renk bütün değerlere önce uzunluk bakar | AC-10 (ikinci/üçüncü satır), AC-11 karşılaştırması |
+| S21 | Medya tanınmayan dilde `locale` parametresini yazmayı sürdürür | AC-5 (medya satırı) |
+| S22 | Tanınan küme "etkin diller" yerine "biçimi geçerli dil" (`Locale.Create`) olur | AC-5'in `de` satırları (marka, içerik, medya): biçimi geçerli ama etkin olmayan dil yansır |
+| S23 | Temel ad yerine boş dize | AC-5, AC-9 |
+| S24 | Günlüğe `LogWarning("Bilinmeyen anahtar {Anahtar}", kod)` eklenir | AC-8 |
+| S25 | Var eşini kıran aşırı düzeltme: tanınan dil de temel ada düşer | AC-7 (S25 var eşlerini kırmızıya çevirmeli; bu satır yanlış düzeltmeyi yakalar) |
+| S26 | İşaret araması gövde yerine yalnız `field` üyesine bakar | AC-5'in kontrol satırı: işaret `fields` listesinde ya da alan anahtarında da aranır, testin kendi pozitif kontrolü (işaretli sabit metin) |
+
+### Ölçülemeyen (bilerek)
+
+- `ProblemBody`'nin `instance` ve `detail` için davranışı gerçek istekle ölçülemez: bugün hiçbir site o
+  adla parametre üretmiyor ve D3'ten sonra istemci üretemez. AC-1 ve AC-2 birim düzeyinde ölçer.
+
+---
+
+## Definition of Done
+
+- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
+      Sabotaj kataloğu komutuyla ve sonucuyla yazıldı.
+- [ ] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C2, AC-15).
+- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi ve D6'nın sekiz testi dahil.
+- [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; AC-4 kapısı dahil.
+- [ ] <!-- DoD:T5 --> Yeni migration **yok** (C5).
+- [ ] <!-- DoD:T6 --> Çeviri anahtarı **yok**: hata kodları değişmiyor (C1).
+- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok**.
+- [ ] <!-- DoD:T8 --> Mimari karar **yok**; `docs/conventions.md` § 5 D7 ile güncellendi.
+- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
+- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+      testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
+      bunun yerine geçmez.
+- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı.
+- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
+- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
+      ve spec `specs/done/` klasörüne taşındı.
+
+---
+
+## SCORECARD
+
+| Ölçüt | Değer | Not |
+|---|---|---|
+| **Kriterler önce `main`'de miydi?** | | |
+| **Kriter sayısı: önce → bugün** | → | |
+| **Spec revizyon sayısı** | | |
+| **Düzeltme turu sayısı** | | |
+| **Dış bulgu (gerçek/gürültü)** | / | |
+| **Uygulama içi bulgu** | | |
+| **Regresyon sayısı** | | |
+| **Kaçan hata** | izleniyor | |
+
+**Bu spec'ten çıkarılan ders:**
