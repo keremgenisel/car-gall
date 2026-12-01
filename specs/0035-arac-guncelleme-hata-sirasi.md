@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak |
+| **Durum** | Onaylandı (2026-12-01 — Proje Yöneticisi kararı, dört ek şartla) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleCatalog` (araç düzenleme, araç kaydı, araç medyası komutları; `Vehicle` agregatının iki doğrulayıcısı dışa açılır) · `Identity` (rol kodu, iki satır) · `Host.Tests`, `VehicleCatalog.Tests`, `Identity.Tests` · bir vitest sahtesi · `docs/conventions.md` § 5 |
 | **Bağımlı spec'ler** | `0010a` (AC-5), `0010b` (AC-4, AC-5, AC-8, AC-9, AC-11, AC-12), `0012a` (AC-8, AC-9), `0016a` (AC-13, AC-15), `0008` (AC-10), `0020` (D14), `0021` (D23), `0029` (B7/P4, D5), `0030` (D6), `0034` (SS1, X1) |
-| **Karar bekliyor** | Proje Yöneticisi: D1–D9. Özellikle **D7** (öbür modüller bu kartta mı, `0036`'da mı) ve **D6** (rol hatası bu kartta mı). Sahibe soru **yok**. |
+| **Karar bekliyor** | yok — D1–D9 Proje Yöneticisi kararı (2026-12-01); D7 → `0036`, D6 bu kartta; şartlar (a)–(d) AC-24–AC-31'de. Sahibe soru yok. |
 
 > **Kaynak:** sahip kararı (2026-12-01), `0034` SS1 (a): `0034`'ün 10. adayı ayrı küçük bir hata
 > kartına gider. Aday `0029` PR #148'den geldi. Proje Yöneticisi iki iş istedi. Birincisi bütün
@@ -16,6 +16,21 @@
 > yapıldı. Host'un tamamı (`WebApplicationFactory`, PostgreSQL 17 konteyneri) ve oturum açmış bir
 > Yönetici kullanıldı. 61 istek gönderildi. Ölçüm testi geçiciydi ve commit edilmedi; sonuç tablosu
 > § Context'te.
+>
+> **Onay (Proje Yöneticisi kararı, 2026-12-01):** D1–D9 onaylandı.
+> - **D7:** ayrı kart `0036`. § 5'te altı uç ölçülen bugünkü sırasıyla ve "`0036`'da kapanır" notuyla
+>   bilinen istisna olarak listelenir. Gövde ↔ sürüm sorusu `0036`'ya gider.
+> - **D6:** bu kartta kalır. Var olan personele `404 staff_not_found` yanıltıcı bir yanıttır, gerçek
+>   bir kusur.
+> - **Şartlar:**
+>   - (a) `422` gövdesi ve günlük reddedilen değeri yansıtmaz → AC-24, AC-25.
+>   - (b) "komut sayısı 0" ölçüsünün aynı düzenekte ">0" var eşi → AC-26.
+>   - (c) birden çok bellek içi hatada sonuç belirlenimli ve yazılı → R9, AC-27, AC-28.
+>   - (d) `identity.invalid_role`'da panelin ne gösterdiği ve arayüzden ulaşılabilirlik → AC-29–AC-31.
+> - *(c) için not:* bu uçların gövdesinde `errors[]` listesi yok. `CatalogProblems` ve `IdentityProblems`
+>   tek `errorCode` + `field` döndürüyor ve komutlar ilk hatada duruyor (`d22ebb9`). Bu yüzden şart
+>   "listenin sırası" olarak değil, "hangi tek hatanın döndüğü yazılı kural sırasıyla belirlenir"
+>   olarak yazıldı (R9). Liste döndüren biçime geçmek davranış değişikliği olur ve kapsam dışıdır (X6).
 
 ---
 
@@ -70,6 +85,16 @@ değiştirmez.
   bugünkü gibi genel hata satırında gösterir.
 - **R7.** Hata kodları, alan adları ve yanıt gövdesinin biçimi değişmez. Değişen yalnız aynı istekte
   iki hata olduğunda hangisinin döndüğüdür. Tek istisna R6'nın yeni kodudur.
+- **R9.** *(Şart (c).)* Yanıt **tek** hata taşır. Birden çok bellek içi hata varsa dönen hata şu
+  sırayla belirlenir; bu sıra `docs/conventions.md` § 5'e değil, bu spec'e ve komutun yorumuna yazılır:
+  - **Düzenleme:** renk → tip kodu biçimi (kasa, yakıt, vites, çekiş, donanım) → fiyat → ilan başlığı →
+    ilan açıklaması → eksik km → eksik yıl → eksi km → yıl aralığı → boş şube → boş model → opsiyonel
+    değerler.
+  - **Opsiyonel değerlerde** gövdedeki dizi sırası geçerlidir. İlk bozuk girdinin hatası döner. Girdi
+    içinde sıra: defter → biçim (harita/tip) → ayrıştırma → metin kuralı.
+  - **Kayıt:** şase → renk → tip kodu biçimi → fiyat → eksi km → yıl aralığı → boş şube → boş model.
+  - **Eksi km ile yıl aralığı** arasındaki sıra `Vehicle.ValidateCore`'un bugünkü sırasıdır (önce km,
+    `Vehicle.cs:234-241`); D2 onu değiştirmez.
 - **R8.** Sıra kuralı `docs/conventions.md` § 5'e yazılır. Kuralı bugün tutmayan uçlar orada adıyla
   "bilinen istisna" olarak listelenir (D7, D8).
 
@@ -109,6 +134,9 @@ değiştirmez.
 - **X4.** Toplu eylem, durum geçişleri ve satışı geri alma. *Neden:* ölçüldü ve kurala zaten
   uyuyorlar. Toplu eylemde rota kimliği yok. Geçişlerde gövde yok. Satışı geri alma gerekçeyi ve hedef
   durumu aracı okumadan önce denetliyor: var olmayan araç ve boş gerekçe birlikte gelince `422`.
+- **X6.** *(Şart (c).)* Birden çok hatayı liste olarak döndürmek. *Neden:* araç ve kimlik uçları
+  bugün tek hata döndürüyor. Liste biçimi istemci sözleşmesini değiştirir; bu kartın konusu yalnız
+  sıradır.
 - **X5.** Personel parola sıfırlama, ikinci adım sıfırlama, alan ayarı, alternatif metin, galeri
   logosu ve talep silme. *Neden:* tarandı ve kurala zaten uyuyorlar (§ Context).
 
@@ -320,8 +348,13 @@ bir satır gerekmez. İki çağrı yeri (`StaffCommands.cs:75`, `:134`) `field: 
   ölçeğinde iki satır. Bu sınıf (yanlış kod + yanlış durum) `0030` D6.2'nin `field_setting.not_found`
   satırında görülen kusurun tersi.
 - *Bedel:* kod sözleşmesine yeni bir kod. Panel dışında istemci yok.
-- **PM seçeneği:** ayrı bir karta ayrılabilir. Önerilen: bu kartta kalsın. Kart küçük kalıyor (+2
-  satır, +3 AC) ve ayrı kart PR/CI/QA turunu ikiye katlar.
+- **PM kararı (2026-12-01):** bu kartta kalır.
+- *(Şart (d).)* **Arayüzden ulaşılabilirlik:** iki ekran da rolü bir `<select>`'ten gönderiyor. Seçenekler
+  `STAFF_ROLES`'tan geliyor (`frontend/src/shared/api/types.ts:109`: `manager`, `sales_advisor`,
+  `content_editor`); serbest metin yok (`StaffRowActions.tsx:217-227`, `AddStaffForm.tsx:112-113`). Bu
+  liste sunucunun `StaffRoleCode` kümesine (`StaffRoleCode.cs:14-18`) eşit. Yani bugünkü arayüz
+  tanınmayan rolü **gönderemez**. Kod yalnız elle kurulmuş bir istekle ya da iki listenin ayrışmasıyla
+  doğar. İkincisini AC-30 kapatır. Panel kodu yine de karşılar ve genel mesajı gösterir (AC-22, AC-31).
 
 **D7 — Öbür modüller (X1) ayrı kart `0036`.** Marka, model, şube, galeri, sayfa ve SSS uçları bu
 kartta değişmez. Bu karttaki `docs/conventions.md` maddesi onları "bilinen istisna" diye adıyla
@@ -334,8 +367,7 @@ listeler (D8). `0036`'nın tohumu § Context'teki ikinci tablodur ve sürüm sı
   - Bunun yanında henüz kimsenin cevaplamadığı sürüm sırası sorusu var (§ Context).
   - Araç uçlarında sürüm yok, soru doğmuyor.
 - *Bedel:* kural altı uçta bir kart daha tutmayacak ve `conventions.md` bunu açıkça yazacak.
-- **PM seçeneği (b):** altı uç bu karta alınır. O zaman sürüm sırası için bir D eklenir (önerim: gövde
-  → 404 → 409, `0030` ile aynı). Tahmini ek iş: altı komut ve yaklaşık +12 AC.
+- **PM kararı (2026-12-01):** `0036`. Gövde ↔ sürüm sorusu `0036`'ya gider.
 
 **D8 — Kural `docs/conventions.md` § 5'e yazılır.** Yeni madde (yaklaşık 8 satır):
 
@@ -345,8 +377,16 @@ listeler (D8). `0036`'nın tohumu § Context'teki ikinci tablodur ve sürüm sı
   3. hedefin varlığı (`404`);
   4. hedefe ya da veritabanına bağlı hatalar (`409`/`422`).
 - Aynı istekte iki hata varsa yanıt önce geleni taşır.
-- Bilinen istisnalar adıyla yazılır: X1'in altı ucu → `0036`. Sürüm taşıyan uçta gövde ↔ sürüm sırası
-  `0036`'ya kadar uca özgüdür; alan ayarı gövdeyi öne alır.
+- **Bilinen istisnalar** (PM şartı): altı uç adıyla ve § Context'te ölçülen bugünkü sırasıyla yazılır,
+  her biri "`0036`'da kapanır" notuyla:
+  - `PUT /reference/brands/{id}`: 404 → 409 → 422;
+  - `PUT /reference/models/{id}`: 404 → 422 `brandId` → 409 → 422;
+  - `POST /reference/brands/{id}/models`: 404 → 422;
+  - `PUT /branches/{id}`: 404 → 409 → 409 kapalı → 422;
+  - `PUT /gallery`: 404 → 409 → 422;
+  - `PUT /content/pages/{id}` ve `PUT /content/faq/{id}`: 404 → 409 → 422.
+
+  Gövde ↔ sürüm sırası `0036`'ya kadar uca özgüdür; alan ayarı gövdeyi öne alır (`0030` D6).
 
 `0030`'un alan ayarı maddesi değişmez; bu kuralın örneğidir.
 
@@ -471,8 +511,68 @@ ile çıkarıldı (`d22ebb9`). e2e'de eşleşme yok.
 
 **Belge (D8)**
 
-- **AC-23.** `docs/conventions.md` § 5'te sıra maddesi var. Madde dört adımı, "iki hatada önce gelen"
-  kuralını ve X1'in altı ucunu "bilinen istisna (`0036`)" olarak adıyla taşır.
+- **AC-23.** `docs/conventions.md` § 5'te sıra maddesi var. Madde dört adımı ve "iki hatada önce gelen"
+  kuralını taşır. D8'in yedi rotasını (altı uç ailesi) bugünkü ölçülen sırası ve "`0036`'da kapanır" notuyla adıyla
+  listeler. Ölçü: maddedeki her rota § Context'in ikinci tablosunda var ve sıraları aynı.
+
+**Yansıtma yok (şart (a))**
+
+- **AC-24.** Ayırt edici işaret değerleri `422` gövdesinde **bulunmaz**. Gövde yalnız `type`, `status`,
+  `errorCode` ve kodun yapısal parametrelerini (`field`, `locale`, `parts`) taşır. Ölçülen istekler ve
+  işaretler:
+  - düzenleme, var olmayan araç: tramer `"735291"` (işaret `735291`);
+  - aynısı renk `"ISARET0035RENK "` ile;
+  - ilan başlığı `"ISARET0035BASLIK"` ile;
+  - var olan araçta şase `"ISARET0035SASE01"` (`vin_immutable`);
+  - kayıtta yıl 1800 ve şase `"ISARET0035KAYIT1"`;
+  - rol `"isaret0035rol"`.
+
+  Hiçbirinin gövdesinde işaret yoktur.
+- **AC-25.** Aynı isteklerin günlük kayıtlarında (`GizlilikYakalayicisi`, isteğin `TraceId`'siyle
+  süzülür; ileti, şablon değerleri ve kapsamlar dahil) işaret **bulunmaz**. *Var eşi:* her istek için
+  süzülen kayıt sayısı ≥ 1'dir; yakalayıcı o isteği gerçekten görüyor. İkinci var eşi: işaret istek
+  gövdesinde gerçekten gönderildi; düzenek gönderilen baytları ölçer.
+
+**Sayacın var eşi (şart (b))**
+
+- **AC-26.** AC-8 ile **aynı düzenekte** (aynı yakalayıcı, aynı `TraceId` süzgeci, aynı şema kümesi)
+  veritabanına bağlı bir red sayılır ve sonuç > 0'dır. İki red sayılır:
+  - var olan araç + şase değişik → `vin_immutable`; `vehicle_catalog` > 0 (aracın okunması);
+  - var olan araç + bilinmeyen model → `reference_not_found`; `vehicle_reference` > 0.
+
+  AC-8'in sıfırları ancak bu iki satır aynı koşuda > 0 iken kabul edilir. Test ikisini aynı `[Fact]`
+  içinde sırayla ölçer.
+
+**Belirlenimli tek hata (şart (c), R9)**
+
+- **AC-27.** İki bellek içi hata matrisi (var olmayan araç kimliğiyle; her satırda tam `errorCode` ve
+  `field`). Her satırda dönen hata R9 sırasında önce gelendir:
+  - renk NUL + km −1 → `text.invalid_characters` `color`;
+  - fiyat geçersiz + yıl 1800 → `vehicle.invalid_price` `price`;
+  - km −1 + yıl 1800 → `vehicle.negative_mileage`;
+  - yıl 1800 + şube boş → `vehicle.implausible_model_year`;
+  - şube boş + model boş → `vehicle.branch_required`;
+  - model boş + opsiyonel NEL → `vehicle.reference_not_found` `vehicleModelId`;
+  - eksik km + renk NUL → `text.invalid_characters` `color`;
+  - iki opsiyonel girdi, ikisi de bozuk (sırayla `paint_change_map` `partMap: null`, tramer `"abc"`) →
+    `vehicle.invalid_field_value` `paint_change_map`;
+  - aynı iki girdi ters sırada → `vehicle.invalid_field_value` `damage_record_amount`.
+- **AC-28.** Kayıtta iki bellek içi hata: renk NUL + yıl 1800 → `text.invalid_characters`; km −1 + yıl
+  1800 → `vehicle.negative_mileage`; yıl 1800 + şube boş → `vehicle.implausible_model_year`. Aynı
+  gövde iki kez gönderildiğinde aynı yanıt döner (belirlenimli).
+
+**Rolün panelde görünümü (şart (d))**
+
+- **AC-29.** Vitest: rol değiştirme penceresinde ve personel ekleme formunda rol denetimi bir
+  `<select>`'tir ve seçenekleri **tam olarak** `STAFF_ROLES`'tur (sayı ve değerler); serbest metin
+  alanı yok.
+- **AC-30.** Mimari test: `frontend/src/shared/api/types.ts`'teki `STAFF_ROLES` dizisi ile
+  `StaffRoleCode`'un anahtar kümesi eşittir. Ayrışma kırmızı verir. *Var eşi:* test iki listeyi de boş
+  olmayan küme olarak okur; okunamazsa kırmızıdır, yeşil değil.
+- **AC-31.** Vitest: `changeStaffRole` `ApiError('identity.invalid_role', 'role', 422)` ile reddedilince
+  ekran `staff.role.error.generic`'in metnini gösterir ve `identity.` metni görünmez. `addStaff` aynı
+  hatayla reddedilince mesaj anahtarı `staff.add.error.generic`'tir. Çeviri anahtarı eklenmez; T6
+  "yok" kalır.
 
 ### Sabotaj kataloğu (D5 matrisi + AC-8 sayacı)
 
@@ -506,7 +606,16 @@ sabotaj yanlış yeri bozmuştur.
 | S21 | Rol: yalnız `ChangeRoleAsync` düzeltilir, `AddAsync` eski kalır | AC-20 |
 | S22 | Rol denetimi `InvariantGuard`'ın içine, personel okumasından sonraya taşınır | AC-19 (var olmayan personel) |
 | S23 | Sayaç süzgeci `TraceId` yerine zaman penceresiyle sayar | AC-8 var eşi paralel koşuda kırılgan; süzgecin TraceId olduğu kodda okunur |
-| S24 | Sayaç `vehicle_catalog`'u saymaz | AC-8 var eşi (satır 1 = 0) |
+| S24 | Sayaç `vehicle_catalog`'u saymaz | AC-8 var eşi (satır 1 = 0), AC-26 |
+| S25 | Sayaç hiçbir komutu saymaz (yakalayıcı bağlanmaz) | AC-26 (iki satır 0) |
+| S26 | Hata gövdesine `["value"] = girdi` parametresi eklenir | AC-24 |
+| S27 | `SmtpNotificationTransport` benzeri istisna günlüğü: komut reddi `LogWarning("{Value}", girdi)` ile yazar | AC-25 |
+| S28 | Günlük yakalayıcısı `TraceId`'yi süzer ama hiç kayıt almaz | AC-25 var eşi |
+| S29 | R9'da km ile yıl yer değiştirir (`ValidateCoreValues` önce yılı denetler) | AC-27, AC-28 |
+| S30 | Opsiyonel geçiş girdileri `FieldKey`'e göre sıralayarak dolaşır | AC-27 (ters sıralı satır) |
+| S31 | Boş şube ile boş model denetimi yer değiştirir | AC-27 |
+| S32 | `STAFF_ROLES`'a `'owner'` eklenir | AC-30 |
+| S33 | Rol penceresinde `<select>` yerine `<input>` | AC-29 |
 
 ### Ölçülemeyen (bilerek)
 
@@ -524,7 +633,7 @@ sabotaj yanlış yeri bozmuştur.
 - [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi dahil.
 - [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok.
 - [ ] <!-- DoD:T5 --> Yeni migration **yok**.
-- [ ] <!-- DoD:T6 --> Çeviri anahtarı **yok** (D6: genel mesaj).
+- [ ] <!-- DoD:T6 --> Çeviri anahtarı **yok** (D6: genel mesaj; AC-31).
 - [ ] <!-- DoD:T7 --> Yeni domain terimi **yok**.
 - [ ] <!-- DoD:T8 --> Mimari karar **yok**; `docs/conventions.md` § 5 D8 ile güncellendi.
 - [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
