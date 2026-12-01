@@ -223,7 +223,7 @@ describe('0008/AC-10: Tanınmayan bir rol değeriyle gönderilen istek reddedili
   it('sunucu reddi genel mesaja düşer', async () => {
     await ekran()
     vi.mocked(changeStaffRole).mockRejectedValue(
-      new ApiError('identity.staff_not_found', 'role', 404),
+      new ApiError('identity.invalid_role', 'role', 422),
     )
 
     ac(`role-${BASKASI}`)
@@ -233,7 +233,7 @@ describe('0008/AC-10: Tanınmayan bir rol değeriyle gönderilen istek reddedili
 
     expect(hata.textContent).toContain('İşlem tamamlanamadı')
     expect(hata.textContent).not.toContain('identity.')
-    expect(hata.textContent).not.toContain('404')
+    expect(hata.textContent).not.toContain('422')
   })
 })
 

@@ -72,7 +72,7 @@ internal sealed class StaffCommands(
 
         if (!StaffRoleCode.TryParse(command.Role, out StaffRole role))
         {
-            return Result.Failure<Guid>(Error.With(IdentityErrors.StaffNotFound, "field", "role"));
+            return Result.Failure<Guid>(Error.With(IdentityErrors.InvalidRole, "field", "role"));
         }
 
         Result passwordCheck = EnsurePasswordLength(command.InitialPassword);
@@ -131,7 +131,7 @@ internal sealed class StaffCommands(
     {
         if (!StaffRoleCode.TryParse(role, out StaffRole parsed))
         {
-            return Task.FromResult(Result.Failure(Error.With(IdentityErrors.StaffNotFound, "field", "role")));
+            return Task.FromResult(Result.Failure(Error.With(IdentityErrors.InvalidRole, "field", "role")));
         }
 
         return InvariantGuard.ExecuteAsync(
