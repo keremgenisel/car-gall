@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak |
+| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleReference` (marka ve model komutları) · `Dealership` (şube ve galeri komutları; `Gallery` agregatının profil doğrulayıcısı dışa açılır) · `Content` (sayfa, SSS, yayın, ana sayfa metinleri) · `Host.Tests` (yeni matris; `SemaSayaci` şema listesi) · `Architecture.Tests` (tek kaynak taraması, sabit dosya listesi) · `docs/conventions.md` § 5 |
 | **Bağımlı spec'ler** | `0035` (D1, D5, D8; AC-8, AC-18, AC-26; `SemaSayaci`, `NpgsqlGunlugu`), `0029` (B7/P4), `0030` (D6), `0020` (D17, D21), `0017` (D31, AC-12, AC-30, AC-33), `0021` (AC-20), `0022` (AC-25), `0024` (D4), `0025` (AC-27–29), `0027` (AC-28) |
-| **Karar bekliyor** | Proje Yöneticisi: D1–D10. Sahibe soru yok. |
+| **Karar bekliyor** | Proje Yöneticisi: **U13** (sayfa silme, D10 eki — şart (d) ölçümünde çıktı). D1–D10 onaylı. Sahibe soru yok. |
 
 > **Kaynak:** Proje Yöneticisi kararı (2026-12-01). `0035` altı modül ucunu `docs/conventions.md`
 > § 5'te "bilinen istisna, `0036`'da kapanır" diye bıraktı (`0035` D7). Görev üç maddeydi: (1) o uçlara
@@ -28,6 +28,17 @@
 >   dosya listesine genişler; "sayılan liste bitmez" kuralı baştan uygulanır (D7).
 > - `0035` matrisinin 04. satırı (`field` = `yok_alan` yansıtması) bu kartta **değişmez**; `0037`'de
 >   değişir ve orada "Bilerek değişecek eski testler"e yazılır (AC-21).
+>
+> **Onay (Proje Yöneticisi kararı, 2026-12-02):** D1–D10 onaylandı. Sürümün hedefe bağlı kuralların
+> önünde olması, `brand_immutable`'ın hedefe bağlı sayılması ve D4'ün iki geçişli `Parse`'ı yazıldığı gibi
+> kabul. Dört şart:
+> - (a) C4 iddia değil ölçü: on iki ucun panel formu ve `422`/`409`/`404` eşlemesi dosya:satırla; P08
+>   sorusu (panel yayındaki dilde zorunlu alanı istemcide gösteriyor mu) → C4 tablosu, O1–O3, AC-27.
+> - (b) D5 yardımcıları: `AracYazmaSirasiTests.cs` değişmez; neyin çağrıldığı, neyin kopyalandığı → D5 Bedel'i.
+> - (c) D4'ün ikinci geçişinin hata ürettiği satır, sabotajı ve var eşi → AC-26, S10b, S28.
+> - (d) X3'ün iddiası ölçüldü mü okundu mu → X3 (koddan okundu, dosya:satır). Okuma bir sapma buldu:
+>   sayfa silmede sistem sayfası denetimi sürümden önce → **U13** önerisi (D10 eki, AC-28, S29), PM onayı
+>   bekliyor.
 >
 > **Ölçüm:** `3d2e993` (main) üzerinde geçici bir Host.Tests sondası (`WebApplicationFactory`,
 > PostgreSQL 17 konteyneri, oturum açmış Yönetici, `BaglamaOrtami`). Kurulum istekleri dışında 75 istek ölçüldü. Sonda commit
@@ -51,7 +62,7 @@ değiştirmiş olması bunu değiştirmez.
 
 ## Requirements
 
-- **R1.** Aşağıdaki **on iki** yönetim yazma ucu hataları tek sırayla verir:
+- **R1.** Aşağıdaki **on iki** (U13 onaylanırsa on üç) yönetim yazma ucu hataları tek sırayla verir:
   1. bağlama (`422 request.invalid_body`);
   2. gövdenin **yalnız kendisine bakarak** verilebilen hatalar (`422`). Bu hatalar bellek içidir ve
      hedef okunmadan, veritabanına gidilmeden verilir;
@@ -74,6 +85,7 @@ değiştirmiş olması bunu değiştirmez.
   | U10 | `POST /api/admin/content/faq/{id}/publish` | SSS girdisi |
   | U11 | `POST /api/admin/content/faq/{id}/unpublish` | SSS girdisi |
   | U12 | `PUT /api/admin/content/home` | ana sayfa metinleri (tekil satır) |
+  | U13 | `DELETE /api/admin/content/pages/{id}?version=` | sayfa *(D10 eki, PM onayı bekliyor)* |
 
 - **R2.** Her hatanın aşaması D2 tablosunda yazılıdır. Tabloda olmayan yeni bir kural, yazarı
   tarafından tabloya ve matrise eklenir (`docs/conventions.md` § 5, D8).
@@ -107,8 +119,42 @@ değiştirmiş olması bunu değiştirmez.
 - **C2.** Sıra komut katmanında kurulur. Uca "önce var mı" sorgusu eklenmez (`docs/conventions.md` § 5).
 - **C3.** Hata kodları, `field`/`fields` değerleri ve HTTP durumları **değişmez**. Değişen tek şey aynı
   istekte birden çok hata olduğunda hangisinin döndüğüdür. Yeni hata kodu yok.
-- **C4.** Arayüz değişmez. Panel bugün `422`'yi alanlara, `409 concurrency.lost`'u "yenileyin" uyarısına
-  ve `404`'ü "bulunamadı"ya zaten çeviriyor; yeni bir yanıt biçimi yok.
+- **C4.** Arayüz değişmez (AC-24). *(Şart (a): ölçüldü, `3d2e993`, kod okuma + var olan vitest.)* Bu kart
+  yeni bir yanıt biçimi üretmez. Her uçta daha önce de dönebilen `422`, `409` ve `404`'ün **hangisinin**
+  döndüğü değişir. Panelin üçünü bugün nasıl gösterdiği:
+
+  | Uç | Panel formu | Hata işleyicisi | `422` alan | `409 concurrency.lost` | `404` | Vitest |
+  |---|---|---|---|---|---|---|
+  | U1 | `BrandEditPage` (kaydet `:172`) | `run` `:115-140` → `rejectionOf` (`referenceForm.ts:24-43`) | alanın altında (`canonicalName` `:191`, `displayNames.<dil>` `DisplayNameFields.tsx:32`) | çakışma şeridi (`ReferenceBanner.tsx:23`) | genel şerit `reference.error.generic` (O1) | `referenceForm.test.ts:26`, `MarkaPaneli.test.tsx:391` |
+  | U2 | `ModelSection` düzenleme (`saveModel` `:190`) | `save` `:185-205` → `rejectionOf` | alanın altında (`ModelSection.tsx:230`) | çakışma şeridi | genel şerit (O1) | `referenceForm.test.ts` |
+  | U3 | `ModelSection` ekleme (`createModel` `:41`) | `add` `:36-58` | ad alanının altında | çakışma şeridi | genel şerit (O1) | `referenceForm.test.ts` |
+  | U4 | `BranchEditPage` (`saveBranch` `:254`) | `fail` `:292-305` → `fieldErrorsOf` (`dealershipForm.ts:15-23`) | alanın altında (`name.<dil>` `:309`) | çakışma şeridi (`isConflict` `dealershipForm.ts:26-28`) | genel şerit `dealership.error.generic` (`actionErrorKey` `:44-51`; `branch_not_found` anahtarı katalogda yok, O1). `409 closed_read_only` kendi metniyle (`panel/tr.json:549`) | `GaleriPaneli.test.tsx:448`, `SubeFormuDogrulama.test.tsx:73` |
+  | U5 | `GalleryProfilePage` (`saveGalleryProfile` `:140`) | `:157-169` | alanın altında | çakışma şeridi | genel şerit (O1) | `GaleriPaneli.test.tsx:187`, `:474` |
+  | U6 | `ContentEditPage` (`savePage` `:220`) | `run` `:142-170` → `fieldErrorsOf` (`contentErrors.ts:9-17`) | alanın altında (`<dil>.title` …) | çakışma şeridi + yeniden yükleme (`isConflict` `contentErrors.ts:20-24`) | genel şerit `content.edit.failed` (`failedKey` `:43-45`, O1) | `IcerikPaneli.test.tsx:237`, `:259` |
+  | U7 | `ContentAdminPage` SSS satırı (`saveFaqEntry` `:466`) | `run` `:314-336` | alanın altında | çakışma + yeniden yükleme | genel satır (O1) | `IcerikPaneli.test.tsx:348` |
+  | U8, U9 | `ContentEditPage` yayınla/geri çek (`setPagePublication` `:307`) | `run` `:142-170` | alanın altında (`<dil>.title` `field_required`) | çakışma | genel şerit (O1) | — (aynı işleyici, U6'nın testleri) |
+  | U10, U11 | `ContentAdminPage` SSS yayınla/geri çek (`setFaqPublication` `:446`) | `run` `:314-336` | alanın altında | çakışma | genel satır (O1) | — (aynı işleyici, U7'nin testleri) |
+  | U12 | `HomeTextsPage` (`saveHomeTexts` `:171`) | `:174-190` | alanın altında | çakışma şeridi | genel şerit (O1) | `AnaSayfaMetinleriPaneli.test.tsx:175`, `:226` |
+
+  **P08 sorusu:** panel yayındaki dilde zorunlu alanı **istemcide denetlemiyor**. `ContentEditPage.tsx` ve
+  `ContentAdminPage.tsx`'te kaydetmeden önce boşluk ya da zorunluluk denetimi yok; `required` özniteliği
+  yok. Tek kaynak sunucunun `content.field_required`'ı. D2'deki P08 Bedel'i bu yüzden gerçektir: editör
+  gövdeyi düzeltir, ikinci kaydetmede başlığın zorunluluğunu öğrenir.
+
+  **Gözlemler (ayrı kart; bu kart düzeltmez, AC-24 olduğu gibi kalır):**
+  - **O1.** Kaydetmede `404` hiçbir formda "bulunamadı" demiyor, genel "kaydedilemedi"ye düşüyor. Yükleme
+    sırasındaki `404` ayrı işleniyor (`ContentEditPage.tsx:72`, `BranchEditPage.tsx:143`), kaydetmedeki
+    işlenmiyor. Bu kart `404`'ü bozuk formlu isteklerde `422`'ye çevirdiği için O1'in görüldüğü durum
+    **azalır**, artmaz.
+  - **O2.** Ekranda yeri olmayan alanın hatası hiçbir yerde basılmıyor. Markada `field=displayNames` (temiz
+    olmayan dil anahtarı) ya da etkin olmayan dil; içerikte `fields`'ta öneksiz dil kodu
+    (`content.locale_not_enabled`) → `setErrors` ama `banner: none` (`ContentEditPage.tsx:161-166`).
+    `0035`'in `AddStaffForm` bulgusuyla aynı sınıf. Panel yalnız etkin dilleri gönderdiği için ulaşmak
+    elle istemci ya da oturum sırasında dil yapılandırması değişikliği ister. `0037`'nin "panel
+    `field`/`locale`'den ne kullanıyor" ölçüsüne girdi olarak aktarılır.
+  - **O3.** İçerik `isConflict`'i `status === 409`'u da çakışma sayıyor (`contentErrors.ts:22`);
+    `dealershipForm.ts:27` yalnız kodu sayıyor. Bu kartta `409` dönen başka bir içerik kodu yok (U13'ün
+    reddi `422`), gözlem.
 - **C5.** Migration yok, şema değişmez.
 - **C6.** `0035`'in araç uçları ve `0030`'un alan ayarı ucu değişmez. Alan ayarı zaten bu sıradadır:
   bağlama → defter `404` → gövde → sürüm.
@@ -121,10 +167,24 @@ değiştirmiş olması bunu değiştirmez.
   ezilmesi — *neden:* PM bölünme kararı; `0037`. Bu kartın matrisi yansıtılan değeri **sabitlemez**.
   Gövde-eşi karşılaştırması (AC-10) yansıtmayı da kopyalar, `0037` değiştirdiğinde kırılmaz.
 - **X2.** Araç rengi ↔ ilan başlığı dil/metin sırası — *neden:* `0037` (PM kararı, madde 3).
-- **X3.** Yalnız sürüm taşıyan durum geçişleri: marka/model etkinleştirme ve pasifleştirme, ana sayfada
-  gösterme, şube geçici kapatma, yeniden açma ve kapatma, logo atama ve kaldırma, sayfa/SSS silme,
-  SSS taşıma. *Neden:* gövdede bellek içi kural yok (bağlama dışında). Sıraları zaten `404 → 409 →
-  hedefe bağlı`dır. Logo atamada boş kimlik bugün de okumadan önce düşüyor (`GalleryCommands.cs:84-87`).
+- **X3.** Yalnız sürüm taşıyan durum geçişleri — *neden:* gövdede bellek içi kural yok (bağlama dışında).
+  *(Şart (d):)* sıraları **koddan okundu, ölçülmedi** (sonda bu uçlara istek göndermedi). Okunan sıra:
+  - marka etkinleştir/pasifleştir, ana sayfada göster: `ChangeAsync` `ReferenceCommands.cs:200-221` —
+    `404` (`:208`) → sürüm (`:213`) → değişiklik;
+  - model etkinleştir/pasifleştir: `ReferenceCommands.cs:393-410` — `404` → sürüm;
+  - şube geçici kapat, yeniden aç: `TransitionAsync` `BranchCommands.cs:179-200` — `Precheck` (`404`, sürüm,
+    `:186`) → geçiş kuralı (`:193`);
+  - şube kapat: `CloseAsync` `BranchCommands.cs:135-170` — kilit altında `404` → sürüm → son aktif şube
+    kuralı;
+  - logo ata/kaldır: `LogoAsync` `GalleryCommands.cs:94-117` — `404` → sürüm. Atamada boş kimlik
+    okumadan önce düşüyor (`:84-87`);
+  - SSS sil: `ContentCommands.cs:284-300` — `404` → sürüm;
+  - SSS taşı: `ContentCommands.cs:308-` — `404` (sürüm taşımıyor);
+  - **sayfa sil: `ContentCommands.cs:148-170` — `404` → sistem sayfası (`422
+    content.system_page_not_deletable`, `:157-160`) → sürüm (`:162`). Hedefe bağlı kural sürümden
+    ÖNCE; D1'e uymuyor.** Bu yüzden X3'ten çıkarıldı ve U13 olarak önerildi (D10 eki).
+
+  Okunanlar için AC yok (PM şartı (d)). U13 için AC-28 var.
 - **X4.** Oluşturma uçları: marka, sayfa, SSS ve şube açma — *neden:* hedefleri yok. Bellek içi
   denetimleri bugün de veritabanından önce koşuyor (`ReferenceCommands.cs:95-117`,
   `ContentCommands.cs:26-35`, `BranchCommands.cs:46-61` → `ParseAsync`). U3 (model ekleme) üst
@@ -297,6 +357,7 @@ satıra bakar.
 | U8, U10 | dil etkin mi | `404`, sürüm | yayınlanacak dilin kayıtlı satırında zorunlu alanlar |
 | U9, U11 | dil etkin mi | `404`, sürüm | yok |
 | U12 | dil; altı alanın metin ve uzunluk kuralları | (satır), sürüm | yok |
+| U13 | yok (sürüm sorgu parametresi, bağlama) | `404`, sürüm | **sistem sayfası** (`422 content.system_page_not_deletable`) |
 
 - **Model `brand_immutable` hedefe bağlıdır (PM şartı).** Kural, gövdedeki `brandId`'yi **saklanan**
   `model.BrandId` ile karşılaştırır. Gövdeye bakarak "bu marka yanlış" denemez: aynı `brandId` bir model
@@ -372,6 +433,20 @@ yardımcıya taşınır ya da çağrılır. **`AracYazmaSirasiTests.cs`'e dokunm
   /api/admin/content/pages`. Zaman penceresiyle sayan bir sayaç bu yüzden her koşuda kırmızıdır (S20).
 - *Gerekçe:* `0035`'te bu düzenek 51 sabotajı yakaladı. Tek hatalı test sıra kusurunu görmez.
 - *Bedel:* Host takımı yaklaşık 70 istek uzar. Sınıf kendi veritabanını kurar (`BaglamaOrtami`).
+- **Yardımcılar: ne çağrılır, ne kopyalanır (şart (b)).** `AracYazmaSirasiTests.cs` değişmez (AC-21), oradan
+  hiçbir şey taşınmaz.
+  - **Doğrudan çağrılır** (bugün erişilebilir, `internal`): `SemaSayaci.IkiKatman` (`SemaSayaci.cs:67`),
+    `SemaSayaci.Sayim`, `NpgsqlGunlugu.Kur` (`NpgsqlGunlugu.cs:56`), `BaglamaOrtami.Izli`, `IstegeAit`,
+    `Gunlugu` (`BaglamaHatasiTests.cs:357-376`).
+  - **Kopyalanır** (`0035` dosyasında `private`): `SayarakBekleAsync`'in bariyerli gönderim gövdesi
+    (`AracYazmaSirasiTests.cs:364-391`), `DogrulaAsync` (`:433-453`) ve `Json` (`:520`). `0035`'in `Satir`
+    kaydı `internal` ama araç uçlarına bağlı (`Uc`, `MedyaDeseni`), kullanılmaz.
+  - Kopyalar yeni `internal static` dosyaya gider: `tests/Host.Tests/YazmaSirasiOlcumu.cs`. Bariyerli
+    gönderim + kurulu sürücü günlüğü + iki katman sayımı tek yöntemdir; ölçülen isteği, gürültü isteğini
+    ve gürültünün şemasını parametre alır. `YonetimYazmaSirasiTests` yalnız onu çağırır.
+  - *Bedel:* bariyerli ölçüm akışı (~30 satır) iki yerde yaşar: `0035`'in özel kopyası ve yeni dosya.
+    Biri değişirse öbürü kendiliğinden değişmez. Bilerek kabul (AC-21 gereği). `0035`'in dosyasını yeni
+    yardımcıya bağlamak, o dosyaya ilk dokunan sonraki kartın işidir.
 
 **D6 — `SemaSayaci.Semalar`'a `content` eklenir.** Bugün liste `identity`, `vehicle_catalog`,
 `vehicle_reference`, `dealership` ve `media`. `content.` önekli bir komut satırı bugün
@@ -417,6 +492,14 @@ deseni (`InvocationExpression` varlığı, Roslyn) bu kartın tek yeni paylaşı
 tam örneği. PM bölünme kararında "on iki uç" dedi.
 - *Gerekçe:* aynı yardımcıyı paylaşan ucu dışarıda bırakmak yarım düzeltme olur.
 - *Bedel:* matris dört uç ve dokuz satır büyür.
+- **Ek (şart (d) ölçümünden, PM onayı bekliyor): U13 sayfa silme.** X3'ün kod okuması sayfa silmede
+  sistem sayfası kuralının sürümden önce koştuğunu gösterdi (`ContentCommands.cs:157-162`). D1'in sırası
+  gereği yer değiştirir: `404` → sürüm → sistem sayfası. Değişen tek yanıt "sistem sayfası + eski sürüm":
+  bugün `422 system_page_not_deletable`, sonra `409 concurrency.lost`.
+  - *Gerekçe:* kart kuralı istisnasız yazıyor (D8). Bırakılırsa § 5'te yeni bir istisna doğar.
+  - *Bedel:* sistem sayfasını eski sürümle silmeye çalışan istemci (panel sistem sayfasında silme düğmesi
+    sunmuyor mu, ölçülmedi) önce `409` alır, yenileyince `422`. Değişiklik iki satırın yer değiştirmesi.
+  - PM reddederse U13, AC-28 ve S29 çıkar; sayfa silme § 5'te tek bilinen istisna olarak yazılır.
 
 ---
 
@@ -547,6 +630,28 @@ hedefte, doğru sürümle aldığı yanıt.
   geçerli bir kaydetmeden sonra o dildeki adını korur (`0020` `KeepDisabled` davranışı). Ölçü: Dealership
   entegrasyon testi, etkin dil listesi değiştirilmiş seçeneklerle.
 
+- **AC-26.** *(Şart (c), D4'ün ikinci geçişi hata üretir.)* Var olan bir şubenin kayıtlı `names`
+  JSONB'sine SQL ile etkin olmayan bir dilde (`de`) 121 karakterlik ad yazılır. Bu, bugün geçersiz bir
+  değerdir (`DealershipLimits.BranchName` = 120); `LocalizedTextStorage` biçiminde.
+  - (i) Doğru sürüm + etkin dillerde geçerli gövde → `422 dealership.validation_failed`,
+    `fields=name.de`, `name.de=branch.name_too_long`. Bugünkü yanıtla aynı: bugün `ParseAsync`
+    birleştirilmiş haritayı doğruluyor (`BranchCommands.cs:236-260`). Aynı kayıt + **eski sürüm** →
+    `409 concurrency.lost`: hata aşama 4'te, sürümden sonra.
+  - (ii) Galeri için aynısı: kayıtlı görünen adlara `de` 121 karakter → doğru sürüm `422`,
+    `fields=displayName.de`, `gallery.display_name_too_long`; eski sürüm `409`. Kayıt `finally`'de geri
+    alınır (tekil satır, sınıfın öbür testleri).
+  - *Var eşi:* `de` 120 karakter (geçerli) → doğru sürümle `200`, `de` adı korunur (AC-25 ile aynı ölçü).
+    Bu satır her iki sabotajda (S10b, S28) da `200` döner. Kırmızıya dönen yalnız ikinci geçişe bağlı
+    satırdır.
+- **AC-27.** *(Şart (a).)* C4 tablosunun dayandığı vitest dosyaları uygulama PR'ında değişmez ve yeşildir:
+  `referenceForm.test.ts`, `MarkaPaneli.test.tsx`, `GaleriPaneli.test.tsx`, `SubeFormuDogrulama.test.tsx`,
+  `IcerikPaneli.test.tsx` ve `AnaSayfaMetinleriPaneli.test.tsx`. AC-24'ün `frontend/` diff ölçüsü bunu
+  kapsar; ayrıca yazıldı çünkü C4'ün iddiası bu testlere dayanıyor.
+- **AC-28.** *(U13, D10 eki, PM onayı bekliyor.)* Sistem sayfası (`about`) + eski sürüm ile silme `409
+  concurrency.lost` döner ve sayfa durur. Sistem sayfası + doğru sürüm bugünkü gibi `422
+  content.system_page_not_deletable` döner (`SayfaYasamTests.cs:262-273` değişmez). Var olmayan sayfa
+  `404` döner.
+
 ### Sabotaj kataloğu (D5 matrisi, AC-13 sayacı, AC-20 taraması)
 
 Her biçim geçici bir commit'te ya da proje dışı bir klasörde uygulanır, `git diff` ile uygulandığı
@@ -566,7 +671,7 @@ yeri bozmuştur.
 | S8 | U4'te kapalılık denetimi alan kurallarından önceye | AC-4 (kapalı + telefon satırı) |
 | S9 | U4'te dil süzgeci alan kurallarıyla birleştirilir (bastırma kalkar) | AC-17 (S05 deseni) |
 | S10 | U4'te birinci `BranchDraft.Parse` çağrısı silinir, yalnız okumadan sonraki kalır | AC-4, AC-13 |
-| S10b | U4'te ikinci çağrı silinir, kaydedilen taslak süzülmüş haritadan (etkin olmayan dildeki kayıtlı ad düşer) | AC-12 ölçmez; yeni satır AC-25 |
+| S10b | U4'te ikinci `Parse` geçişi silinir; kaydedilen taslak birinci geçişin süzülmüş haritasından | AC-25 (etkin olmayan dildeki kayıtlı ad düşer), AC-26 (i) (`200` döner) |
 | S11 | U5'te `ValidateProfile` çağrısı sürümden sonraya | AC-5, AC-13 |
 | S12 | U5'te kural komuta kopyalanır (`if (string.IsNullOrWhiteSpace(input.CommercialName)) errors.Add("commercialName", Gallery.CommercialNameRequired)`) | AC-20 |
 | S13 | U5'te `UpdateProfile` kendi doğrulamasını kopyayla sürdürür, `ValidateProfile`'ı çağırmaz | AC-20 (`Gallery.cs` çağrısı yok) |
@@ -584,6 +689,8 @@ yeri bozmuştur.
 | S25 | Reddedilen istek sürümü artırır (`Version++` doğrulamadan önce) | AC-12 |
 | S26 | D7 tarayıcısının dosya listesindeki yol yanlış yazılır (`Application/Gallery.cs`) | AC-20 (dosya yok → kırmızı) |
 | S27 | Gövde eşi testinde VAR eşi gönderilmez, yalnız sabit beklenen kodla karşılaştırılır | AC-10'un kendi kontrolü: eş isteği yoksa test kırmızı (eş sayısı = satır sayısı) |
+| S28 | U5'te ikinci geçiş silinir: `UpdateProfile` birleştirilmiş adları doğrulamadan yazar | AC-26 (ii) (`200` döner). *Not:* S13 ile ayrı: S13 kopyalamayı, S28 geçişin varlığını bozar |
+| S29 | *(U13)* Sayfa silmede sistem sayfası denetimi sürümden önce kalır | AC-28 (sistem sayfası + eski sürüm `422` alır) |
 
 ### Ölçülemeyen (bilerek)
 
