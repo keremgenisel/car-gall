@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-01 — Proje Yöneticisi kararı, dört ek şartla) |
+| **Durum** | Tamamlandı (2026-12-01) — kararlar ve kriterler #167 → `903731e`, uygulama #168 → `3d2e993` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleCatalog` (araç düzenleme, araç kaydı, araç medyası komutları; `Vehicle` agregatının iki doğrulayıcısı dışa açılır) · `Identity` (rol kodu, iki satır) · `Host.Tests`, `VehicleCatalog.Tests`, `Identity.Tests` · bir vitest sahtesi · `docs/conventions.md` § 5 |
@@ -331,6 +331,8 @@ aynısı yapılır: `Vehicle.HasDuplicateMedia(IReadOnlyList<Guid>)` `internal s
   `== 0` karşılaştırmadır. **Kural (PM, 2026-12-01):** bu turdan sonra tarayıcının kaçırdığı her yeni kirlenme biçimi
   bu Bedel'e bilinen sınır olarak yazılır, tarayıcı genişletilmez (sayılan liste bitmez, `0033` dersi); yalnız yanlış
   kırmızı düzeltilir.
+  *Bilinen sınır (QA 2 son kontrol, PM kapanışta ekledi):* N2 yalnız çıplak adlı yöntem grubunu görür;
+  `this.Gecersiz` ya da `Komut.Gecersiz` biçimindeki nitelikli yöntem grubu kaçar (yukarıdaki kural gereği genişletilmez).
 - *AP-08 (PM onayı, 2026-12-01, QA 2 ikinci yeniden denetimi), AC-18 (ii) sınırı (N4):* (ii) bir **varlık** ölçüsüdür:
   çağrının dosyada bulunduğunu denetler, sonucunun kullanıldığını değil. `_ = Vehicle.HasDuplicateMedia(ids);` yanında
   bir kopya kural (i)'nin taramadığı medya dosyasında yeşil kalır. Yeni mekanizma eklenmez.
@@ -752,23 +754,23 @@ sabotaj yanlış yeri bozmuştur.
 
 ## Definition of Done
 
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
-      Sabotaj kataloğu komutuyla ve sonucuyla yazıldı.
-- [ ] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C3). *AP-08 (PM onayı, 2026-12-01):* personel ekleme formunun hata kutusu istisnası (AC-22) vitest ile ölçülür.
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi dahil.
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok.
-- [ ] <!-- DoD:T5 --> Yeni migration **yok**.
-- [ ] <!-- DoD:T6 --> Çeviri anahtarı **yok** (D6: genel mesaj; AC-31).
-- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok**.
-- [ ] <!-- DoD:T8 --> Mimari karar **yok**; `docs/conventions.md` § 5 D8 ile güncellendi.
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
+      Sabotaj kataloğu komutuyla ve sonucuyla yazıldı. — 31/31; kriter → test tablosu #168 gövdesinde. Sabotaj kataloğu 51/51 (spec'in 37'si, S35a/b/c, S38/S39, Q1/Q3/Q4a–c/Q5, Q6, Q7–Q9), son koşu `d7597b8`.
+- [x] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C3). *AP-08 (PM onayı, 2026-12-01):* personel ekleme formunun hata kutusu istisnası (AC-22) vitest ile ölçülür. — `docs/evidence/` değişmedi; AC-22 vitest ile (`AddStaffForm.test.tsx`). İlk paket ham ±0 B, AdminApp +29 B gzip.
+- [x] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi dahil. — Host 1109, VehicleCatalog 598, Identity 211 ve öbür takımlar yeşil; D5 sayacı EF ve sürücü katmanında, sürücü günlüğü yalnız kurulu ölçümde saklar (takım sonu: kurulu iz 0, saklanan kayıt 0, en yüksek eşzamanlı kayıt 48 — eşzamanlı sayı üst sınırdır, `Dispose` yarışı).
+- [x] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok. — Architecture 321/321 (AC-18 `KomutKarsilastirmaKurali`, AC-30 `RolListesiEsitligi`); kapanış commit'inde yeniden koşuldu.
+- [x] <!-- DoD:T5 --> Yeni migration **yok**. — yok.
+- [x] <!-- DoD:T6 --> Çeviri anahtarı **yok** (D6: genel mesaj; AC-31). — yok; `identity.invalid_role` genel mesajla gösterilir.
+- [x] <!-- DoD:T7 --> Yeni domain terimi **yok**. — yok.
+- [x] <!-- DoD:T8 --> Mimari karar **yok**; `docs/conventions.md` § 5 D8 ile güncellendi. — `docs/conventions.md` § 5 yazma ucunda hata sırası; altı uç `0036`'ya bilinen istisna. Kapanışta `docs/testing.md` kırılgan tablosuna 0022/AC-22 eklendi, Talepler AC-43 ölçüsü güncellendi.
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). — son head `d7597b8`: CI 46728445108 + Performans 46728445498, deneme 1/2/3 altısı yeşil; tek yapıt backend-test-results. `dfb0cd4`'te deneme 2 ilgisiz 0022/AC-22 kırmızısı (hero font değişimi, ürün kartı açıldı).
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
-      bunun yerine geçmez.
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
-      ve spec `specs/done/` klasörüne taşındı; ardından `tests/Architecture.Tests`in tamamı koşturuldu.
+      bunun yerine geçmez. — QA 2 üç tur: @dfb0cd4 BULGU-1…4 gerçek + BULGU-5 önceden var (`0036`); @2eb5eaf N1–N3 düzeltildi, N4 Bedel'e; @d7597b8 kısa kontrol temiz (N2 nitelikli yöntem grubu sınırı Bedel'e).
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. — karşılanmayan kriter yok; bilinen sınırlar D2 Bedel'inde. Gözlemler (ayrı kart): `VehicleFormPage` kutu kalıbı, `Vehicle.ChangeMileage`'ın ikinci `km < 0` kopyası.
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-12-01, `3d2e993`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
+      ve spec `specs/done/` klasörüne taşındı; ardından `tests/Architecture.Tests`in tamamı koşturuldu. — bu kapanış.
 
 ---
 
@@ -776,11 +778,25 @@ sabotaj yanlış yeri bozmuştur.
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | izleniyor | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e 3d2e993^:specs/0035-arac-guncelleme-hata-sirasi.md` → var; #167 → `903731e`. |
+| **Kriter sayısı: önce → bugün** | 23 → 31 | Spec PR'ında 23 → PM şartları (a)–(d) ile 31 (AC-24–31); CLARIFY B1–B8 ve QA 2 BULGU-3 (AC-6c/d) mevcut kriterlerin satırlarını genişletti, sayı değişmedi. |
+| **Spec revizyon sayısı** | 4 | CLARIFY (QA 1, B1–B8) + uygulamada üç AP-08 turu: PM plan cevapları (C3/T2 istisnası, D1 olgu düzeltmesi, D5 sayaç, işaret) · QA 2 ilk tur (D5 sürücü katmanı, AC-18 (ii) medya, AC-6c/d, D2 lambda/out/==) · QA 2 ikinci tur (kurulu ölçüm, N1–N4, "liste bitmez" kuralı). |
+| **Düzeltme turu sayısı** | 2 | QA 2 ilk tur (BULGU-1…4) + ikinci tur (N1–N3 ve sürücü günlüğü kuyruğu). Son kısa kontrol temiz. |
+| **Dış bulgu (gerçek/gürültü)** | 7 / 0 | İlk tur 4 (sayaç ham ADO'yu görmüyordu; medya kuralı varlık ölçüsü dışında; kapalı alan + bilinmeyen referans satırları; tarayıcı lambda/out/== körlüğü); ikinci tur 3 (ref, yöntem grubu, `== null` yanlış kırmızısı). N4 ve nitelikli yöntem grubu kabul edilen sınır (Bedel); BULGU-5 önceden var, `0036`. |
+| **Uygulama içi bulgu** | 7 | AddStaffForm'da yeri olmayan alanın hatası hiç görünmüyordu (B seçeneği) · D1 olgu yanlışı (boş model kimliği bugün de DB'ye sorulur) · S12 AC-3'ü kırmızıya çeviremez (spec düzeltildi) · ad tabanlı taint üye adına vuruyordu (`vin.Error.Code`) · genel Npgsql günlüğü kuyruğu sınırsız büyüyordu · 0022/AC-22 hero font değişimi kırılganlığı (ürün kartı) · `Vehicle.ChangeMileage` ikinci km kopyası ve `VehicleFormPage` kutu kalıbı (gözlem). |
+| **Regresyon sayısı** | 0 | Bilerek değişen tek test `StaffRowActions.test.tsx:226` (404 → 422); ilk paket ±0. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-12-01 (`3d2e993`). |
+
+**Bu spec'ten çıkarılan ders:**
+
+1. **Sayaç kategori dışını görmez.** EF'in günlük kategorisini sayan ölçü, aynı bağlantıdan geçen ham ADO
+   komutunu 0 saydı (BULGU-1). "Veritabanına gidilmedi" ölçüsü en alttaki katmanda (sürücü) sayılır ve
+   her sıfırın bir "var" eşi olur.
+2. **Ortak test altyapısında sınırsız birikim yok.** Bütün takımda açık genel bir günlük yazıcısı, yalnız
+   birkaç testin okuduğu kayıtları süreç boyunca biriktirdi. Yazıcı yalnız kurulu ölçümün kaydını saklar,
+   ölçüm bitince boşaltır; takım sonu raporu bunu sayıyla kanıtlar (`0032` kilitlenme dersinin eşi).
+3. **Sayılan liste bitmez — bir genişletme turundan sonra dur.** AC-18 tarayıcısı iki turda lambda, out,
+   ref, yöntem grubu ve `==` öğrendi; her tur yeni bir biçim çıkardı. Kural: ikinci turdan sonra kaçan
+   biçim Bedel'e yazılır, yalnız yanlış kırmızı düzeltilir.
+4. **Sıra kusuru tek hatalı testte görünmez.** Mevcut testler hep tek sorun taşıyan istekle ölçüyordu;
+   kusur ancak iki sorunun birlikte geldiği matris satırında ve ardışık çiftlerde (R9) göründü.
