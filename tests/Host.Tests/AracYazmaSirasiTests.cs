@@ -366,6 +366,7 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
         BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu("Production");
         (HttpRequestMessage istek, string iz) = await IstekAsync(satir, await GovdeAsync(satir));
         (HttpRequestMessage gurultu, string gurultuIzi) = BaglamaOrtami.Izli(HttpMethod.Get, Araclar);
+        using NpgsqlGunlugu.Olcum surucu = NpgsqlGunlugu.Kur(iz, gurultuIzi);
 
         // CLARIFY B6 — ölçülen istekle AYNI ANDA, başka TraceId'li ve veritabanına giden bir istek. Bariyer gönderim
         // anına konur (paralel-test-bariyer): zaman penceresiyle sayan bir sayaç onu da sayardı (S23).
@@ -383,10 +384,10 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
         await Task.WhenAll(olculen, gurultuYaniti);
 
         Assert.Equal(HttpStatusCode.OK, (await gurultuYaniti).StatusCode);
-        Assert.True(SemaSayaci.IkiKatman(gunluk.Kuyruk, NpgsqlGunlugu.Kuyruk, gurultuIzi).Pozitif("vehicle_catalog"), "Gürültü isteği vehicle_catalog'u okumadı.");
+        Assert.True(SemaSayaci.IkiKatman(gunluk.Kuyruk, surucu.Kuyruk, gurultuIzi).Pozitif("vehicle_catalog"), "Gürültü isteği vehicle_catalog'u okumadı.");
 
         await DogrulaAsync(satir, await olculen);
-        return SemaSayaci.IkiKatman(gunluk.Kuyruk, NpgsqlGunlugu.Kuyruk, iz);
+        return SemaSayaci.IkiKatman(gunluk.Kuyruk, surucu.Kuyruk, iz);
     }
 
     private async Task<(HttpRequestMessage Istek, string Iz)> IstekAsync(Satir satir, JsonObject govde)
