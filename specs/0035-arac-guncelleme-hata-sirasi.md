@@ -27,6 +27,15 @@
 >   - (b) "komut sayısı 0" ölçüsünün aynı düzenekte ">0" var eşi → AC-26.
 >   - (c) birden çok bellek içi hatada sonuç belirlenimli ve yazılı → R9, AC-27, AC-28.
 >   - (d) `identity.invalid_role`'da panelin ne gösterdiği ve arayüzden ulaşılabilirlik → AC-29–AC-31.
+> - **CLARIFY (QA 1 @`cd80330`, 0/3/5; Proje Yöneticisi kararı 2026-12-01, hepsi uygulanır):**
+>   - B1: sayaç mekanizması günlük yolu, sınıflanamayan satır kırmızı; `dealership` > 0 var eşi (D5, AC-26).
+>   - B2: `media` şeması (R5, AC-14–16).
+>   - B3: R9'un her ardışık çifti, iki girdi içi satır (AC-27, AC-28).
+>   - B4: personel ekleme sırası R9'da, AC-20 satırı, S34.
+>   - B5: AC-18 iki parçalı, S35.
+>   - B6: S23 ve S28 belirlenimli.
+>   - B7: grep ve dokunulan liste.
+>   - B8: AC-24 cümlesi ölçülen isteklerle sınırlı, AC-12'ye `vehicle_catalog`.
 > - *(c) için not:* bu uçların gövdesinde `errors[]` listesi yok. `CatalogProblems` ve `IdentityProblems`
 >   tek `errorCode` + `field` döndürüyor ve komutlar ilk hatada duruyor (`d22ebb9`). Bu yüzden şart
 >   "listenin sırası" olarak değil, "hangi tek hatanın döndüğü yazılı kural sırasıyla belirlenir"
@@ -78,8 +87,8 @@ değiştirmez.
   varlıklar aranmadan önce reddeder. Var olmayan varlık ve logo türü veritabanı denetimidir; aracın
   bulunamadısından sonra gelir.
 - **R5.** Bellek içi bir kuraldan düşen istek, kimlik doğrulama dışında **hiçbir** veritabanı
-  komutu çalıştırmaz. Kapsam `vehicle_catalog`, `vehicle_reference` ve `dealership` şemalarıdır.
-  Bu, `0029` P4'ün ölçülebilir hâlidir.
+  komutu çalıştırmaz. Kapsam `vehicle_catalog`, `vehicle_reference`, `dealership` ve *(CLARIFY B2)*
+  `media` şemalarıdır. Bu, `0029` P4'ün ölçülebilir hâlidir.
 - **R6.** Personel eklerken ya da rol değiştirirken tanınmayan rol kodu `422` `identity.invalid_role`
   (`field: "role"`) ile reddedilir. Bugün `404` `identity.staff_not_found` dönüyor (D6). Panel bu kodu
   bugünkü gibi genel hata satırında gösterir.
@@ -93,6 +102,9 @@ değiştirmez.
   - **Opsiyonel değerlerde** gövdedeki dizi sırası geçerlidir. İlk bozuk girdinin hatası döner. Girdi
     içinde sıra: defter → biçim (harita/tip) → ayrıştırma → metin kuralı.
   - **Kayıt:** şase → renk → tip kodu biçimi → fiyat → eksi km → yıl aralığı → boş şube → boş model.
+  - *(CLARIFY B4)* **Personel ekleme** (`StaffCommands.AddAsync`, bugünkü sıra korunur): görünen ad →
+    giriş kimliği biçimi → giriş kimliği metin kuralı → **rol** → parola → tercih edilen dil → *(veritabanı)*
+    şube varlığı → giriş kimliği tekilliği. **Rol değiştirme:** rol → *(veritabanı)* personel.
   - **Eksi km ile yıl aralığı** arasındaki sıra `Vehicle.ValidateCore`'un bugünkü sırasıdır (önce km,
     `Vehicle.cs:234-241`); D2 onu değiştirmez.
 - **R8.** Sıra kuralı `docs/conventions.md` § 5'e yazılır. Kuralı bugün tutmayan uçlar orada adıyla
@@ -328,9 +340,23 @@ aynısı yapılır: `Vehicle.HasDuplicateMedia(IReadOnlyList<Guid>)` `internal s
 
 **D5 — Ölçü bir sıra matrisidir, R5 komut sayacıyla ölçülür.** Yeni Host testi
 `tests/Host.Tests/AracYazmaSirasiTests.cs`, § Context tablosunun 1–31. satırlarını `[Theory]` olarak
-koşar. Her satırda tam `status`, `errorCode` ve `field` beklenir. R5 için `0031` AC-68'in yöntemi
-kullanılır (`PanoOzetiZinciriTests.cs:239`): isteğin `TraceId`'siyle süzülen ve yalnız
-`vehicle_catalog`, `vehicle_reference`, `dealership` şemalarını sayan bir `DbCommandInterceptor`.
+koşar. Her satırda tam `status`, `errorCode` ve `field` beklenir.
+
+*(CLARIFY B1)* **R5'in sayacı tek mekanizmadır: günlük yolu.** `DbCommandInterceptor` **kullanılmaz**:
+yalnız kendi `DbContext`'ini görür. Model araması `VehicleReferenceDbContext`'ten
+(`ReferenceQueries.cs:127`), şube araması `DealershipDbContext`'ten (`BranchQueries.cs:97`) geçiyor.
+
+Yöntem `0031` AC-68'inkidir (`PanoOzetiZinciriTests.cs:239-252`):
+- **Seçim:** `BaglamaOrtami.Izli` isteğe bir `TraceId` verir. `BaglamaOrtami.IstegeAit` o isteğin
+  kayıtlarını seçer.
+- **Komutlar:** seçilen kayıtlardan `Microsoft.EntityFrameworkCore.Database.Command` kategorisinde ve
+  `Executed DbCommand` içerenler alınır.
+- **Sınıflama:** her satır içerdiği şema önekine göre sınıflanır. Önekler `identity.`,
+  `vehicle_catalog.`, `vehicle_reference.`, `dealership.` ve `media.`'dır.
+- **Kırmızı:** hiçbir öneki taşımayan ya da birden çok önek taşıyan satır, sayılmadan **kırmızı**
+  verir. Mesaj satırı değil, yalnız sınıflanamadığını ve sırasını söyler.
+
+Bu kural sayacın görmediği bir şema yolunun sessizce 0 saymasını önler.
 
 - *Gerekçe:* sıra kuralı en kolay "tek hata" testleriyle kaçırılır. Bugünkü bütün testler tek hatalı
   gövde kullanıyor ve hepsi yeşilken kusur yaşıyordu. Ölçü **iki hatalı** gövdeyle yapılmalı.
@@ -434,8 +460,14 @@ aynı sonucu verir):
 - `frontend/src/features/identity/staffActionState.test.ts:66-70` ("404 de genel yola düşer"):
   gerçekten bulunamayan personel için hâlâ geçerli.
 
-Bu liste `grep -rn "vehicle.not_found\|VinImmutable\|vin_immutable\|MediaAssetNotFound\|DuplicateMediaAsset\|FieldClosed\|FieldNotDeclared\|staff_not_found" tests frontend/src frontend/e2e`
-ile çıkarıldı (`d22ebb9`). e2e'de eşleşme yok.
+- *(CLARIFY B7)* `tests/VehicleCatalog.Tests/Application/AracKaydiTests.cs:40-50` (`0010a/AC-3`, boş
+  şube → `branch_required`) ve `:185-212` (`0010a/AC-7` yıl 1899/2201, `AC-8` eksi km). Her biri tek
+  sorunlu; D3 sonrası kod ve alan aynı, yalnız erken aşamadan gelir.
+
+Bu liste şu komutla çıkarıldı (`d22ebb9`):
+`grep -rn "vehicle.not_found\|VinImmutable\|vin_immutable\|MediaAssetNotFound\|DuplicateMediaAsset\|FieldClosed\|FieldNotDeclared\|staff_not_found\|implausible_model_year\|ImplausibleModelYear\|negative_mileage\|NegativeMileage\|branch_required\|BranchRequired\|reference_not_found\|ReferenceNotFound" tests frontend/src frontend/e2e`.
+Kelime eklendikten sonra çıkan yeni eşleşmeler tek sorunlu gövde kullanıyor; listede ayrıca adı geçen iki
+`AracKaydiTests` aralığı dışında sonuç değişmez. e2e'de eşleşme yok.
 
 ---
 
@@ -462,8 +494,12 @@ ile çıkarıldı (`d22ebb9`). e2e'de eşleşme yok.
   araçta yanıt `422 text.invalid_characters` `field=damage_record_amount`'tur. Bu, yalnız ilk girdiye
   bakan bir bellek içi geçişi yakalar.
 - **AC-8.** *(R5)* Satır 2–9'un her biri için isteğin `TraceId`'siyle süzülen komut sayısı
-  `vehicle_catalog`, `vehicle_reference` ve `dealership` şemalarında **0**'dır. *Var eşi:* satır 1'in
-  sayısı ≥ 1'dir. Sayaç boş değil; aracın okunması sayılıyor.
+  `vehicle_catalog`, `vehicle_reference`, `dealership` ve `media` şemalarında **0**'dır. *Var eşi:*
+  satır 1'in `vehicle_catalog` sayısı ≥ 1'dir. Sayaç boş değil; aracın okunması sayılıyor.
+  *(CLARIFY B6)* Her ölçüm sırasında **aynı anda** başka `TraceId`'li bir istek koşar. Bu istek bir
+  araç listesi okuması (`GET /api/admin/vehicles`) ve veritabanına gider. Ölçülen isteğe `Task.WhenAll`
+  ile, bir `Barrier`'dan sonra eşlenir (`paralel-test-bariyer`). Bu bilerek kurulmuş gürültüdür:
+  `TraceId` süzgeci onu dışarıda tutar, zaman penceresi ise sayar.
 - **AC-9.** Satır 19–20: var olan araçta tek sorunlu her gövde bugünkü kodunu döner. Bu, satır 2–11'in
   her biri için tam `status`, `errorCode` ve `field`'dır. Geçerli gövde `204` döner.
 - **AC-10.** Reddedilen her AC-2/AC-3 isteğinden sonra aracın kilometresi, şasesi ve opsiyonel
@@ -474,19 +510,23 @@ ile çıkarıldı (`d22ebb9`). e2e'de eşleşme yok.
 - **AC-11.** Satır 30–31: bilinmeyen model + yıl 1800 `422 vehicle.implausible_model_year` döner.
   Bilinmeyen şube + km −1 `422 vehicle.negative_mileage` döner.
 - **AC-12.** Bellek içi sorunla reddedilen kayıt isteğinde (yıl 1800, şube boş, model boş) AC-8'in
-  sayacı `vehicle_reference` ve `dealership`'te 0'dır. *Var eşi:* geçerli kayıt ≥ 1.
+  sayacı *(CLARIFY B8)* `vehicle_catalog`, `vehicle_reference`, `dealership` ve `media`'da 0'dır.
+  *Var eşi:* geçerli kayıt her üç araç şemasında ≥ 1'dir (`vehicle_catalog`, `vehicle_reference`,
+  `dealership`).
 - **AC-13.** *Var eşi.* Yalnız bilinmeyen model `422 vehicle.reference_not_found` döner, yalnız
   bilinmeyen şube `422 vehicle.branch_not_found` döner (bugünkü kodlar).
 
 **Araç medyası (D4)**
 
 - **AC-14.** Satır 27: var olmayan araç ve yinelenen kimlik `422 vehicle.duplicate_media_asset`
-  döner.
+  döner. *(CLARIFY B2)* AC-8'in sayacı `vehicle_catalog`'da ve `media`'da 0'dır.
 - **AC-15.** Satır 28: var olan araç ve iki kez yinelenen var olmayan varlık `422
-  vehicle.duplicate_media_asset` döner, `media_asset_not_found` değil.
+  vehicle.duplicate_media_asset` döner, `media_asset_not_found` değil. *(CLARIFY B2)* Sayaç
+  `vehicle_catalog`'da ve `media`'da 0'dır.
 - **AC-16.** *Var eşi.* Var olmayan araç ve tekil, var olmayan varlık `404 vehicle.not_found` döner.
-  Var olan araç ve tekil, var olmayan varlık `422 vehicle.media_asset_not_found` döner. Boş liste
-  ve var olmayan araç `404` döner.
+  Var olan araç ve tekil, var olmayan varlık `422 vehicle.media_asset_not_found` döner. *(CLARIFY B2)*
+  Bu istekte sayaç `media` > 0 okur; varlık araması `media` şemasına gidiyor. Bu AC-14/15'teki
+  sıfırların var eşidir. Boş liste ve var olmayan araç `404` döner.
 
 **Tek kaynak (D2)**
 
@@ -494,16 +534,24 @@ ile çıkarıldı (`d22ebb9`). e2e'de eşleşme yok.
   1900 ve 2200 dâhil, km 0 geçerli, −1 geçersiz. `ChangeCoreDetails`, `Create` ve
   `ReplaceMediaAssets` bu yöntemleri çağırır ve kendi denetimleri yeşil kalır (`VehicleTests.cs`
   değişmez).
-- **AC-18.** `UpdateVehicleCommand` ve `CreateVehicleCommand`'da `1900`, `2200` ya da `< 0`
-  karşılaştırması **yok**. Kural yalnız `Vehicle`'da yaşar. Ölçü: iki dosyada `grep -nE
-  "1900|2200|< 0"` boş döner. *Var eşi:* `Vehicle.cs`'te eşleşme var.
+- **AC-18.** *(CLARIFY B5, iki parça.)* Kural yalnız `Vehicle`'da yaşar.
+  - (i) `UpdateVehicleCommand.cs` ve `CreateVehicleCommand.cs`'te `ModelYear` ya da `MileageKilometers`
+    (ya da `request.` üzerinden onların değeri) üzerinde **hiçbir karşılaştırma** yoktur: `<`, `<=`,
+    `>`, `>=`, `is <`, `is >`, `or` desenleri ve `Math.Clamp`/`Math.Max`/`Math.Min`. Ölçü bir
+    Architecture testidir. Roslyn sözdizim ağacında `BinaryExpression` ve `RelationalPattern` düğümleri
+    taranır; operandlardan birinde bu iki ad varsa kırmızı. `is null` denetimi (C25'in "eksik alan"ı)
+    karşılaştırma değildir ve serbesttir. *Var eşi:* aynı tarayıcı `Vehicle.cs`'te ≥ 1 karşılaştırma
+    bulur.
+  - (ii) İki komut dosyasının her birinde `Vehicle.ValidateCoreValues(` çağrısı vardır (sözdizim
+    ağacında `InvocationExpression`).
 
 **Rol (D6)**
 
 - **AC-19.** `POST /api/admin/staff/{var-olan}/role {role:"uzayli"}` `422 identity.invalid_role`
   `field=role` döner. Var olmayan personelle de aynı yanıt gelir (bellek içi önce).
 - **AC-20.** `POST /api/admin/staff` tanınmayan rolle `422 identity.invalid_role` `field=role`
-  döner.
+  döner. *(CLARIFY B4)* Tanınmayan rol + var olmayan şube (`branchId` = yeni bir kimlik) birlikte de
+  `422 identity.invalid_role` döner, `identity.branch_not_found` değil (R9).
 - **AC-21.** *Var eşi.* Var olmayan personel ve geçerli rol (`content_editor`) `404
   identity.staff_not_found` döner. Var olan bir satış danışmanı (son Yönetici değil) ve geçerli rol bugünkü gibi `204` döner.
 - **AC-22.** Panel: rol değiştirmede `422 identity.invalid_role` genel hata mesajını gösterir ve kod
@@ -517,12 +565,13 @@ ile çıkarıldı (`d22ebb9`). e2e'de eşleşme yok.
 
 **Yansıtma yok (şart (a))**
 
-- **AC-24.** Ayırt edici işaret değerleri `422` gövdesinde **bulunmaz**. Gövde yalnız `type`, `status`,
-  `errorCode` ve kodun yapısal parametrelerini (`field`, `locale`, `parts`) taşır. Ölçülen istekler ve
-  işaretler:
-  - düzenleme, var olmayan araç: tramer `"735291"` (işaret `735291`);
-  - aynısı renk `"ISARET0035RENK "` ile;
-  - ilan başlığı `"ISARET0035BASLIK"` ile;
+- **AC-24.** Ayırt edici işaret değerleri `422` gövdesinde **bulunmaz**. *(CLARIFY B8)* Aşağıdaki ölçülen
+  isteklerin gövdesi yalnız `type`, `status`, `errorCode`, `field` ve (dil başına alanda) `locale` taşır.
+  Bu cümle yalnız bu isteklere aittir. Başka kodlar başka yapısal parametre taşır:
+  `media_asset_not_found` → `mediaAssetId`, `incomplete` → `parts`. Ölçülen istekler ve işaretler:
+  - düzenleme, var olmayan araç: tramer `"735291\u0085"` (işaret `735291`);
+  - aynısı renk `"ISARET0035RENK\u0000"` ile;
+  - ilan başlığı `"ISARET0035BASLIK\u0001"` ile;
   - var olan araçta şase `"ISARET0035SASE01"` (`vin_immutable`);
   - kayıtta yıl 1800 ve şase `"ISARET0035KAYIT1"`;
   - rol `"isaret0035rol"`.
@@ -538,7 +587,9 @@ ile çıkarıldı (`d22ebb9`). e2e'de eşleşme yok.
 - **AC-26.** AC-8 ile **aynı düzenekte** (aynı yakalayıcı, aynı `TraceId` süzgeci, aynı şema kümesi)
   veritabanına bağlı bir red sayılır ve sonuç > 0'dır. İki red sayılır:
   - var olan araç + şase değişik → `vin_immutable`; `vehicle_catalog` > 0 (aracın okunması);
-  - var olan araç + bilinmeyen model → `reference_not_found`; `vehicle_reference` > 0.
+  - var olan araç + bilinmeyen model → `reference_not_found`; `vehicle_reference` > 0;
+  - *(CLARIFY B1)* var olan araç + var olmayan şube (yeni bir kimlik) → `branch_not_found`;
+    `dealership` > 0.
 
   AC-8'in sıfırları ancak bu iki satır aynı koşuda > 0 iken kabul edilir. Test ikisini aynı `[Fact]`
   içinde sırayla ölçer.
@@ -547,19 +598,40 @@ ile çıkarıldı (`d22ebb9`). e2e'de eşleşme yok.
 
 - **AC-27.** İki bellek içi hata matrisi (var olmayan araç kimliğiyle; her satırda tam `errorCode` ve
   `field`). Her satırda dönen hata R9 sırasında önce gelendir:
-  - renk NUL + km −1 → `text.invalid_characters` `color`;
-  - fiyat geçersiz + yıl 1800 → `vehicle.invalid_price` `price`;
-  - km −1 + yıl 1800 → `vehicle.negative_mileage`;
-  - yıl 1800 + şube boş → `vehicle.implausible_model_year`;
-  - şube boş + model boş → `vehicle.branch_required`;
-  - model boş + opsiyonel NEL → `vehicle.reference_not_found` `vehicleModelId`;
-  - eksik km + renk NUL → `text.invalid_characters` `color`;
+  *(CLARIFY B3)* R9'un düzenleme listesindeki **her ardışık çift** (11 satır):
+  1. renk NUL + kasa tipi boş → `text.invalid_characters` `color`;
+  2. kasa tipi boş + fiyat −1 → `vehicle.core_field_missing` `bodyType`;
+  3. fiyat −1 + başlık NUL → `vehicle.invalid_price` `price`;
+  4. başlık NUL + açıklama NUL → `text.invalid_characters` `listingTitle`;
+  5. açıklama NUL + km eksik → `text.invalid_characters` `listingDescription`;
+  6. km eksik + yıl eksik → `vehicle.core_field_missing` `mileageKilometers`;
+  7. **yıl eksik + km −1 → `vehicle.core_field_missing` `modelYear`.** En riskli halka: erken
+     doğrulayıcıya `request.ModelYear ?? 0` geçirilirse `negative_mileage` döner;
+  8. km −1 + yıl 1800 → `vehicle.negative_mileage` `mileageKilometers`;
+  9. yıl 1800 + şube boş → `vehicle.implausible_model_year` `modelYear`;
+  10. şube boş + model boş → `vehicle.branch_required` `branchId`;
+  11. model boş + opsiyonel NEL → `vehicle.reference_not_found` `vehicleModelId`.
+
+  Girdi içi iki satır (R9'un "defter → biçim → ayrıştırma → metin kuralı" sırası):
+  - tramer `partMap` taşır **ve** `value: "1000\u0085"` → `vehicle.invalid_field_value`
+    `damage_record_amount` (biçim, metin kuralından önce);
+  - tramer `"abc\u0085"` → `vehicle.invalid_field_value` (ayrıştırma, metin kuralından önce).
+
+  Girdiler arası:
   - iki opsiyonel girdi, ikisi de bozuk (sırayla `paint_change_map` `partMap: null`, tramer `"abc"`) →
     `vehicle.invalid_field_value` `paint_change_map`;
   - aynı iki girdi ters sırada → `vehicle.invalid_field_value` `damage_record_amount`.
-- **AC-28.** Kayıtta iki bellek içi hata: renk NUL + yıl 1800 → `text.invalid_characters`; km −1 + yıl
-  1800 → `vehicle.negative_mileage`; yıl 1800 + şube boş → `vehicle.implausible_model_year`. Aynı
-  gövde iki kez gönderildiğinde aynı yanıt döner (belirlenimli).
+- **AC-28.** *(CLARIFY B3)* Kayıtta R9 listesinin **her ardışık çifti** (7 satır):
+  1. şase NUL + renk NUL → `text.invalid_characters` `vin`;
+  2. renk NUL + kasa tipi boş → `text.invalid_characters` `color`;
+  3. kasa tipi boş + fiyat −1 → `vehicle.core_field_missing` `bodyType`;
+  4. **fiyat −1 + km −1 → `vehicle.invalid_price` `price`.** En riskli halka: yıl/km doğrulayıcısı
+     fiyattan önceye konursa `negative_mileage` döner;
+  5. km −1 + yıl 1800 → `vehicle.negative_mileage`;
+  6. yıl 1800 + şube boş → `vehicle.implausible_model_year`;
+  7. şube boş + model boş → `vehicle.branch_required`.
+
+  Aynı gövde iki kez gönderildiğinde aynı yanıt döner (belirlenimli).
 
 **Rolün panelde görünümü (şart (d))**
 
@@ -605,17 +677,21 @@ sabotaj yanlış yeri bozmuştur.
 | S20 | Rol: `IdentityProblems`'a `InvalidRole => 404` satırı eklenir | AC-19 |
 | S21 | Rol: yalnız `ChangeRoleAsync` düzeltilir, `AddAsync` eski kalır | AC-20 |
 | S22 | Rol denetimi `InvariantGuard`'ın içine, personel okumasından sonraya taşınır | AC-19 (var olmayan personel) |
-| S23 | Sayaç süzgeci `TraceId` yerine zaman penceresiyle sayar | AC-8 var eşi paralel koşuda kırılgan; süzgecin TraceId olduğu kodda okunur |
+| S23 | Sayaç süzgeci `TraceId` yerine zaman penceresiyle sayar | AC-8 (*CLARIFY B6:* ölçümle eşzamanlı, bariyerli gürültü isteği `vehicle_catalog`'u okuyor, pencere onu sayar → sıfırlar her koşuda > 0) |
 | S24 | Sayaç `vehicle_catalog`'u saymaz | AC-8 var eşi (satır 1 = 0), AC-26 |
 | S25 | Sayaç hiçbir komutu saymaz (yakalayıcı bağlanmaz) | AC-26 (iki satır 0) |
 | S26 | Hata gövdesine `["value"] = girdi` parametresi eklenir | AC-24 |
 | S27 | `SmtpNotificationTransport` benzeri istisna günlüğü: komut reddi `LogWarning("{Value}", girdi)` ile yazar | AC-25 |
-| S28 | Günlük yakalayıcısı `TraceId`'yi süzer ama hiç kayıt almaz | AC-25 var eşi |
+| S28 | Günlük yakalayıcısı `TraceId`'yi süzer ama hiç kayıt almaz | AC-25 var eşi. *CLARIFY B6:* belirlenimli: var eşi istek başına ≥ 1 kayıt istiyor, kayıt almayan yakalayıcı her koşuda 0 verir. Zamana ya da eşzamanlılığa bağlı değil |
 | S29 | R9'da km ile yıl yer değiştirir (`ValidateCoreValues` önce yılı denetler) | AC-27, AC-28 |
 | S30 | Opsiyonel geçiş girdileri `FieldKey`'e göre sıralayarak dolaşır | AC-27 (ters sıralı satır) |
 | S31 | Boş şube ile boş model denetimi yer değiştirir | AC-27 |
 | S32 | `STAFF_ROLES`'a `'owner'` eklenir | AC-30 |
 | S33 | Rol penceresinde `<select>` yerine `<input>` | AC-29 |
+| S34 | *(B4)* Personel eklemede rol denetimi şube sorgusundan sonraya taşınır | AC-20 (rol + şube satırı `branch_not_found` alır) |
+| S35 | *(B5)* Kural komuta sabit adla kopyalanır (`const int EnKucukYil = 1900; if (yil < EnKucukYil)`) | AC-18 (i) |
+| S36 | *(B1)* Sayaç yalnız `vehicle_catalog.` önekini tanır, öbürlerini atlar | AC-26 (`vehicle_reference` ve `dealership` satırları 0), sınıflanamayan satır kuralı |
+| S37 | *(B2)* Medya sırası: yinelenen denetim varlık aramasından sonraya | AC-15 (`media` > 0) |
 
 ### Ölçülemeyen (bilerek)
 
