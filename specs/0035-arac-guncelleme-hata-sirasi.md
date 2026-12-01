@@ -325,6 +325,15 @@ aynısı yapılır: `Vehicle.HasDuplicateMedia(IReadOnlyList<Guid>)` `internal s
   değişkeninin çağrısı) ve `out` argümanına da akar; `==` ve `!=` karşılaştırmadır (BULGU-4). Türemiş adlar yalnız
   değişken olarak eşleşir (üye adı değil). *Ek sınır:* karşılaştırma olmayan biçimler görülmez: daraltan dönüşüm
   (`checked((uint)km)`) ve küme üyeliği (`Enumerable.Range(1900, 301).Contains(yil)`).
+- *AP-08 (PM onayı, 2026-12-01, QA 2 ikinci yeniden denetimi):* `ref` argümanı `out` gibi kirlenir (N1); kirli çağrıya
+  argüman olarak geçen yöntem grubu (`new[] { yil }.Any(Gecersiz)`) lambda gibi, aynı dosyadaki yöntemin parametrelerini
+  kirletir (N2). `== null` ve `!= null` karşılaştırma değildir, `is null` gibi serbesttir (N3, yanlış kırmızıydı);
+  `== 0` karşılaştırmadır. **Kural (PM, 2026-12-01):** bu turdan sonra tarayıcının kaçırdığı her yeni kirlenme biçimi
+  bu Bedel'e bilinen sınır olarak yazılır, tarayıcı genişletilmez (sayılan liste bitmez, `0033` dersi); yalnız yanlış
+  kırmızı düzeltilir.
+- *AP-08 (PM onayı, 2026-12-01, QA 2 ikinci yeniden denetimi), AC-18 (ii) sınırı (N4):* (ii) bir **varlık** ölçüsüdür:
+  çağrının dosyada bulunduğunu denetler, sonucunun kullanıldığını değil. `_ = Vehicle.HasDuplicateMedia(ids);` yanında
+  bir kopya kural (i)'nin taramadığı medya dosyasında yeşil kalır. Yeni mekanizma eklenmez.
 
 **D3 — Araç kaydı aynı sıraya geçer.** `CreateVehicleCommand`'da sıra şöyle olur:
 
@@ -372,6 +381,11 @@ Yöntem `0031` AC-68'inkidir (`PanoOzetiZinciriTests.cs:239-252`):
   completed" ve veriye dokunmayan işlem denetimi (`SAVEPOINT`, `RELEASE`, `ROLLBACK TO`) açık listeyle sayılmaz;
   başka her kayıt ve öneksiz ya da çok önekli komut kırmızıdır. AC-8, AC-12, AC-14–16'nın sıfırları iki katmanda da
   0, AC-26 ve var eşleri iki katmanda da > 0'dır.
+- *AP-08 (PM onayı, 2026-12-01):* sürücü günlüğü bütün Host takımında açık olduğu için yalnız **kurulu bir ölçümde**
+  saklar: ölçüm ölçülen ve gürültü isteklerinin TraceId'lerini kurar (`NpgsqlGunlugu.Kur`), yazıcı yalnız kurulu
+  TraceId'nin kaydını o ölçümün kuyruğuna koyar, ölçüm bırakılınca kuyruk gider. Kilitsiz; modül başlatıcısında,
+  Host'tan önce kurulur. Süreç sonunda kurulu iz, saklanan kayıt ve en yüksek eşzamanlı kayıt sayısı bir kez yazılır.
+  Kurma kapalıyken (Q6) AC-8, AC-12 ve AC-14–16'nın var eşleri kırmızıdır.
 - **Sınıflama:** her satır içerdiği şema önekine göre sınıflanır. Önekler `identity.`,
   `vehicle_catalog.`, `vehicle_reference.`, `dealership.` ve `media.`'dır.
 - **Kırmızı:** hiçbir öneki taşımayan ya da birden çok önek taşıyan satır, sayılmadan **kırmızı**
@@ -723,6 +737,10 @@ sabotaj yanlış yeri bozmuştur.
 | Q3 | Medyada yinelenen kuralı `GroupBy` kopyasıyla | AC-18 (ii) (`HasDuplicateMedia` çağrısı yok) |
 | Q4a–c | Komutta yıl/km kuralı LINQ lambdasıyla, `out` argümanıyla, `Math.Sign(km) == -1` ile | AC-18 (i) |
 | Q5 | Kapalılık denetimi referanslardan önceye | AC-6c, AC-6d |
+| Q6 | *AP-08 (PM onayı, 2026-12-01):* sürücü günlüğünde kurma kapalı (yazıcı kurulu ölçümü bulamaz) | AC-8, AC-12, AC-14–16 (sürücü katmanı var eşleri 0) |
+| Q7 | *AP-08 (PM onayı, 2026-12-01, QA 2 N1):* komutta yıl kuralı `ref` argümanı üzerinden | AC-18 (i) |
+| Q8 | *AP-08 (PM onayı, 2026-12-01, QA 2 N2):* komutta yıl kuralı yöntem grubuyla (`.Any(EskiYil)`) | AC-18 (i) |
+| Q9 | *AP-08 (PM onayı, 2026-12-01, QA 2 N3):* tarayıcıda `== null` muafiyeti kaldırılır | AC-18 kataloğunun iki `null` temiz eşi |
 
 ### Ölçülemeyen (bilerek)
 
