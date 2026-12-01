@@ -250,6 +250,11 @@ jobs:
       - name: Blok yorumu ayracı kontrolü
         run: npm run check:comments
 
+      # 0034 D8 — kapının fikstür kendi-testi: 22 sabotaj biçimi kırmızı, temiz eşleri ve yanlış
+      # pozitif fikstürleri yeşil. Bir fikstür bozulursa (biçim eşiyle değişirse) adım düşer.
+      - name: Blok yorumu kapısının kendi-testi
+        run: npm run check:comments:self
+
       - name: Tip kontrolü
         run: npm run typecheck
 
