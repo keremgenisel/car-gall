@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla; CLARIFY B1–B11 işlendi) |
+| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla; CLARIFY B1–B11 ve delta N1–N3 işlendi) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleReference` (marka ve model komutları) · `Dealership` (şube ve galeri komutları; `Gallery` agregatının profil doğrulayıcısı dışa açılır) · `Content` (sayfa, SSS, yayın, ana sayfa metinleri) · `Host.Tests` (yeni matris; `SemaSayaci` şema listesi) · `Architecture.Tests` (tek kaynak taraması, sabit dosya listesi) · `docs/conventions.md` § 5 |
@@ -103,7 +103,7 @@ değiştirmiş olması bunu değiştirmez.
   iç sırası belirlenimlidir ve bugünküyle aynıdır:
   - kanonik ad;
   - görünen adlar, gövdedeki sırayla. Bir girdi içinde sıra: dil → metin kuralı → uzunluk.
-- **R4.** **Liste döndüren uçta** (U4–U12: `dealership.validation_failed` / `content.validation_failed`,
+- **R4.** **Liste döndüren uçta** (U4–U12, U14: `dealership.validation_failed` / `content.validation_failed`,
   `fields` + alan başına kod) bir aşamanın hataları **birlikte** döner. Sonraki aşamanın hataları
   yalnız önceki aşamalar boşsa hesaplanır ve döner. Aşama 2'nin bugünkü iç alt adımları değişmez:
   - şube ve galeride dil süzgeci hata verirse yalnız onun hataları döner. Alan kuralları (`BranchDraft`,
@@ -472,7 +472,7 @@ yardımcıya taşınır ya da çağrılır. **`AracYazmaSirasiTests.cs`'e dokunm
 `vehicle_reference`, `dealership` ve `media`. `content.` önekli bir komut satırı bugün
 **sınıflanamaz** ve sınıflanamayan satır kırmızıdır (`0035` CLARIFY B1). Ekleme `SemaSayaciTests`'e bir
 `content` satırı ekler: sınıflanır ve > 0.
-- *Gerekçe:* U6–U12 bu şemada.
+- *Gerekçe:* U6–U14 bu şemada.
 - *(CLARIFY B4:)* şema adları bugün **iki yerde**: `Semalar` (`SemaSayaci.cs:32`) ve `Onek()` düzenli ifadesi
   (`SemaSayaci.cs:149`, sabit liste). `Onek()` `Semalar`'dan kurulur (tek kaynak; `GeneratedRegex` yerine
   `static readonly Regex`, aynı desen). `Semalar`'a eklenen bir şema kendiliğinden sınıflanır.
@@ -602,7 +602,8 @@ hedefte, doğru sürümle aldığı yanıt.
 **Sayaç (D5, D6)**
 
 - **AC-13.** Bellek içi redde veritabanına gidilmez. B02, B05, M02, M03, M05, M08, S02, S03, G01,
-  P02, P03, P08, F02, F03, U8'in YOK satırı, H1 ve *(B5)* soru NUL'lü SSS oluşturma (U14), **`identity` dışındaki
+  P02, P03, P08, F02, F03, U8'in YOK satırı, H1 ve *(B5)* soru NUL'lü SSS oluşturma (U14; *delta N3:* yanıtı bugünkü gibi `422 content.validation_failed`,
+  `fields=tr.question` — `500` ile düşen istek de 0 komut sayardı), **`identity` dışındaki
   bütün sınıflanan şemalarda** (`SemaSayaci.Semalar` eksi `identity`; `0035` `AracSemalari` deseni) **iki
   katmanda da 0 komut** çalıştırır:
   - EF günlüğü ve Npgsql sürücü günlüğü;
@@ -611,7 +612,7 @@ hedefte, doğru sürümle aldığı yanıt.
   Her ölçüm, aynı şemayı okuyan, başka `TraceId`'li ve gönderim anında bariyerle eşzamanlı bir gürültü
   isteğiyle yapılır. Gürültü isteğinin kendi sayısı o şemada > 0'dır.
 - **AC-14.** **Var eşleri (aynı düzenek, aynı koşu).** B01 `vehicle_reference` > 0, S01 `dealership` > 0,
-  P01 `content` > 0, G05 `dealership` > 0 ve H1'in geçerli gövdeli eşi (eski sürüm, geçerli metin →
+  P01 `content` > 0, G05 `dealership` > 0, *(delta N3)* geçerli SSS oluşturma `201` ve `content` > 0, ve H1'in geçerli gövdeli eşi (eski sürüm, geçerli metin →
   `409`) `content` > 0. Bunlar iki katmanda da ölçülür.
 - **AC-15.** `SemaSayaci` `content.` önekli komutu `content` şemasına sınıflar. `SemaSayaciTests`'te bir
   `content` satırı > 0 sayılır. Hiçbir şemaya uymayan satır bugünkü gibi kırmızıdır. *(B4)* `Onek()`'in
@@ -749,7 +750,7 @@ eşini kırmızıya çevirir.
 | Q1 | *(B3)* `GalleryCommands.cs`'e `using static …Domain.Gallery;` + çıplak `CommercialNameRequired` | AC-20 (iii) |
 | Q2 | *(B3)* `using G = …Domain.Gallery;` + `G.TaxNumberTooLong` | AC-20 (iii) |
 | Q3 | *(B3)* Tam nitelikli `CarGallery.Modules.Dealership.Domain.Gallery.CommercialNameRequired` | AC-20 (iii) |
-| Q4 | *(B3)* `GalleryCommands.cs`'te yerel `ValidateProfile` işlevi (kopya kural) ve niteliksiz çağrısı; ya da `gallery?.…` üzerinden çağrı | AC-20 (i) |
+| Q4 | *(B3)* `GalleryCommands.cs`'te yerel `ValidateProfile` işlevi (kopya kural) ve niteliksiz çağrısı | AC-20 (i) |
 | Q5 | *(B3)* Kodu dize sabitiyle kopyalama: `errors.Add("commercialName", "gallery.commercial_name_required")` | AC-20 (iv) |
 
 ### Ölçülemeyen (bilerek)
