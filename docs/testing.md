@@ -211,7 +211,9 @@ testlerin verisini de taşır. Üç kural *(spec `0034` D11)*:
 - **Sayfanın ilk sayfasına dayanan test verisini kendi kurar.** "İlk sayfada fiyatı sorulan bir kart
   var" gibi bir iddia birikmiş veriyle düşer: test ilanını panel ucundan kurar, koşuya özgü bir
   süzgeçle (ör. `mileageMin=mileageMax`) ona gider ve kartı kendi adresiyle bulur. Beklenen sırayı
-  ayrı bir API okumasından değil sayfanın kendi yanıtından alır (`waitForResponse`).
+  ayrı bir API okumasından değil sayfanın kendi yanıtından alır (`waitForResponse`). Ayrı bir okuma yalnız
+  sayfa açılmadan önce kurulması gereken veri için kalabilir: `iletisim.spec`'in özel günü şubenin yerel
+  tarihine göre hesaplanıp sayfadan önce yazılmalı; o okuma tarihi verir, sırayı vermez.
 
 ### CI kapıları — frontend
 
