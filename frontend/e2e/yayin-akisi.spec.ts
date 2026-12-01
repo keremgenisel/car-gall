@@ -26,7 +26,7 @@ async function yoneticiOlarakGirAsync(page: Page) {
   await ortakYoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
 }
 
-async function aracKaydetAsync(page: Page, sase: string) {
+async function aracKaydetAsync(page: Page, sase: string, kilometre = 48_500) {
   await page.goto('/admin/vehicle-new')
   await expect(page.getByTestId('vehicle-form')).toBeVisible()
 
@@ -54,7 +54,7 @@ async function aracKaydetAsync(page: Page, sase: string) {
   }
 
   await page.getByLabel('Model yılı', { exact: true }).fill('2021')
-  await page.getByLabel('Kilometre', { exact: true }).fill('48500')
+  await page.getByLabel('Kilometre', { exact: true }).fill(String(kilometre))
   await page.getByLabel('Renk', { exact: true }).fill('Gece Mavisi')
   await page.getByLabel('Şase numarası', { exact: true }).fill(sase)
   await page.getByLabel('Fiyat', { exact: true }).fill('1250000')
@@ -107,9 +107,12 @@ async function hazirFotografAsync(page: Page, vehicleId: string) {
 
 test('0012b/AC-1, 0012b/AC-41: araç yayına alınır ve vitrinde görünür', async ({ page }) => {
   const sase = benzersizSase('E2EYAY')
+  // `0034` D4 (genişleme) — koşuya özgü kilometre: vitrin ilanı bununla süzülür. İlk 100'e bakmak, öne
+  // çıkarılmış ilanlar biriktiğinde yeni ve öne çıkarılmamış ilanı sayfanın dışında bırakıyordu.
+  const kilometre = 400_001 + Math.floor(Math.random() * 500_000)
 
   await yoneticiOlarakGirAsync(page)
-  await aracKaydetAsync(page, sase)
+  await aracKaydetAsync(page, sase, kilometre)
   const vehicleId = await aracaGitAsync(page, sase)
 
   // Fotoğraf YOKKEN yayın reddediliyor ve eksikler LİSTE hâlinde görünüyor (AC-9).
@@ -127,7 +130,9 @@ test('0012b/AC-1, 0012b/AC-41: araç yayına alınır ve vitrinde görünür', a
   await expect(page.getByTestId('vehicle-action-done')).toBeVisible()
 
   // Ziyaretçi tarafı: oturum YOK ve ilan vitrinde.
-  const vitrin = await page.request.get('/api/catalog/showcase-listings?locale=tr&pageSize=100')
+  const vitrin = await page.request.get(
+    `/api/catalog/showcase-listings?locale=tr&mileageMin=${kilometre}&mileageMax=${kilometre}`,
+  )
 
   expect(vitrin.ok()).toBe(true)
 
@@ -136,7 +141,8 @@ test('0012b/AC-1, 0012b/AC-41: araç yayına alınır ve vitrinde görünür', a
   // `0021` — form seçenekleri SIRAYLA seçiyor: ilk marka (alfabetik) BMW, ilk modeli 3 Serisi.
   // Adres marka + model kanonik adından üretilir (C2). Önceki hâli tek markalı tohumun 2021
   // model yıllı bir Corolla'sına yaslanıyordu ve yayınlanan aracı ölçmüyordu.
-  expect(sayfa.items.some((item) => item.slug.startsWith('bmw-3-serisi-2021-'))).toBe(true)
+  expect(sayfa.items).toHaveLength(1)
+  expect(sayfa.items[0]!.slug.startsWith('bmw-3-serisi-2021-')).toBe(true)
 })
 
 test('0012b/AC-11, 0012b/AC-13: yayındaki ilan rezerve edilir ve satıldı işaretlenir', async ({

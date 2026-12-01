@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { kanit } from './kanit'
+import { kendiIlaniAsync, kendiKartiAsync } from './kendiIlan'
 
 test('frontend-001/AC-1: üst bar ve içerik alanı', async ({ page }) => {
   await page.goto('/tr/cars')
@@ -24,9 +25,11 @@ test('frontend-001/AC-6: kart alanları', async ({ page }) => {
 })
 
 test('frontend-001/AC-7: rezerve rozeti', async ({ page }) => {
-  await page.goto('/tr/cars')
-  const kart = page.getByTestId('listing-card').filter({ hasText: 'Rezerve' }).first()
+  // `0034` D4 (genişleme) — kendi rezerve ilanı, kendi kartı; ilk sayfadaki herhangi bir kart değil.
+  const ilan = await kendiIlaniAsync(page, { rezerve: true })
+  const kart = await kendiKartiAsync(page, ilan)
   await expect(kart).toBeVisible()
+  await expect(kart).toContainText('Rezerve')
   await kanit(page, kart, 'frontend-001-ac7.png')
 })
 
