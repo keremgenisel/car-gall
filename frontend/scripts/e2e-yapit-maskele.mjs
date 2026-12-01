@@ -8,8 +8,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { extname, join, relative } from 'node:path'
+import { basename, dirname, extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
 
 /**
@@ -17,13 +18,20 @@ import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
  * rapor ve `host.log` CI sırrı, TOTP tohumu ya da oturum çerezi taşımamalı.
  *
  * Değer listesi koşunun kendisinden toplanır (desenle tahmin edilmez): kurulum parolası, iki anahtar, TOTP
- * tohumu, paylaşılan oturumun biriken çerezleri, `YONETICI_PAROLA`, çerez biriktirme dosyasının adı ve
- * `E2E_YAPIT_EK_SIRLAR` (satır başına bir değer; CI'da `secrets.*` kullanılırsa buraya eklenir). Her değer düz,
- * URL-kodlu, JSON kaçışlı, `\uXXXX` ve base64 (üç hizalama) biçimleriyle aranır.
+ * tohumu, paylaşılan oturumun biriken çerezleri, testlerin KENDİ ürettiği sırlar (kendi hesabının tohumu ve
+ * kurtarma kodları, bülten bağlantılarının `token`'ı — `e2e/giris.ts` `SIR_BIRIKIMI`), `YONETICI_PAROLA`, iki
+ * biriktirme dosyasının adı ve `E2E_YAPIT_EK_SIRLAR` (satır başına bir değer; CI'da `secrets.*` kullanılırsa
+ * buraya eklenir). Her değer düz, URL-kodlu, JSON kaçışlı, `\uXXXX` ve base64 (üç hizalama) biçimleriyle aranır.
  *
  * Yapısal maskeleme listeye EK: izdeki her `Cookie`/`Set-Cookie` başlığının değeri, `otpauth://` adresindeki
- * `secret=` ve iki adımlı kurulum yanıtındaki `secret` alanı. Açılan arşivler: her `trace.zip`, raporun
+ * `secret=`, iki adımlı kurulum yanıtındaki `secret` alanı, `codes`/`recoveryCodes` dizileri, kurtarma kodu
+ * biçimindeki her dize ve iki adımlı kurulumun kare kodu (SVG `path`'i). Açılan arşivler: her `trace.zip`, raporun
  * `data/*.zip`'leri ve `index.html`'e gömülü zip.
+ *
+ * Görüntü (QA 2 BULGU-1): tohum, kare kod ve kurtarma kodları ekranda da görünür; ekran karesi metin gibi
+ * maskelenemez. İki adımlı kurulum ekranının DOM'u (anlık görüntüde `data-testid`) bulunan bir izde her görüntü
+ * girdisi (`screencast/` kareleri, `attachments/`) boşaltılır; aynı klasördeki ve raporun `data/`'sındaki o
+ * izin ekran görüntüleri silinir. Tarama bunu da denetler.
  *
  * Tarama maskelenmiş kopyada yapılır; bulunursa çıkış kodu 1'dir ve CI yükleme yapmaz. İleti dosya yolunu ve
  * değerin listedeki sırasını basar, değeri basmaz.
@@ -32,6 +40,16 @@ import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
  */
 const MASKE = '[maskeli]'
 const IKILI = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.ttf', '.woff', '.woff2', '.ico'])
+/** `codes` ya da `recoveryCodes` dizisi (düz JSON ve JSON dizesi içinde kaçışlı). */
+const KOD_DIZISI = /(\\?"(?:recoveryC|c)odes\\?"\s*:\s*\[)([^\]]*)(\])/g
+const DIZI_DIZESI = /(\\?")(?:[^"\\]|\\(?!")[^"])*?(\\?")/g
+/** Ürünün kurtarma kodu biçimi (`RecoveryCodeText`): dört dörtlü grup, alfabe 0/1/I/O'suz. */
+const KURTARMA_KODU = /\b[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){3}\b/g
+/** Kare kodun SVG yolu (`qrcode.react`): yalnız `M`/`h`/`v`/`H`/`V`/`z` ve sayılar, uzun. */
+const KARE_KOD = /((?:\\?"d\\?"\s*:\s*\\?"|\bd=\\?"))M[MhvHVz0-9 ,.]{200,}/g
+/** İki adımlı kurulum ekranının DOM'u (anlık görüntüde öznitelik olarak; `src/`'deki `getByTestId(...)` değil). */
+const KURULUM_EKRANI =
+  /data-testid(?:\\?"\s*:\s*\\?"|=\\?")(?:two-factor-manual-secret|two-factor-qr|recovery-codes)\\?"/
 const kok = fileURLToPath(new URL('..', import.meta.url))
 const arguman = argumanlar(process.argv.slice(2))
 const cikti = arguman.get('--cikti')
@@ -70,7 +88,16 @@ for (const klasor of ['test-results', 'playwright-report']) {
 // ---------------------------------------------------------------- maskeleme
 
 let maskelenen = 0
+let bosaltilan = 0
 if (!maskelemeKapali) {
+  // Önce: iki adımlı kurulum ekranını taşıyan izler ve onların ekran görüntüsü adları (içerik sha1'i).
+  const { klasorler, adlar } = gorselIzleri(cikti)
+  for (const dosya of dosyalar(cikti)) {
+    if (gorselMi(readFileSync(dosya)) && gorselSilinir(dosya, klasorler, adlar)) {
+      rmSync(dosya)
+      bosaltilan++
+    }
+  }
   for (const dosya of dosyalar(cikti)) {
     const veri = readFileSync(dosya)
     const yeni = dosyaMaskele(dosya, veri)
@@ -82,16 +109,27 @@ if (!maskelemeKapali) {
 
 const bulgular = []
 for (const dosya of dosyalar(cikti)) tara(relative(cikti, dosya), dosya, readFileSync(dosya))
+{
+  const { klasorler, adlar } = gorselIzleri(cikti)
+  for (const dosya of dosyalar(cikti)) {
+    if (gorselMi(readFileSync(dosya)) && gorselSilinir(dosya, klasorler, adlar))
+      bulgular.push(
+        `${relative(cikti, dosya)}: iki adımlı kurulum ekranını taşıyan izin ekran görüntüsü`,
+      )
+  }
+}
 
 console.log(
-  `D12: ${liste.length} değer (${bicimler.length} biçim), ${maskelemeKapali ? 'maskeleme KAPALI' : `${maskelenen} yerde maskelendi`}.`,
+  `D12: ${liste.length} değer (${bicimler.length} biçim), ${maskelemeKapali ? 'maskeleme KAPALI' : `${maskelenen} yerde maskelendi, ${bosaltilan} görüntü silindi`}.`,
 )
 if (bulgular.length > 0) {
   console.error('D12 tarama KIRMIZI — yapıt yüklenmeyecek:')
   for (const bulgu of [...new Set(bulgular)]) console.error(`  ${bulgu}`)
   process.exit(1)
 }
-console.log('D12 tarama yeşil: listedeki hiçbir değer ve maskelenmemiş çerez başlığı yok.')
+console.log(
+  'D12 tarama yeşil: listedeki hiçbir değer, maskelenmemiş çerez başlığı, tohum, kurtarma kodu, kare kod ve iki adımlı kurulumun görüntüsü yok.',
+)
 
 // ================================================================ yardımcılar
 
@@ -121,6 +159,8 @@ function degerListesi() {
   ekle('TWO_FACTOR_KEY', process.env.TWO_FACTOR_KEY)
   ekle('NEWSLETTER_SIGNING_KEY', process.env.NEWSLETTER_SIGNING_KEY)
   ekle('TOTP tohumu', oku(join(tmpdir(), 'cargall-e2e-ikinci-adim.txt')))
+  for (const satir of oku(join(tmpdir(), 'cargall-e2e-sir-birikimi.txt')).split('\n'))
+    ekle('testin ürettiği sır', satir)
   for (const satir of oku(join(tmpdir(), 'cargall-e2e-cerez-birikimi.txt')).split('\n'))
     ekle('oturum çerezi', satir)
   try {
@@ -133,6 +173,7 @@ function degerListesi() {
   ekle('YONETICI_PAROLA', /export const YONETICI_PAROLA = '([^']+)'/.exec(kurulum)?.[1])
   // AC-46 — çerez biriktirme dosyasının ADI da yapıtta geçmez (izdeki `src/` giris.ts'i taşır).
   ekle('çerez biriktirme dosyasının adı', 'cargall-e2e-cerez-birikimi')
+  ekle('sır biriktirme dosyasının adı', 'cargall-e2e-sir-birikimi')
   for (const satir of (process.env.E2E_YAPIT_EK_SIRLAR ?? '').split('\n'))
     ekle('E2E_YAPIT_EK_SIRLAR', satir)
   return degerler
@@ -191,8 +232,7 @@ function ikiliMi(ad, veri) {
 
 /** Bir dosyanın maskelenmiş içeriği; değişiklik yoksa `null`. */
 function dosyaMaskele(ad, veri) {
-  if (ad.endsWith('.zip'))
-    return zipYaz(zipOku(veri).map((g) => ({ ad: g.ad, veri: girdiMaskele(g.ad, g.veri) })))
+  if (ad.endsWith('.zip')) return zipMaskele(veri)
   if (ikiliMi(ad, veri)) return null
   let metin = veri.toString('utf8')
   if (ad.endsWith('.html')) {
@@ -208,9 +248,22 @@ function dosyaMaskele(ad, veri) {
   return yeni === veri.toString('utf8') ? null : Buffer.from(yeni, 'utf8')
 }
 
+function zipMaskele(veri) {
+  const girdiler = zipOku(veri)
+  const kurulum = kurulumEkraniVar(girdiler)
+  return zipYaz(
+    girdiler.map((g) => {
+      if (kurulum && gorselMi(g.veri)) {
+        bosaltilan++
+        return { ad: g.ad, veri: Buffer.alloc(0) }
+      }
+      return { ad: g.ad, veri: girdiMaskele(g.ad, g.veri) }
+    }),
+  )
+}
+
 function girdiMaskele(ad, veri) {
-  if (ad.endsWith('.zip'))
-    return zipYaz(zipOku(veri).map((g) => ({ ad: g.ad, veri: girdiMaskele(g.ad, g.veri) })))
+  if (ad.endsWith('.zip')) return zipMaskele(veri)
   if (ikiliMi(ad, veri)) return veri
   return Buffer.from(metinMaskele(ad, veri.toString('utf8')), 'utf8')
 }
@@ -236,11 +289,56 @@ function metinMaskele(ad, metin) {
     .replace(/(otpauth:\/\/[^\s"'<>]*?[?&](?:amp;)?secret=)[^&\s"'<>\\]+/gi, `$1${MASKE}`)
     .replace(/("secret"\s*:\s*")[^"]*(")/g, `$1${MASKE}$2`)
     .replace(/(\\"secret\\"\s*:\s*\\")(?:[^"\\]|\\[^"])*(\\")/g, `$1${MASKE}$2`)
+    .replace(
+      KOD_DIZISI,
+      (_, bas, govde, son) => `${bas}${govde.replace(DIZI_DIZESI, `$1${MASKE}$2`)}${son}`,
+    )
+    .replace(KURTARMA_KODU, MASKE)
+    .replace(KARE_KOD, `$1${MASKE}`)
   for (const { b } of bicimler) {
     if (sonuc.includes(b)) sonuc = sonuc.split(b).join(MASKE)
   }
   if (sonuc !== metin) maskelenen++
   return sonuc
+}
+
+function gorselMi(veri) {
+  return (
+    (veri.length > 8 && veri.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) ||
+    (veri.length > 3 && veri[0] === 0xff && veri[1] === 0xd8 && veri[2] === 0xff)
+  )
+}
+
+function kurulumEkraniVar(girdiler) {
+  return girdiler.some(
+    (g) =>
+      !g.ad.startsWith('src/') && !gorselMi(g.veri) && KURULUM_EKRANI.test(g.veri.toString('utf8')),
+  )
+}
+
+/** Kurulum ekranını taşıyan izlerin klasörleri ve içlerindeki görüntülerin adları (`attachments/<sha1>`). */
+function gorselIzleri(klasor) {
+  const klasorler = new Set()
+  const adlar = new Set()
+  for (const dosya of dosyalar(klasor)) {
+    if (!dosya.endsWith('.zip')) continue
+    const girdiler = zipOku(readFileSync(dosya))
+    if (!kurulumEkraniVar(girdiler)) continue
+    klasorler.add(dirname(dosya))
+    for (const g of girdiler) if (g.ad.startsWith('attachments/')) adlar.add(basename(g.ad))
+  }
+  return { klasorler, adlar }
+}
+
+/**
+ * Zip dışındaki bir görüntü: kurulum ekranlı izle aynı `test-results/` klasöründeyse ya da adı (raporun `data/`'sı)
+ * veya içeriğinin sha1'i o izin bir ekine eşitse.
+ */
+function gorselSilinir(dosya, klasorler, adlar) {
+  const ad = basename(dosya).replace(/\.[^.]+$/, '')
+  const ozet = createHash('sha1').update(readFileSync(dosya)).digest('hex')
+  const rapor = dosya.includes(`${join('playwright-report', 'data')}`)
+  return (!rapor && klasorler.has(dirname(dosya))) || adlar.has(ad) || adlar.has(ozet)
 }
 
 function cerezleriMaskele(dugum, ustAnahtar) {
@@ -271,7 +369,13 @@ function cerezleriMaskele(dugum, ustAnahtar) {
 
 function tara(yol, ad, veri) {
   if (ad.endsWith('.zip')) {
-    for (const g of zipOku(veri)) tara(`${yol} › ${g.ad}`, g.ad, g.veri)
+    const girdiler = zipOku(veri)
+    const kurulum = kurulumEkraniVar(girdiler)
+    for (const g of girdiler) {
+      if (kurulum && gorselMi(g.veri))
+        bulgular.push(`${yol} › ${g.ad}: iki adımlı kurulum ekranını taşıyan izde görüntü`)
+      tara(`${yol} › ${g.ad}`, g.ad, g.veri)
+    }
     return
   }
   if (ikiliMi(ad, veri)) return
@@ -297,6 +401,16 @@ function tara(yol, ad, veri) {
     const deger = m[1] ?? m[2]
     if (deger !== MASKE && deger !== '') bulgular.push(`${yol}: maskelenmemiş "secret" alanı`)
   }
+  for (const m of metin.matchAll(KOD_DIZISI)) {
+    for (const d of m[2].matchAll(DIZI_DIZESI)) {
+      if (!d[0].includes(MASKE) && d[0].replace(/\\?"/g, '') !== '')
+        bulgular.push(`${yol}: maskelenmemiş codes/recoveryCodes dizisi`)
+    }
+  }
+  if (KURTARMA_KODU.test(metin)) bulgular.push(`${yol}: kurtarma kodu biçiminde dize`)
+  KURTARMA_KODU.lastIndex = 0
+  if (KARE_KOD.test(metin)) bulgular.push(`${yol}: iki adımlı kurulumun kare kodu (SVG path)`)
+  KARE_KOD.lastIndex = 0
   if (/\.(trace|network)$/.test(ad)) {
     for (const satir of metin.split('\n')) {
       if (!satir.trim().startsWith('{')) continue
