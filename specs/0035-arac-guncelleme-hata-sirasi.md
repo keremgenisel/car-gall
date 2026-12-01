@@ -321,6 +321,10 @@ aynısı yapılır: `Vehicle.HasDuplicateMedia(IReadOnlyList<Guid>)` `internal s
   izler: yerel değişken, atama, ayrıştırma, desen tanımı, `foreach`, aynı dosyadaki yönteme ya da yerel
   işleve geçen argüman → parametre; ilişkisel desende yönettiği ifade ya da özellik adı; `Math.Clamp/Max/Min`.
   *Sınır:* akış dosyayı aşmaz; başka tipin alanı ya da özelliği üzerinden geçen değer görülmez.
+- *AP-08 (PM onayı, 2026-12-01, QA 2 yeniden denetimi):* kirlenme lambdaya (kirli alıcılı ya da argümanlı çağrıya geçen lambda, LINQ dahil; yerel lambda
+  değişkeninin çağrısı) ve `out` argümanına da akar; `==` ve `!=` karşılaştırmadır (BULGU-4). Türemiş adlar yalnız
+  değişken olarak eşleşir (üye adı değil). *Ek sınır:* karşılaştırma olmayan biçimler görülmez: daraltan dönüşüm
+  (`checked((uint)km)`) ve küme üyeliği (`Enumerable.Range(1900, 301).Contains(yil)`).
 
 **D3 — Araç kaydı aynı sıraya geçer.** `CreateVehicleCommand`'da sıra şöyle olur:
 
@@ -361,6 +365,13 @@ Yöntem `0031` AC-68'inkidir (`PanoOzetiZinciriTests.cs:239-252`):
   (veritabanında düşen komut veritabanına gitmiştir). Kategorinin komut yürütmeyen bilinen yaşam döngüsü
   kayıtları (oluşturma, başlatma, yürütülüyor, okuyucunun kapanması) açık bir listeyle sayılmaz; kategoride
   bunların dışındaki her kayıt **kırmızı** verir.
+- *AP-08 (PM onayı, 2026-12-01, QA 2 yeniden denetimi):* **İkinci katman: sürücü günlüğü (BULGU-1).** EF'in kategorisi ham ADO komutunu
+  (`GetDbConnection().CreateCommand()`) görmez. Test süreci, veri kaynakları kurulmadan önce Npgsql'in genel günlüğünü
+  bağlar (`NpgsqlGunlugu`; yalnız `Npgsql.Command`, TraceId ortam `Activity`'den). Sürücü katmanında "Executing
+  command:" ve "Executing batch:" sayılır (düşen komut da); "Cleaning up reader", "Command/Batch execution
+  completed" ve veriye dokunmayan işlem denetimi (`SAVEPOINT`, `RELEASE`, `ROLLBACK TO`) açık listeyle sayılmaz;
+  başka her kayıt ve öneksiz ya da çok önekli komut kırmızıdır. AC-8, AC-12, AC-14–16'nın sıfırları iki katmanda da
+  0, AC-26 ve var eşleri iki katmanda da > 0'dır.
 - **Sınıflama:** her satır içerdiği şema önekine göre sınıflanır. Önekler `identity.`,
   `vehicle_catalog.`, `vehicle_reference.`, `dealership.` ve `media.`'dır.
 - **Kırmızı:** hiçbir öneki taşımayan ya da birden çok önek taşıyan satır, sayılmadan **kırmızı**
@@ -499,7 +510,9 @@ Kelime eklendikten sonra çıkan yeni eşleşmeler tek sorunlu gövde kullanıyo
   bilinmeyen şube, şase değişik.
 - **AC-6.** Kapalı alan + bozuk değer (`damage_record_amount` Kapalı, değer `"abc"`) `422
   vehicle.invalid_field_value` döner. Kapalı alan + geçerli değer bugünkü gibi `422
-  vehicle.field_closed` döner (var eşi).
+  vehicle.field_closed` döner (var eşi). *AP-08 (PM onayı, 2026-12-01, QA 2 yeniden denetimi):* var olan araç + kapalı tramer (geçerli değer) +
+  bilinmeyen model `422 vehicle.reference_not_found` `vehicleModelId`; aynısı bilinmeyen şubeyle `422
+  vehicle.branch_not_found` `branchId` döner: kapalılık aşama 3'ün sonundadır (BULGU-3).
 - **AC-7.** İki opsiyonel girdi: birincisi geçerli, ikincisi bozuk (`"1000\u0085"`). Var olmayan
   araçta yanıt `422 text.invalid_characters` `field=damage_record_amount`'tur. Bu, yalnız ilk girdiye
   bakan bir bellek içi geçişi yakalar.
@@ -553,7 +566,8 @@ Kelime eklendikten sonra çıkan yeni eşleşmeler tek sorunlu gövde kullanıyo
     karşılaştırma değildir ve serbesttir. *Var eşi:* aynı tarayıcı `Vehicle.cs`'te ≥ 1 karşılaştırma
     bulur.
   - (ii) İki komut dosyasının her birinde `Vehicle.ValidateCoreValues(` çağrısı vardır (sözdizim
-    ağacında `InvocationExpression`).
+    ağacında `InvocationExpression`). *AP-08 (PM onayı, 2026-12-01, QA 2 yeniden denetimi):* `UpdateVehicleMediaCommand.cs`'te de
+    `Vehicle.HasDuplicateMedia(` çağrısı vardır (BULGU-2).
 
 **Rol (D6)**
 
@@ -705,6 +719,10 @@ sabotaj yanlış yeri bozmuştur.
 | S35 | *(B5)* Kural komuta sabit adla kopyalanır (`const int EnKucukYil = 1900; if (yil < EnKucukYil)`) | AC-18 (i) |
 | S36 | *(B1)* Sayaç yalnız `vehicle_catalog.` önekini tanır, öbürlerini atlar | AC-26 (`vehicle_reference` ve `dealership` satırları 0), sınıflanamayan satır kuralı |
 | S37 | *(B2)* Medya sırası: yinelenen denetim varlık aramasından sonraya | AC-15 (`media` > 0) |
+| Q1 | *AP-08 (PM onayı, 2026-12-01, QA 2 yeniden denetimi):* düzenleme komutunun başında ham ADO komutu (`GetDbConnection().CreateCommand()`, `select count(*) from vehicle_catalog.vehicles`) | AC-8 (sürücü katmanı > 0) |
+| Q3 | Medyada yinelenen kuralı `GroupBy` kopyasıyla | AC-18 (ii) (`HasDuplicateMedia` çağrısı yok) |
+| Q4a–c | Komutta yıl/km kuralı LINQ lambdasıyla, `out` argümanıyla, `Math.Sign(km) == -1` ile | AC-18 (i) |
+| Q5 | Kapalılık denetimi referanslardan önceye | AC-6c, AC-6d |
 
 ### Ölçülemeyen (bilerek)
 
