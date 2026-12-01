@@ -233,19 +233,17 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
 
         foreach ((Satir satir, string sema) in veritabani)
         {
-            IReadOnlyDictionary<string, int> sayi = await SayarakBekleAsync(satir);
-            Assert.True(sayi[sema] > 0, $"{satir.No}: {sema} = 0 — sayaç bu şemayı görmüyor.");
+            SemaSayaci.Sayim sayi = await SayarakBekleAsync(satir);
+            Assert.True(sayi.Pozitif(sema), $"{satir.No}: {sema} bir katmanda 0 — sayaç bu şemayı görmüyor ({sayi}).");
         }
 
-        IReadOnlyDictionary<string, int> bir = await SayarakBekleAsync(Matris.Single(satir => satir.No == "01"));
-        Assert.True(bir["vehicle_catalog"] >= 1, "Satır 1: vehicle_catalog = 0 — aracın okunması sayılmıyor.");
+        SemaSayaci.Sayim bir = await SayarakBekleAsync(Matris.Single(satir => satir.No == "01"));
+        Assert.True(bir.Pozitif("vehicle_catalog"), $"Satır 1: aracın okunması bir katmanda sayılmıyor ({bir}).");
 
         foreach (Satir satir in Matris.Where(satir => satir.No is "02" or "03" or "04" or "05" or "06" or "07" or "08" or "09"))
         {
-            IReadOnlyDictionary<string, int> sayi = await SayarakBekleAsync(satir);
-            Assert.True(
-                AracSemalari.All(sema => sayi[sema] == 0),
-                $"Satır {satir.No}: {string.Join(", ", AracSemalari.Select(sema => $"{sema}={sayi[sema]}"))}");
+            SemaSayaci.Sayim sayi = await SayarakBekleAsync(satir);
+            Assert.True(sayi.Sifir(AracSemalari), $"Satır {satir.No}: {sayi}");
         }
 
         Assert.NotEqual(Guid.Empty, varId);
@@ -262,14 +260,12 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
             new("AC-12.model", "kayıt, model boş", Post, false, [ModelBos], 422, "vehicle.reference_not_found", "vehicleModelId"),
         })
         {
-            IReadOnlyDictionary<string, int> sayi = await SayarakBekleAsync(satir);
-            Assert.True(AracSemalari.All(sema => sayi[sema] == 0), $"{satir.No}: {string.Join(", ", AracSemalari.Select(sema => $"{sema}={sayi[sema]}"))}");
+            SemaSayaci.Sayim sayi = await SayarakBekleAsync(satir);
+            Assert.True(sayi.Sifir(AracSemalari), $"{satir.No}: {sayi}");
         }
 
-        IReadOnlyDictionary<string, int> gecerli = await SayarakBekleAsync(new Satir("AC-12.gecerli", "kayıt, geçerli", Post, false, [], 201, null, null));
-        Assert.True(
-            new[] { "vehicle_catalog", "vehicle_reference", "dealership" }.All(sema => gecerli[sema] >= 1),
-            string.Join(", ", gecerli.Select(cift => $"{cift.Key}={cift.Value}")));
+        SemaSayaci.Sayim gecerli = await SayarakBekleAsync(new Satir("AC-12.gecerli", "kayıt, geçerli", Post, false, [], 201, null, null));
+        Assert.True(new[] { "vehicle_catalog", "vehicle_reference", "dealership" }.All(gecerli.Pozitif), gecerli.ToString());
     }
 
     [Fact(DisplayName = "0035/AC-14, AC-15, AC-16: medyada yinelenen kimlik vehicle_catalog ve media'da 0 komut (YOK ve VAR); tekil var olmayan varlık media > 0 (var eşi)")]
@@ -277,15 +273,15 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
     {
         foreach (string no in new[] { "27", "28" })
         {
-            IReadOnlyDictionary<string, int> sayi = await SayarakBekleAsync(Matris.Single(satir => satir.No == no));
-            Assert.True(sayi["vehicle_catalog"] == 0 && sayi["media"] == 0, $"Satır {no}: vehicle_catalog={sayi["vehicle_catalog"]}, media={sayi["media"]}");
+            SemaSayaci.Sayim sayi = await SayarakBekleAsync(Matris.Single(satir => satir.No == no));
+            Assert.True(sayi.Sifir(["vehicle_catalog", "media"]), $"Satır {no}: {sayi}");
         }
 
-        IReadOnlyDictionary<string, int> ucuncu = await SayarakBekleAsync(YalnizVeritabani.Single(satir => satir.No == "AC-15.abb"));
-        Assert.True(ucuncu["vehicle_catalog"] == 0 && ucuncu["media"] == 0, $"AC-15.abb: vehicle_catalog={ucuncu["vehicle_catalog"]}, media={ucuncu["media"]}");
+        SemaSayaci.Sayim ucuncu = await SayarakBekleAsync(YalnizVeritabani.Single(satir => satir.No == "AC-15.abb"));
+        Assert.True(ucuncu.Sifir(["vehicle_catalog", "media"]), $"AC-15.abb: {ucuncu}");
 
-        IReadOnlyDictionary<string, int> varEsi = await SayarakBekleAsync(YalnizVeritabani.Single(satir => satir.No == "AC-16.var"));
-        Assert.True(varEsi["media"] > 0, "AC-16: media = 0 — varlık araması sayılmıyor.");
+        SemaSayaci.Sayim varEsi = await SayarakBekleAsync(YalnizVeritabani.Single(satir => satir.No == "AC-16.var"));
+        Assert.True(varEsi.Pozitif("media"), $"AC-16: varlık araması bir katmanda sayılmıyor ({varEsi}).");
     }
 
     // ================================================================ yansıtma yok (şart (a))
@@ -357,7 +353,7 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
         return await DogrulaAsync(satir, yanit);
     }
 
-    private async Task<IReadOnlyDictionary<string, int>> SayarakBekleAsync(Satir satir)
+    private async Task<SemaSayaci.Sayim> SayarakBekleAsync(Satir satir)
     {
         BaglamaOrtami.Gunluk gunluk = ortam.Gunlugu("Production");
         (HttpRequestMessage istek, string iz) = await IstekAsync(satir, await GovdeAsync(satir));
@@ -379,10 +375,10 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
         await Task.WhenAll(olculen, gurultuYaniti);
 
         Assert.Equal(HttpStatusCode.OK, (await gurultuYaniti).StatusCode);
-        Assert.True(SemaSayaci.Say(gunluk.Kuyruk, gurultuIzi)["vehicle_catalog"] > 0, "Gürültü isteği vehicle_catalog'u okumadı.");
+        Assert.True(SemaSayaci.IkiKatman(gunluk.Kuyruk, NpgsqlGunlugu.Kuyruk, gurultuIzi).Pozitif("vehicle_catalog"), "Gürültü isteği vehicle_catalog'u okumadı.");
 
         await DogrulaAsync(satir, await olculen);
-        return SemaSayaci.Say(gunluk.Kuyruk, iz);
+        return SemaSayaci.IkiKatman(gunluk.Kuyruk, NpgsqlGunlugu.Kuyruk, iz);
     }
 
     private async Task<(HttpRequestMessage Istek, string Iz)> IstekAsync(Satir satir, JsonObject govde)

@@ -54,4 +54,46 @@ public sealed class SemaSayaciTests
         Assert.DoesNotContain("SELECT", hata.Message, StringComparison.Ordinal);
         Assert.False(string.IsNullOrEmpty(ad));
     }
+
+    private static string NpgsqlKaydi(string ileti, string iz = Iz) => $"Debug {NpgsqlGunlugu.Kategori} {ileti} | TraceId:{iz}";
+
+    [Fact(DisplayName = "0035/D5 sürücü katmanı (QA 2 BULGU-1): Executing command/batch sayılır (düşen komut da, tamamlanma kaydı gelmese bile); tamamlanma, okuyucu temizliği ve SAVEPOINT/RELEASE sayılmaz; başka TraceId sayılmaz")]
+    public void Npgsql_Sayar()
+    {
+        IReadOnlyDictionary<string, int> sayi = SemaSayaci.SayNpgsql(
+        [
+            NpgsqlKaydi("Executing command: SELECT count(*) FROM vehicle_catalog.vehicles"),
+            NpgsqlKaydi("Cleaning up reader"),
+            NpgsqlKaydi("Command execution completed (duration=0ms): SELECT count(*) FROM vehicle_catalog.vehicles"),
+            NpgsqlKaydi("Executing command: SELECT b.id FROM dealership.branches AS b WHERE 1/0 = 1"),
+            NpgsqlKaydi("Executing batch: [INSERT INTO media.assets (id) VALUES ($1), INSERT INTO media.outbox_messages (id) VALUES ($1)]"),
+            NpgsqlKaydi("Batch execution completed (duration=1ms): [INSERT INTO media.assets (id) VALUES ($1)]"),
+            NpgsqlKaydi("Executing command: SAVEPOINT __EFSavePoint"),
+            NpgsqlKaydi("Executing command: RELEASE SAVEPOINT __EFSavePoint"),
+            NpgsqlKaydi("Executing command: SELECT m.id FROM vehicle_reference.vehicle_models AS m", BaskaIz),
+        ],
+        Iz);
+
+        Assert.Equal(1, sayi["vehicle_catalog"]);
+        Assert.Equal(1, sayi["dealership"]);
+        Assert.Equal(1, sayi["media"]);
+        Assert.Equal(0, sayi["vehicle_reference"]);
+    }
+
+    public static TheoryData<string, string> NpgsqlKirmizilar => new()
+    {
+        { "kategoride bilinmeyen kayıt", "Some new Npgsql event about vehicle_catalog.vehicles" },
+        { "öneksiz komut", "Executing command: SELECT 1" },
+        { "çok önekli batch", "Executing batch: [SELECT 1 FROM vehicle_catalog.vehicles, SELECT 1 FROM dealership.branches]" },
+    };
+
+    [Theory(DisplayName = "0035/D5 sürücü katmanı: bilinmeyen kayıt, öneksiz ve çok önekli komut sayılmadan kırmızı verir")]
+    [MemberData(nameof(NpgsqlKirmizilar))]
+    public void Npgsql_Kirmizi(string ad, string ileti)
+    {
+        InvalidOperationException hata = Assert.Throws<InvalidOperationException>(() => SemaSayaci.SayNpgsql([NpgsqlKaydi(ileti)], Iz));
+
+        Assert.DoesNotContain("SELECT", hata.Message, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrEmpty(ad));
+    }
 }
