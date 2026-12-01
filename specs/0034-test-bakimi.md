@@ -5,9 +5,9 @@
 | **Durum** | Onaylandı (2026-12-01 — Proje Yöneticisi kararı, dört ek şartla) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
-| **Modül(ler)** | Yalnız testler ve CI: `frontend/e2e/*` (8 dosya), `frontend/playwright.config.ts`, `.github/workflows/ci.yml` (e2e işi), `frontend/scripts/check-doc-comments.mjs`, yeni `frontend/scripts/e2e-yapit-maskele.mjs` (D12), iki vitest dosyası, `tests/VehicleCatalog.Tests` (ilan adresi kuran testler), `tests/Architecture.Tests/YorumKapisiTests.cs`. Üretim koduna tek dokunuş bir **yorum** satırı (D9). |
+| **Modül(ler)** | Yalnız testler ve CI: `frontend/e2e/*` (8 dosya), `frontend/playwright.config.ts`, `.github/workflows/ci.yml` (e2e işi), `frontend/scripts/check-doc-comments.mjs`, yeni `frontend/src/test/setup.ts` (vitest kurulumu, B5), yeni `frontend/scripts/e2e-yapit-maskele.mjs` (D12), iki vitest dosyası, `tests/VehicleCatalog.Tests` (ilan adresi kuran testler), `tests/Architecture.Tests/YorumKapisiTests.cs`. Üretim koduna tek dokunuş bir **yorum** satırı (D9). |
 | **Bağımlı spec'ler** | `0001` (AC-2, AC-21) · `0012c` (AC-38, AC-41) · `0017` (AC-31) · `0028` (AC-32..37) · `frontend-003` (AC-23) · `0029` (B7, AC-9 civarı focus) · `0012a/b/c`, `0013`, `0026` (yorum kusuru) · `0029` PR #148 (aday 10) |
-| **Karar bekliyor** | yok — SS1 sahip kararı (2026-12-01); D1–D11 Proje Yöneticisi kararı (2026-12-01); şartlar (a)–(d) D7, D8, D9, D10 ve D12'de. Sırada QA 1 CLARIFY. |
+| **Karar bekliyor** | yok — SS1 sahip kararı (2026-12-01); D1–D11 Proje Yöneticisi kararı (2026-12-01); şartlar (a)–(d) D7, D8, D9, D10 ve D12'de. CLARIFY B1–B12 Proje Yöneticisi kararı (2026-12-01). |
 
 > **Kaynak:** sahip kararı (2026-11-30): "test bakımı en sona" — 0032 ve 0033 bitti. Proje Yöneticisi 11
 > aday verdi ve her birinin **kodda ve CI geçmişinde doğrulanmasını, yeniden üretilmezse düşürülmesini**
@@ -24,10 +24,28 @@
 >   → **D12**, AC-33..36.
 > - **(b)** D9 (A)'nın canlı ihlali (`VehicleAdminQueries.cs:332`) bu kartta düzeltilir. 004c44c'nin
 >   yeniden oynatılması zorunlu: kapı o commit'te kırmızı verir. → D9, AC-37, AC-38.
-> - **(c)** D8'in fikstür kendi-testi CI'da koşar. Katalog 21 sabotaj biçimini ve her birinin temiz eşini
+> - **(c)** D8'in fikstür kendi-testi CI'da koşar. Katalog 21 sabotaj biçimini (CLARIFY B10 ile 22) ve her birinin temiz eşini
 >   taşır. → D8, § Sabotaj katalogları, AC-39.
 > - **(d)** D10'un üç yeşil CI koşusu yalnız **aynı head sha** için sayılır. Run kimlikleri PR'a yazılır.
 >   → D10, AC-30.
+>
+> **CLARIFY (QA 1, @dfc1fef; Proje Yöneticisi kararı, 2026-12-01):** 12 bulgu (0 engelleyici / 6 önemli / 6
+> küçük); hepsi QA 1'in önerdiği yönde işlendi:
+> - **B1** D8 yorum aralıklarıyla yürür; kural yalnız satır başında açılan yorumlara uygulanır; 5 yanlış
+>   pozitif fikstürü eklendi.
+> - **B2** D5: çözümleyicinin varsayılan adı örnek başına benzersiz; AC-16'ya DB ölçüsü; AC-17 komut
+>   yolundan da.
+> - **B3** D12'ye iki anahtar, biriken çerezler, başlık adına göre yapısal maskeleme; AC-36 gerçek
+>   girişle de.
+> - **B4** D12'de aranan biçimler ve açılan arşivler. Raporun gömülü zip'i ölçüldü: var (D12).
+> - **B5** Yeni `src/test/setup.ts`; AC-31 `frontend/src`'yi de kapsar.
+> - **B6** AC-4'ün gecikme yeri.
+> - **B7** `arac-kaydi`'nin bölgesi ve D11'e madde.
+> - **B8** D6 kanıtları deterministik; R10'a istisna yok.
+> - **B9** D9 (B)'ye "var" kümesi, geçmiş üzerinde yeniden oynatma, taban `github.base_ref`.
+> - **B10** 22. biçim ve kural genişlemesi.
+> - **B11** Yükleme yolu yalnız D12'nin klasörü, `${{ runner.temp }}` ile.
+> - **B12** D5'in sayısı (12 çağrı / 11 dosya).
 >
 > Proje Yöneticisi'nin sorusu: `SubeFormuDogrulama.test.tsx:89` kapsamda mı? **Evet**: D6'nın ikinci
 > maddesi ve AC-14.
@@ -74,7 +92,8 @@ kaçırdıklarını ve yanlış alarmlarını bırakmış olur. Ürünün davran
 ### Uyulması zorunlu
 
 - **C1.** Ürün davranışı değişmez. HTTP durum kodu, `errorCode`, ekran metni, sıra ve API şekli aynı
-  kalır. `src/` altında yalnız D9'un bir yorum satırı değişir.
+  kalır. `src/` altında yalnız D9'un bir yorum satırı değişir. `frontend/src/` altında yalnız test
+  dosyaları ve yeni `src/test/setup.ts` değişir *(CLARIFY B5)*.
 - **C2.** Duvar saati oranıyla test yazılmaz (0029 AC-58 iki kez CI kırdı). Süre gerekiyorsa mutlak sınır
   kullanılır; bu kartta süre ölçüsü yok.
 - **C3.** Her "yok" ölçüsünün bir "var" eşi vardır: aynı iddia, kusur bilerek konduğunda kırmızı
@@ -164,9 +183,11 @@ bölgeye daraltılır:
 | `toplu-eylem.spec.ts:156` | `locator('body')` içinde `'409'` yok | toplu eylem sonuç kutusu (`kutu` ve `vehicle-bulk-failure`) içinde yok |
 | `evidence-0012c.spec.ts:194` | aynı | aynı |
 | `evidence-0012c.spec.ts:347` | aynı | aynı |
-| `arac-kaydi.spec.ts:129` | aynı | formun hata bölgesi |
+| `arac-kaydi.spec.ts:129` | aynı | `vehicle-form` kartı *(CLARIFY B7: `vehicle-form-error` `duplicate_vin` için hiç basılmıyor, iddia boşuna yeşil geçerdi)* |
 | `evidence-0010a.spec.ts:332` | `'500'` | `vehicle-error` |
 
+- *(CLARIFY B7)* Daraltılan her bölgenin önce **görünür** olduğu doğrulanır (`toBeVisible()`), sonra
+  negatif iddia koşar. Var olmayan ya da gizli bir bölgede negatif iddia boşuna yeşil geçer.
 - `\b409\b` regex'i çözüm değil: "79.409"da nokta kelime sınırı sayılır.
 - Rakam taşımayan iddialar kapsam dışı. `trace-…` ve `listing.invalid_status_transition` gibi değerler
   başka bir testin verisinde geçemez.
@@ -210,9 +231,13 @@ bölgeye daraltılır:
   üretilmez.
 
 **D5 — İlan adresi kuran backend testleri benzersiz ad kullanır (aday 3).**
-- Paylaşılan DB'ye ilan yazan test dosyalarındaki 11 sabit `ListingSlug.Create("…", yıl, id)`
-  çağrısı tek bir test yardımcısından geçer. Yardımcı her çağrıda artan sayaçlı bir ad verir
-  (`$"Test {Interlocked.Increment(ref n)}"`).
+- Paylaşılan DB'ye ilan yazan test dosyalarındaki **12 sabit `ListingSlug.Create("…", yıl, id)` çağrısı
+  (11 dosya)** *(CLARIFY B12)* tek bir test yardımcısından geçer. Yardımcı her çağrıda artan sayaçlı bir ad
+  verir (`$"Test {Interlocked.Increment(ref n)}"`).
+- *(CLARIFY B2)* Komut yolu da aynı önek havuzunu besliyor: yayın komutu adresi çözümleyicinin verdiği
+  adla kuruyor (`ListingTransitionCommands.cs:207`). `FakeModelNameResolver`'ın varsayılanı
+  `"Toyota Corolla"` ve 15 test dosyasında kullanılıyor. Düzeltme: varsayılan ad **örnek başına
+  benzersiz** olur (statik sayaç: `$"Model {n}"`). Adı ölçen testler `"Toyota Corolla"`'yı açıkça verir.
 - Kök neden: sonek kimliğin son 6 hex karakteri, yani 24 rastgele bit (`ListingSlug.cs:57-59`). Önek
   hep `toyota-corolla-2019-`. Satırlar koleksiyon boyunca birikiyor. N≈300 için çakışma olasılığı
   ≈N²/2²⁵ ≈ %0,3; bu 416 koşuda 1 kırmızıyla tutarlı.
@@ -230,9 +255,22 @@ bölgeye daraltılır:
 - `SubeFormuDogrulama.test.tsx:89`: `document.activeElement` iddiası `waitFor` içine alınır. Odak bir
   `useEffect` içinde veriliyor (`BranchEditPage.tsx:111-115`); önceki `waitFor` yalnız `aria-invalid`'i
   bekliyor.
-- Testing Library `asyncUtilTimeout` 3000 ms'ye çıkar (`setupFiles` içinde `configure`). Bu, 45868654020'nin
-  1026 ms'lik zaman aşımı alt türünü kapatır.
+- Testing Library `asyncUtilTimeout` 3000 ms'ye çıkar. Bu, 45868654020'nin 1026 ms'lik zaman aşımı alt
+  türünü kapatır.
+- *(CLARIFY B5)* `configure` çağrısı yeni bir `frontend/src/test/setup.ts` dosyasına konur. Bugünkü
+  `setupFiles` (`vite.config.ts:37`) `src/shared/i18n/panel.ts`'i gösteriyor; bu bir ürün modülü. Yeni
+  dosya o modülü içe aktarır ve `configure`'ü çağırır; `setupFiles` yeni dosyayı gösterir. Ürün modülü
+  değişmez.
+- *(CLARIFY B8)* Kanıt **deterministiktir**; R10'a istisna yok. Yarış, ölçü dalında ürün kodunda geçici
+  olarak zorlanır ve geri alınır:
+  - Abonelik `setTimeout` ile geciktirilir. Eski AC-23 kırmızı, yenisi yeşil.
+  - Odak etkisi `setTimeout` ile geciktirilir. Eski `SubeFormuDogrulama:89` kırmızı, yenisi yeşil.
+  - `asyncUtilTimeout` iki parçalı ölçülür: 1500 ms sonra beliren bir öğeyi bekleyen bir fikstür testi
+    eski ayarla kırmızı, yeni ayarla yeşil verir. Hiç belirmeyen bir öğe yeni ayarla da kırmızı verir
+    ("var" eşi).
+  - Yük altındaki A/B ölçüsü (AC-12, AC-13) ek kanıt olarak kalır.
 - *Gerekçe:* A/B ölçüsünde özgün gövde 4 turun 2'sinde kırmızı verdi, düzeltilmiş gövde 600 tekrarda 0.
+  Ama istatistiksel ölçü tek başına R10'u karşılamaz.
 - *Bedel:* gerçekten asılı kalan bir bekleme 2 saniye geç düşer.
 
 **D7 — e2e kırmızısı iz bırakır (aday 8).**
@@ -240,8 +278,14 @@ bölgeye daraltılır:
   - `trace: 'retain-on-failure'`
   - `screenshot: 'only-on-failure'`
   - CI'da `reporter: [['list'], ['html', { open: 'never' }]]`; yerelde `list` kalır.
-- `ci.yml` e2e işi: "E2E testleri" adımından sonra `if: failure()` ile `actions/upload-artifact@v4`.
-  - Yollar: `frontend/test-results/**`, `frontend/playwright-report/**`, `$RUNNER_TEMP/host.log`.
+- `ci.yml` e2e işi: "E2E testleri" adımından sonra `if: failure()` ile önce D12'nin maskeleme adımı,
+  sonra `actions/upload-artifact@v4`.
+  - *(CLARIFY B11)* Yol **yalnız** D12'nin maskelenmiş çalışma klasörüdür:
+    `${{ runner.temp }}/e2e-yapit-maskeli/`. Özgün `test-results/`, `playwright-report/` ve `host.log`
+    yüklenmez.
+  - `$RUNNER_TEMP` yazılmaz. `with:` girdileri kabuktan geçmediği için kabuk değişkeni genişlemez;
+    `${{ runner.temp }}` ifadesi adım koşmadan iş akışı motorunda çözülür. AC-19 yapıtta `host.log`'un
+    bulunduğunu ölçerek bunu doğrular.
   - `retention-days: 7`.
   - Ad: `e2e-kirmizi-${{ github.run_attempt }}`, böylece yeniden koşu ilkini ezmez.
 - *Gerekçe:* aday 2'nin kökü bu yüzden doğrudan ölçülemedi ("error-context runner'da kaldı", PR #145).
@@ -251,15 +295,26 @@ bölgeye daraltılır:
 **D8 — `check:comments` TypeScript'in kendi tarayıcısıyla çalışır (aday 9).**
 - Bugünkü kural (`check-doc-comments.mjs:25-44`): satırda `/**` geçerse, dizede bile olsa, "yorum"
   açılır; yorum içinde `**/` geçen satır işaretlenir.
-- Yeni hâl: `ts.createScanner` ile gerçek yorum belirteçleri okunur. Dize, regex ve şablon atlanır.
-  Kural: bir blok yorum belirtecinin kapanışından (`*/`) sonra **aynı satırda** boşluk dışı metin
-  varsa hata verilir. Erken kapanmış yorumun kuyruğu tam olarak böyle görünür (`**R4**/**D6** */`'da
+- Yeni hâl *(CLARIFY B1)*: `ts.createSourceFile` ile dosya ayrıştırılır, belirteçler yürünür ve yorumlar
+  `ts.getLeadingCommentRanges`/`getTrailingCommentRanges` ile okunur. Ham `createScanner` regex, şablon ve
+  JSX bağlamını bilmez; bugün 35 dosyadaki 90 JSX `{/* */}` satırını işaretlerdi.
+- Kural **yalnız satır başında açılan** blok yorumlara uygulanır (açılıştan önce satırda yalnız boşluk
+  var). JSX içindeki `{/* … */}` ve satır içi `a /* not */ + b` kapsam dışı. İki koşul hata verir:
+  1. Kapanıştan (`*/`) sonra **aynı satırda** boşluk dışı metin var.
+  2. *(CLARIFY B10)* Kapanış satır sonunda ve sonraki boş olmayan satır `*` ile başlıyor. Bu, JSDoc
+     gövdesinin devam ettiği, yorumun erken kapandığı anlamına gelir. Erken kapanmış yorumun kuyruğu tam olarak böyle görünür (`**R4**/**D6** */`'da
   `**D6** */`, `src/*/index.ts`'de `index.ts`). Gerçek ağaçta bu kalıbın meşru bir kullanımı çıkarsa
-  (ör. `a /* not */ + b`) AC-24 onu gösterir ve istisna dosya:satır listesiyle kapıya yazılır, desenle
+  AC-24 onu gösterir ve istisna dosya:satır listesiyle kapıya yazılır, desenle
   değil.
 - Kapsam `src/`, `e2e/`, `scripts/` ve kök yapılandırma dosyalarına genişler. Uzantılar `.ts`, `.tsx`,
   `.js`, `.mjs`, `.cjs`.
 - Kapı bir fikstür kendi-testiyle gelir ve CI'da koşar (`npm run check:comments:self`).
+- Yanlış pozitif fikstürleri *(CLARIFY B1)* yeşil geçer:
+  1. JSX yorumu `{/* not */}`.
+  2. JSX metninde kesme işareti (`<p>Galeri'nin …</p>`).
+  3. Regex içinde `/\*/`.
+  4. Şablon dizesinde `` `/** ${x} */` ``.
+  5. Satır içi yorum `a /* not */ + b`.
 - *Gerekçe:* bugünkü kapının `.ts` yanlış negatiflerinin çoğunu `tsc` de yakalıyor; kapının asıl değeri
   açık hata iletisi. Yanlış pozitif ise PR #145'te gerçek zaman kaybettirdi.
 - *Bedel:* `typescript` paketine betik bağımlılığı (zaten devDependency).
@@ -274,9 +329,21 @@ korunur ve iki parçaya genişler.
   4. Yorum ile üye arasında boş satır yok.
   5. `<param name>` üyenin bir parametresini adlandırır.
 - **(B) Değişiklik kuralı:** yalnız `pull_request` olaylarında koşan bir CI adımı.
-  `git diff origin/main...HEAD` içinde, üstü değişmemiş bir `///` ya da `//` satırı, altı değişmemiş bir
+  `git diff origin/${{ github.base_ref }}...HEAD` içinde *(CLARIFY B9: taban `github.base_ref`; adım
+  tabanı derinlik ile getirir)*, üstü değişmemiş bir `///` ya da `//` satırı, altı değişmemiş bir
   üye bildirimi olan ve üye bildirimi içeren eklenmiş satır bloğu hata verir. Bu, kusurun kendisidir;
   eklenen üyenin yorumu olsa da olmasa da yakalanır.
+  - Yalnız **üyeye bitişik** yorum sayılır: taban sürümde yorum bloğu ile üye arasında boş satır yoksa.
+    Arkasında boş satır olan bölüm başlığı yorumu (`// Okumalar`) üyeye bağlı değildir.
+  - **Diff kaydırması** (slider) hesaba katılır. Yorumlu yeni bir üye yorumlu eski bir üyenin önüne
+    eklendiğinde git eklenmiş bloğu bir yorum bloğu kaydırarak gösterebilir. Bu durumda eklenmiş blok
+    hizalanabildiği her konumda denenir; kusursuz bir hizalama varsa hata verilmez.
+  - "Var" kümesi *(CLARIFY B9)* yeşil kalır: kaydırmalı ekleme, bölüm başlığının altına üye ekleme ve
+    bir üyenin yorumuyla birlikte iki üye arasına taşınması.
+  - *(CLARIFY B9)* (B), main'in 2026-10-12'den bu yana commit'leri üzerinde ardışık yeniden oynatılır.
+    Yalnız bilinen kusurlar işaretlenir. Her işaret PR'da commit'iyle ve sınıfıyla listelenir.
+    Bilinmeyen bir işaret ya gerçek kusurdur ve raporlanır, ya da yanlış pozitiftir ve kural
+    düzeltilir.
 - Canlı ihlal düzeltilir: `VehicleAdminQueries.cs:332`'deki `</summary>` sonrası `<para>` summary'nin
   içine taşınır. Yalnız yorum değişir (C1). *(PM şartı (b):* (A) 0de4b09'da bu satır için kırmızı,
   düzeltmeden sonra yeşil verir; AC-38.)
@@ -297,7 +364,7 @@ geçer. *(PM şartı (d):)* Üç deneme yalnız **aynı head sha** için sayıl�
 Run kimlikleri ve sha PR'a yazılır. Yerel `--repeat-each` ölçüleri buna ek, onun yerine geçmez.
 
 **D11 — Kural yeri.** D1, D2 ve D4'ün ortak dersi `docs/testing.md`'ye üç maddeyle yazılır:
-- Negatif iddia bölgeye daraltılır.
+- Negatif iddia bölgeye daraltılır ve bölgenin önce görünür olduğu doğrulanır *(CLARIFY B7)*.
 - İki istemcili test iki istemcinin yüklenmesini bekler.
 - Sayfanın ilk sayfasına dayanan test verisini kendi kurar.
 
@@ -309,17 +376,38 @@ Mimari karar yok; Karar Defteri değişmez.
   kaydını dışarıda bırakan bir seçenek yok. Yani yalnız `host.log` değil, iz ve rapor da maskelenmeli.
 - **Değer listesi** koşunun kendisinden toplanır, desenle tahmin edilmez:
   1. `SEED_ADMIN_PASSWORD` (koşu başına üretilen kurulum parolası, `ci.yml:305`).
-  2. Kurulum hesabının TOTP tohumu (`giris.ts:30` `SIR_DOSYASI`).
-  3. Paylaşılan oturumun çerez değerleri (`giris.ts:57` `OTURUM_DOSYASI`).
-  4. `YONETICI_PAROLA` (depoda zaten açık, ama parola olduğu için listede).
-  5. CI'da tanımlıysa her `secrets.*` değeri. Bugün e2e işi hiç `secrets.*` kullanmıyor; kullanmaya
+  2. *(CLARIFY B3)* `TWO_FACTOR_KEY` ve `NEWSLETTER_SIGNING_KEY` (`ci.yml:310-316`, `add-mask`'li ama
+     yapıtı `add-mask` korumaz).
+  3. Kurulum hesabının TOTP tohumu (`giris.ts:30` `SIR_DOSYASI`).
+  4. Paylaşılan oturumun çerez değerleri (`giris.ts:57` `OTURUM_DOSYASI`). *(CLARIFY B3)* Oturum dosyası
+     tazelenince eski değerler düşer. Bu yüzden `oturumCerezleriniYaz` her yazışta değeri ayrıca
+     biriken bir dosyaya (`tmpdir()` altında, yapıt dışında) ekler ve liste o dosyadan okunur.
+  5. `YONETICI_PAROLA` (depoda zaten açık, ama parola olduğu için listede).
+  6. CI'da tanımlıysa her `secrets.*` değeri. Bugün e2e işi hiç `secrets.*` kullanmıyor; kullanmaya
      başlarsa adım listeye ekler.
-- Her değer düz, URL-kodlu ve JSON-kaçışlı biçimleriyle aranır.
+- *(CLARIFY B3)* **Yapısal maskeleme** listeye ek olarak uygulanır, çünkü gerçek giriş yapan testlerin
+  çerezleri ve testte kurulan TOTP tohumları listede yoktur:
+  - İz ağ kayıtlarında (`*.network`) ve iz olaylarında adı `Cookie` ya da `Set-Cookie` olan her başlığın
+    değeri maskelenir. Ad büyük-küçük harf duyarsızdır.
+  - `otpauth://` adreslerindeki `secret=` parametresi maskelenir.
+  - İki adımlı kurulum uçlarının (`/api/admin/me/two-factor`) yanıt gövdelerindeki `secret` alanı
+    maskelenir.
+- *(CLARIFY B4)* Her değer **düz, URL-kodlu, JSON `\uXXXX` kaçışlı ve base64** biçimleriyle aranır.
+  Base64 için değerin üç hizalaması da aranır.
 - **Maskeleme:** `scripts/e2e-yapit-maskele.mjs` (yalnız CI'da `if: failure()` ile koşar).
   - `host.log`, `test-results/` ve `playwright-report/` bir çalışma klasörüne kopyalanır.
-  - Her `trace.zip` ve raporun `data/` altındaki iz arşivleri açılır.
+  - *(CLARIFY B4)* Açılan arşivler: her `trace.zip` (`resources/` dahil), raporun `data/` altındaki
+    iz arşivleri ve **`index.html`'e gömülü base64 zip**.
+  - *Ölçüldü (Playwright 1.63.0, 2026-12-01, yerel sonda):*
+    - HTML raporunun `index.html`'i `data:application/zip;base64,…` biçiminde bir zip gömüyor
+      (`report.json` ve test başına bir `.json`). Testin değerleri bu zip'in içinde de geçiyor.
+    - Raporun `data/<sha>.zip` iz arşivinde şunlar var: testin kaynağı (`src/`), hata bağlamı
+      (`attachments/`), `test.trace`, `*-trace.trace`, `*-trace.network`, `resources/`.
+    - Sondada bir çerez değeri `*.trace` ve `*.network` içinde, bir POST gövdesi `resources/*.txt`
+      içinde bulundu.
+    - Yani maskeleme rapor dosyasının kendisini de yeniden yazmalı.
   - Metin girdilerinde listedeki her değer `[maskeli]` ile değiştirilir, sonra arşivler yeniden
-    paketlenir.
+    paketlenir; gömülü zip yeniden base64'lenip `index.html`'e geri yazılır.
 - **Tarama:** maskelenmiş kopyada liste yeniden aranır. Bulunursa adım kırmızı verir ve yükleme
   yapılmaz. Hata iletisi dosya yolunu ve değerin listedeki sırasını basar, değeri basmaz.
 - Değer listesi job dışına çıkmaz: dosyaya yazılmaz, yalnız adım içinde bellekte tutulur.
@@ -330,8 +418,10 @@ Mimari karar yok; Karar Defteri değişmez.
   - Ekran görüntüleri ikilidir ve taranmaz. Parola alanları tarayıcıda zaten gizli basılır. 2 adımlı
     kurulum ekranındaki tohum, ilgili testte (`evidence-0013`) route ile sahte değerdir.
   - Video kaydı açılmaz (D7'de yok).
-  - Listede olmayan bir değer (ör. testin kendi açtığı geçici bir hesabın parolası) maskelenmez. Bu
-    değerler testin kendi koddaki sabitleridir ve depoda zaten açıktır.
+  - Listede olmayan ve yapısal kurala uymayan bir değer (ör. testin kendi açtığı geçici bir hesabın
+    parolası) maskelenmez. Bu değerler testin kendi koddaki sabitleridir ve depoda zaten açıktır.
+  - Testin kaynağı izde ve raporda bulunur (ölçüldü). Kaynakta sabit yazılı bir sır olmadığı sürece
+    bu bir sızıntı değildir. Kaynakta sır olmadığını ADR 0011 zaten şart koşuyor.
 
 ---
 
@@ -363,7 +453,9 @@ gösterileceği farklı.
 | `frontend/e2e/evidence.spec.ts:6`, `:45` | ilk sayfada herhangi bir kart | kendi kurduğu ilan | AC-9..11 |
 | `frontend/src/app/FavoriDugmesi.test.tsx:124` | zaman uyumlu `getByRole` | `findByRole` | AC-12, AC-13 |
 | `frontend/src/features/dealership/admin/SubeFormuDogrulama.test.tsx:89` | zaman uyumlu odak | `waitFor` | AC-14 |
-| 11 `ListingSlug.Create("…")` çağrısı (`tests/VehicleCatalog.Tests/Application` 3 dosya, `Integration` 8 dosya) | sabit ad | yardımcıdan benzersiz ad | AC-16..18 |
+| 12 `ListingSlug.Create("…")` çağrısı, 11 dosya (`tests/VehicleCatalog.Tests/Application` 3 dosya, `Integration` 8 dosya) | sabit ad | yardımcıdan benzersiz ad | AC-16..18 |
+| `tests/VehicleCatalog.Tests/Integration/FakeModelNameResolver.cs` (15 dosyada kullanılıyor) | varsayılan `"Toyota Corolla"` | örnek başına benzersiz; adı ölçen testler adı açıkça verir | AC-16, AC-17 |
+| `frontend/vite.config.ts:37` `setupFiles` | ürün modülü `panel.ts` | `src/test/setup.ts` | AC-31 |
 | `tests/Architecture.Tests/YorumKapisiTests.cs` | `<summary>` sayısı | D9 (A) beş kural | AC-25..29 |
 | `frontend/scripts/check-doc-comments.mjs` | satır sezgisi | TS tarayıcısı | AC-21..24 |
 
@@ -384,7 +476,9 @@ yazılır.
   verir (pozitif kontrol).
 - **AC-3.** D1 tablosundaki diğer dört iddia için AC-1 ve AC-2'nin eşi ölçülür: bölge dışında rakam
   varken yeşil, bölge içinde varken kırmızı. Sonuç PR'da yer başına bir satırla verilir.
-- **AC-4.** `ikinci` sekmenin içerik GET'ine `route` ile 2 sn gecikme eklendiğinde eski 0017/AC-31 testi
+- **AC-4.** `ikinci` sekmenin içerik GET'ine **`ikinci.route` ile, isteği iletmeden önce** 2 sn
+  bekleme eklendiğinde (`await bekle(2000); await route.continue()`; *CLARIFY B6*: `route.fetch`'ten
+  sonra beklemek sunucunun yanıtı zaten üretmiş olmasına izin verir ve hipotezi sahte çürütür) eski 0017/AC-31 testi
   kırmızı, yenisi yeşil verir. Eski test bu gecikmeyle kırmızı vermezse D2'nin hipotezi çürür ve PR
   bunu yazar.
 - **AC-5.** Yeni 0017/AC-31, `--repeat-each=30 --project=masaustu` ile 30/30 yeşildir.
@@ -408,14 +502,20 @@ yazılır.
   AC-12 geçersiz sayılır.
 - **AC-14.** `SubeFormuDogrulama.test.tsx:89`'un odak iddiası, odağı veren `useEffect` kaldırıldığında
   kırmızı verir (pozitif kontrol). Düzeltilmiş hâli AC-12'nin yükünde 3 tam koşuda yeşildir.
+  *(CLARIFY B8)* Odak etkisi `setTimeout` ile geciktirildiğinde eski iddia kırmızı, yenisi yeşil verir.
 - **AC-15.** Tam vitest koşusu art arda 5 kez yeşildir.
 
 **Backend (aday 3)**
 
 - **AC-16.** Paylaşılan DB'ye ilan yazan testlerde sabit adlı `ListingSlug.Create("` çağrısı 0'dır.
   Ölçü bir `grep` sayımı; PR'a komutuyla yazılır. Bir tanesi geri konduğunda sayım 1 verir.
+  *(CLARIFY B2)* DB ölçüsü: `VehicleCatalog.Tests` koleksiyonunun sonunda `listings`'teki
+  `toyota-corolla-%` satırları yalnız adı açıkça veren testlerden gelir. Bu testler süzgeçle dışarıda
+  bırakılarak koşulduğunda sayı 0'dır. Tam koşudaki sayı ile o testlerin yazdığı sayı PR'a yazılır.
 - **AC-17.** Pozitif kontrol: kimliğin son üç baytı sabitlenmiş bir geçici yapıda eski
   `SubeKapanisiTests` 0012c/AC-41 `23505 ux_listings_slug` ile kırmızı, yeni hâli yeşil verir.
+  *(CLARIFY B2)* Aynı kontrol komut yolundan da koşar: yayın komutuyla (`ListingTransitionCommands`)
+  kurulan iki ilan, eski varsayılan adla çakışır, yeni varsayılanla çakışmaz.
 - **AC-18.** Ad içeriğini ölçen slug testleri değişmeden yeşildir. `VehicleCatalog.Tests`'in tamamı
   yeşildir.
 
@@ -458,14 +558,18 @@ yazılır.
 - **AC-30.** PR head'inde CI'ın tamamı **aynı head sha** için üç denemede de yeşildir (D10, PM şartı
   (d)). Üç run kimliği ve sha PR'a yazılır; head değişince sayım yeniden başlar.
 - **AC-31.** `src/` altında değişen tek satır grubu `VehicleAdminQueries.cs`'teki yorumdur.
-  `git diff --stat origin/main -- src/` bunu gösterir (C1).
+  `git diff --stat origin/main -- src/` bunu gösterir (C1). *(CLARIFY B5)* `frontend/src/` altında test
+  dosyaları (`*.test.ts`, `*.test.tsx`) ve `src/test/setup.ts` dışında değişen dosya yoktur;
+  `git diff --stat origin/main -- frontend/src ':!*.test.ts' ':!*.test.tsx' ':!frontend/src/test/setup.ts'`
+  boştur.
 - **AC-32.** `docs/testing.md` D11'in üç maddesini taşır.
 
 **Onay şartları (PM, 2026-12-01)**
 
 - **AC-33.** AC-19'un kırmızı koşusunda yüklenen yapıtta (`host.log`, `test-results/` içindeki açılmış
-  `trace.zip`'ler, `playwright-report/` içindeki açılmış iz arşivleri) D12 listesindeki hiçbir değer
-  düz, URL-kodlu ya da JSON-kaçışlı biçimde bulunmaz. Ölçü, yapıtı indirip açan ve listeyi o koşunun
+  `trace.zip`'ler ve `resources/`, `playwright-report/` içindeki açılmış iz arşivleri ve `index.html`'e
+  gömülü zip) D12 listesindeki hiçbir değer düz, URL-kodlu, JSON `\uXXXX` kaçışlı ya da base64
+  biçimde bulunmaz *(CLARIFY B4)*. Ölçü, yapıtı indirip açan ve listeyi o koşunun
   değerleriyle arayan bir betik; sonucu ve run kimliği PR'a yazılır.
 - **AC-34.** Pozitif kontrol: maskelemeden önce `host.log`'a eklenen ve listeye konan sahte bir sır
   dizesiyle, maskeleme kapalıyken tarama kırmızı verir ve yükleme yapılmaz.
@@ -473,18 +577,40 @@ yazılır.
   yükleme yapılır.
 - **AC-36.** Bir panel testinin kırmızı izinde maskelemeden önce paylaşılan oturum çerezi bulunur
   (tarama kırmızı), maskelemeden sonra bulunmaz (tarama yeşil). İzin kendisinin maskelendiğini bu ölçü
-  gösterir.
+  gösterir. *(CLARIFY B3)* Aynı ölçü **gerçek giriş yapan** bir testin (paylaşılan oturumu değil,
+  giriş akışını kullanan) kırmızı iziyle de yapılır. O testin çerezi değer listesinde değildir;
+  yalnız yapısal maskeleme onu yakalar.
 - **AC-37.** D9 (A), 004c44c'nin ağacında `VehicleAdminEndpoints.cs`'teki yığılmış özet için kırmızı
   verir ve iletisi dosyayı ve üyeyi (`BulkListingBody`) adlandırır (PM şartı (b)).
 - **AC-38.** D9 (A), 0de4b09'un ağacında `VehicleAdminQueries.cs:332` için kırmızı, düzeltmeden sonra
   yeşil verir.
-- **AC-39.** `check:comments` fikstür kendi-testi CI'da ayrı bir adım olarak koşar. 21 sabotaj biçiminin
+- **AC-39.** `check:comments` fikstür kendi-testi CI'da ayrı bir adım olarak koşar. 22 sabotaj biçiminin
   her biri kırmızı, her birinin temiz eşi yeşil verir. Kendi-testinin bir fikstürü bozulduğunda
   (ör. bir sabotaj biçimi temiz eşiyle değiştirildiğinde) adım kırmızı verir.
 
+**CLARIFY (PM, 2026-12-01)**
+
+- **AC-40.** D8'in beş yanlış pozitif fikstürü (JSX yorumu, JSX metninde kesme işareti, regex, şablon,
+  satır içi yorum) kendi-testinde yeşil geçer. Bugünkü 90 JSX `{/* */}` satırı yeni kapıyla yeşildir.
+- **AC-41.** 22. biçim (satır sonunda erken kapanış, sonraki satır `*` ile devam) kırmızı verir. Kural
+  bu biçimi yakalayamazsa PR bunu yazar ve aynı fikstürün `tsc` ya da `eslint` tarafından kırmızı
+  yakalandığı ölçülür. İkisi de yakalamıyorsa AC karşılanmamış sayılır.
+- **AC-42.** D6'nın deterministik kanıtı: abonelik `setTimeout` ile geciktirilmiş bir ölçü yapısında
+  eski AC-23 kırmızı, yenisi yeşil verir.
+- **AC-43.** `asyncUtilTimeout`'un iki parçalı ölçüsü: 1500 ms sonra beliren öğe eski ayarla kırmızı,
+  yeni ayarla yeşil verir. Hiç belirmeyen öğe yeni ayarla kırmızı verir.
+- **AC-44.** D9 (B)'nin "var" kümesi yeşildir: kaydırmalı ekleme (yorumlu yeni üye yorumlu eski üyenin
+  önüne), bölüm başlığı yorumunun altına üye ekleme ve bir üyenin yorumuyla birlikte taşınması.
+- **AC-45.** D9 (B), main'in 2026-10-12'den bu yanaki commit'leri üzerinde ardışık yeniden oynatıldığında
+  yalnız bilinen kusur commit'lerini işaretler. İşaretlerin listesi commit ve sınıfıyla PR'a yazılır.
+- **AC-46.** e2e yükleme adımının `path` girdisi yalnız `${{ runner.temp }}/e2e-yapit-maskeli/`'dir.
+  AC-19'un yapıtında özgün (maskelenmemiş) klasör adları bulunmaz ve `host.log` bulunur.
+- **AC-47.** `arac-kaydi.spec.ts`'in daraltılmış iddiası, önce `vehicle-form`'un görünür olduğunu
+  doğrular. `vehicle-form` gizlendiğinde test kırmızı verir; boşuna yeşil geçmez.
+
 ### Sabotaj katalogları
 
-**D8 (`check:comments`), en az 20 biçim:**
+**D8 (`check:comments`), en az 20 biçim (22):**
 1. Blok içinde `**R4**/**D6**`.
 2. Açılış satırında `/** **R4**/**D6** */`.
 3. Düz `/* **a**/**b** */`.
@@ -506,6 +632,7 @@ yazılır.
 19. Regex'ten hemen sonra gelen yorumda 1.
 20. Dosyanın son satırında kapanışsız 1.
 21. `e2e/` altında 1.
+22. *(CLARIFY B10)* Satır sonunda erken kapanış: ` * bkz. src/**/` ve sonraki satır ` * devam`.
 
 Her biçimin bir **temiz eşi** vardır *(PM şartı (c))*: aynı yapı doğru yazılmış hâliyle. Biçim
 kırmızı, temiz eşi yeşil verir (AC-39):
@@ -516,6 +643,7 @@ kırmızı, temiz eşi yeşil verir (AC-39):
 - 17: `/* /** */` tek başına, kuyruksuz.
 - 18 ve 19: yorumun dizeden ya da regex'ten sonraki satırda olması.
 - 20: kapanışlı yorum.
+- 22: ` * bkz. src/<modül>/` ve sonraki satırda kapanış.
 
 Ayrıca kapı gerçek ağaçta yeşil kalır (AC-24); FP1 ve FP2 yeşildir (AC-21).
 
