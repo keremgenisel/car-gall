@@ -2,17 +2,29 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak |
+| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `BuildingBlocks` (yeni `ProblemBody`; `TextRule.FieldKey`/`KeyOr` kalkar) · sekiz problem yazıcısı (`Identity`, `Leads`, `Content`, `VehicleReference`, `VehicleCatalog`, `Dealership`, `Notifications`, `Media`) · anahtar yansıtan sekiz site (`VehicleReference`, `Dealership` ×3, `Content` ×2, `VehicleCatalog` ×2, `Media`) · `Host.Tests`, `Architecture.Tests`, modül test projeleri · `docs/conventions.md` § 5 |
 | **Bağımlı spec'ler** | `0036` (#170; AC-10 gövde eşi), `0035` (matris 04/20.04 satırı, AC-24/25 işaret yöntemi, BULGU-5), `0029` (QA 2 BULGU-4: `IsCleanKey`; D5, D10, AC-41), `0024` (AC-16), `0025` (AC-18, AC-70), `0012a` (AC-14), `0022` (dil süzgeci) |
-| **Karar bekliyor** | Proje Yöneticisi: D1–D8. Sahibe soru yok. |
+| **Karar bekliyor** | yok — D1–D8 Proje Yöneticisi kararı (2026-12-02); şartlar (a)–(d) AC-1, AC-17, AC-18, § Context envanteri ve S4–S11'de. Sahibe soru yok. |
 
 > **Kaynak:** Proje Yöneticisi kararı (2026-12-01): `0036`'nın madde 3'ü ayrı kart. Kaynağı `0035` QA 2 BULGU-5
 > (önceden var). Ölçüm `0036`'nın sondasında yapıldı (`3d2e993`, geçici Host.Tests, commit edilmedi). Panel
 > ölçümü bu kartta, `5519656` üzerinde kod okumasıyla yapıldı. Sıra: `0036` → **`0037`** → useRetryFocus →
 > hero font CLS → bakım. Sözleşme kırığı yüzünden acil, ama `0036`'nın önüne geçmez.
+>
+> **Onay (Proje Yöneticisi kararı, 2026-12-02):** D1–D8 onaylandı. D3 ("yalnız tanınan küme") doğru seçim; eski
+> kararların değişmesi (`0024` AC-16, `0025` AC-18/70, `0012a` AC-14) Bedel olarak kabul. Dört şart:
+> - (a) Düşen ayrılmış adlı parametre tamamen sessiz olmaz: hata kodu ve parametre **adı** ile bir Warning
+>   satırı, değer asla → D1a, AC-1, AC-17.
+> - (b) Uygulama `0036` merge edildikten sonra, onun üstünde başlar. `0036` testleri yansıtmadan bağımsız
+>   yazılır (PM'in DEV'e plan şartı): `YonetimYazmaSirasiTests` bu kartta değişmez ve yeşil → AC-18.
+> - (c) İstemci anahtarının bir `Error` parametresine ulaştığı her yerin tam envanteri, dosya:satır ve
+>   bulma yöntemiyle (grep deseni + pozitif kontrol); her satıra bir D5 matris satırı → § Context
+>   "Envanter", AC-5. QA 1 CLARIFY'da bir genişletme turu alır; sonra kaçanlar D5 Bedel'ine.
+> - (d) Her yazıcı testi için bir sabotaj: yazıcı `ProblemBody`'yi atlar (eski `foreach`), yalnız o
+>   yazıcının testinde ve D2'de kırmızı → S4–S11.
 >
 > **PM şartları (bölünme kararında):**
 > - Problem yazıcısında istemciden gelen parametre ayrılmış üyeleri (`type`/`title`/`status`/`detail`/
@@ -142,6 +154,61 @@ Aynı sonuç SSS kaydetme, sayfa yayınla ve `PUT /home`'da (`status`). Neden: C
 | **Araç rengi (düzenleme ve kayıt)** | `VehicleWriteRules.cs:45-50` (`LocalizedError(..., code)`, **temizlenmeden**) | `"locale":"ISARET\u0001"` (denetim karakteri ham); 300 `k` aynen |
 | Medya alt metni | `SetAltTextCommand.cs:47-51` (`KeyOr`) | `"locale":"ISARET0036DIL"` |
 
+### Envanter: istemci anahtarının `Error` parametresine ulaştığı yerler (şart (c), `5519656`)
+
+**Yöntem.** İki `grep` (BSD `grep -E`, `src/`, `obj/` ve migration'lar hariç). Her eşleşme kaynağına kadar
+okundu:
+- tek satır: `Error\.With\([^)]*"(field|locale)", *[^")]|errors\.Add\([^"]|FieldErrors\.Single\([^"]|LocalizedError\(|\["(field|locale)"\] *= *[^"]|FieldKey\(|KeyOr\(`;
+- satıra bölünmüş çağrı: `"(field|locale)",[^"]*$|^\s*"(field|locale)",|\["locale"\]`.
+
+**Pozitif kontrol:** ilk desen bilinen beş siteyi bulur: `VehicleWriteRules.cs:49` (ham renk) ve dört
+`FieldKey` sitesi. İkincisi satıra bölünmüş `SetAltTextCommand.cs:51` ve `:67`'yi bulur. Eşleşme sayısı birincide 122,
+ikincide 33 (`5519656`); hepsi aşağıdaki üç sınıftan birinde.
+
+**İstemci anahtarı ulaşıyor** (R2 değişikliği; her satır AC-5'te bir matris satırı):
+
+| # | Yer | Anahtar | Bugün | Sonra | AC-5 satırı |
+|---|---|---|---|---|---|
+| K1 | `ReferenceCommands.cs:47` → `:51` | görünen ad dil kodu | `displayNames.<k>` | `displayNames` | marka ekle/düzenle, model ekle/düzenle |
+| K2 | `DealershipLocales.cs:33` | `names`/`addresses`/`displayNames` dil kodu | `name.<k>`, `address.<k>`, `displayName.<k>` | `name`, `address`, `displayName` | şube açma/düzenleme ×2, galeri |
+| K3 | `Gallery.cs:194` → `:199` | sosyal platform kodu | `socialLinks.<k>` | `socialLinks` | galeri sosyal |
+| K4 | `OpeningHours.cs:74` | gün kodu | `openingHours.<k>` | `openingHours` | şube çalışma saati |
+| K5 | `ContentCommands.cs:351` (`Precheck`) | yayınla/geri çek dili | `<k>` | `locale` | sayfa ve SSS yayınla/geri çek |
+| K6 | `ContentCommands.cs:373` | sayfa metni dili | `<k>` | `locales` | sayfa kaydet (ve oluştur) |
+| K7 | `ContentCommands.cs:473` | SSS metni dili | `<k>` | `locales` | SSS kaydet (ve oluştur) |
+| K8 | `HomeTextCommands.cs:82` | ana sayfa dili | `<k>` | `locales` | ana sayfa |
+| K9 | `UpdateVehicleCommand.cs:316` | opsiyonel alan anahtarı (defterde yok) | `field=<k>` | `optionalValues` | araç düzenleme opsiyonel |
+| K10 | `VehicleWriteRules.cs:49` (`LocalizedError(…, code)`) | renk dil kodu, **temizlenmeden** | `locale=<k>` | `locale` yok (D4: dil önce) | araç düzenleme ve kayıt rengi |
+| K11 | `SetAltTextCommand.cs:51` | alt metin dil kodu | `locale=<k>` (temiz değilse `""`) | `locale` yok | medya alt metni |
+
+**Anahtar ulaşıyor ama yalnız tanındıktan sonra** (değişmez; AC-7 var eşleri bunları ölçer):
+- `ContentCommands.cs:98-108`, `:243-248` (`Precheck`'ten sonra);
+- `ContentCommands.cs:389-457`, `:487-516` (`IsEnabled`'dan sonra), `:597` (`SaveAsync`, doğrulanmış metinlerin slug alanı);
+- `HomeTextCommands.cs:94`, `:98`;
+- `UpdateVehicleCommand.cs:340`, `:374`, `:390`, `:410`, `:413`, `:447` (`VehicleFieldDefinitions.TryGet`'ten sonra;
+  `KeyOr` silinince anahtar doğrudan yazılır);
+- `VehicleWriteRules.cs:266`, `:277`, `:282` (başlık/açıklama; dil önce denetleniyor);
+- `BranchDraft.cs:150`, `:154`; `Gallery.cs:105`, `:147`, `:153`, `:214` (süzülmüş `Locale` ya da bulunmuş
+  platform);
+- `OpeningHours.cs:86-138` (`Days`'ten);
+- `SetAltTextCommand.cs:59`, `:67` (etkin dil).
+
+**İstemci anahtarı değil** (sabit, yapılandırma ya da tamsayı):
+- `BranchDraft.cs:64`, `:69` ve `Gallery.cs:113` (varsayılan dil, yapılandırma);
+- `SpecialHours.cs:87-241` (dizi **indeksi**, tamsayı);
+- `VehicleWriteRules.cs:120` (`alan`, sabit `VehicleFieldNames`), `:303`, `:324`, `CreateVehicleCommand.cs:186`
+  (çağıranlar sabit);
+- `ReferenceCommands.cs:33` ve `LeadErrors.cs:43` (yardımcı; çağıranlar sabit ad ya da K1);
+- `MediaOptions.cs:248` (yapılandırma doğrulaması, istek değil);
+- `BindingErrorHandler.cs:54` (gövde tipinden yürünen yol; sözlük anahtarı yazılmaz, `0029` D9);
+- sorgu dizesi `locale`'ü (`ReferenceEndpoints.cs:56-82`, `VehicleAdminEndpoints.cs:167`, `:201`,
+  `ShowcaseEndpoints.cs:127`, `BranchEndpoints.cs:38`, `PublicGalleryEndpoints.cs:31`): okuma uçları,
+  `ResolveOrDefault` ile çözülüyor, hiçbir `Error`'a girmiyor.
+
+**Bilinen sınır:** desenler `Error`'ı tek yardımcıdan geçmeden kuran bir yolu ya da parametre adını bir
+değişkenden alan bir `Dictionary` kurulumunu (`new Error(code, sözlük)`) yalnız `LocalizedError` örneğinde
+gördü. Başka biçim D5 Bedel'ine yazılır (PM kuralı: CLARIFY'da tek genişletme turu).
+
 **Renk ↔ başlık sırası** (`VehicleWriteRules.cs:42-66` ↔ `:258-292`):
 - Renk: bütün değerlere metin kuralı → bütün değerlere uzunluk → dil → "en az bir dolu".
 - Başlık/açıklama: önce bütün dillerin etkinliği, sonra girdi başına metin → uzunluk.
@@ -189,7 +256,22 @@ ailesi (marka/model, şube/galeri, içerik) eşleşmeyen alan hatasını sessizc
   `TypedResults.Json(…, "application/problem+json", status)` çağrısıyla döner.
 - `BuildingBlocks` ASP.NET'e bağlanmaz: dönüş BCL tipi.
 - *Gerekçe:* PM şartı "tek düzeltme". Sekiz kopya, sekiz ayrı unutma fırsatı.
-- *Bedel:* ayrılmış adlı parametre **sessizce düşer**. D3'ten sonra istemci anahtarı parametre adına giremez;
+- **D1a (şart (a)) — düşme günlüğe yazılır, değer yazılmaz.** `ProblemBody` `BuildingBlocks`'ta ve günlükçüsü
+  yok. Yazıcılar statik, 55 çağrı yeri var ve dönüş tipleri `Results<…, JsonHttpResult<…>>` imzalarında
+  sabit (`AdminEndpoints.cs:102-124`). Bu yüzden günlükçü çağrı yerlerine taşınmaz:
+  - `ProblemBody.Create` düşen her parametre için `Activity.Current`'a bir olay ekler (`System.Diagnostics`,
+    BCL): ad `problem.parameter_dropped`, etiketler `errorCode` ve `parameter` (yalnız **ad**);
+  - Host'ta bir ara katman (`ProblemParameterDropLogging`, `BindingErrorHandler`'ın yanında) `await next()`
+    sonrası isteğin `Activity`'sindeki bu olayları okur. Her biri için `Warning` yazar: sabit `EventId`,
+    kategori `CarGallery.Host.Errors.ProblemParameterDrop`, ileti "Problem parametresi düştü: {ErrorCode}
+    {ParameterName}". Değer hiçbir yerde yoktur;
+  - `Activity` yoksa (birim testi, arka plan işi) düşme yine olur, günlük satırı olmaz. Birim testi olayı
+    `ActivityListener` ile görür.
+  - *Gerekçe:* günlük isteğin `TraceId`'siyle düşer ve isteğin host'una aittir. Statik bir günlükçü test
+    süreçlerindeki birden çok host'u karıştırırdı.
+  - *Bedel:* bir ara katman ve bir `Activity` olayı. Düşme ancak kodun kendisi ayrılmış adlı parametre
+    ürettiğinde olur (D3'ten sonra istemci üretemez), yani satır bir **kod kusuru** işaretidir.
+- *Bedel:* ayrılmış adlı parametre yanıttan düşer ama sessiz değildir (D1a). D3'ten sonra istemci anahtarı parametre adına giremez;
   bir gün kod kendisi böyle bir parametre üretirse düşer, `500` olmaz. Bilerek seçildi: istemci girdisiyle
   tetiklenebilecek bir yolu `500`'e çevirmek, kırığı başka bir kırığa çevirirdi. AC-1 düşmeyi ölçer.
 
@@ -251,7 +333,9 @@ kullanır (bugün de ortak).
 - Var eşleri aynı sınıfta. Ayrılmış ad satırları sekiz adla.
 - *Gerekçe:* `0035` AC-24/25 yöntemi; işaret aramasının kendi denetimi (16–32 onaltılık koşu) orada var.
 - *Bedel:* yeni bir site matrise eklenmezse görülmez. Yapısal kapı yok (D3'ün kümesi siteye özgü);
-  § 5 kuralı yazarı uyarır.
+  § 5 kuralı yazarı uyarır. *(Şart (c))* Envanterin (K1–K11) her satırı bir AC-5 satırıdır. CLARIFY'da QA 1
+  bir genişletme turu alır. Ondan sonra bulunan her yeni site bu Bedel'e bilinen sınır olarak yazılır;
+  envanter genişletilmez, yalnız yanlış sınıflama düzeltilir (sayılan liste bitmez).
 
 **D6 — Yazıcı başına test (sabotaj eşi).** Her modülün test projesinde bir birim testi: `XProblems.From(Error)`
 ayrılmış adlı yedi parametreyle çağrılır.
@@ -305,7 +389,9 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
 **Ayrılmış üyeler (D1, D2, D6)**
 
 - **AC-1.** `ProblemBody.Create` birim testleri (`BuildingBlocks` testleri `Shared` altında ya da
-  `Architecture.Tests` yanında; DEV seçer, PR'a yazar):
+  `Architecture.Tests` yanında; DEV seçer, PR'a yazar). *(Şart (a))* Her düşen parametre için bir
+  `problem.parameter_dropped` olayı `errorCode` ve `parameter` etiketleriyle gözlenir (`ActivityListener`).
+  Etiketlerde parametrenin değeri yoktur. *Var eşi:* ayrılmış ad taşımayan hata hiç olay üretmez.
   - yedi ayrılmış adın her biri parametre olarak verildiğinde yanıtta yazıcının değeri ya da (`title`,
     `detail`, `instance`, `traceId` için) üye yok;
   - `status` tamsayı;
@@ -379,8 +465,23 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
   dosyalarıyla karşılaştırılır.
 - **AC-15.** `frontend/` değişmez (`git diff --quiet origin/main...HEAD -- frontend/`). Panelin vitest
   takımı yeşil.
-- **AC-16.** `0036`'nın Host testleri (AC-10'un gövde eşi dahil) yeşil kalır. `0036` henüz main'de değilse
-  bu satır onun merge'ünden sonra koşturulur ve PR'a yazılır.
+- **AC-16.** `0036`'nın Host testleri (AC-10'un gövde eşi dahil) yeşil kalır (sıralama şartı AC-18'de).
+
+- **AC-17.** *(Şart (a), gerçek istek.)* Host testinde yalnız teste kayıtlı bir uç (`ConfigureTestServices`;
+  ürün yolunda yok) `ProblemBody.Create(422, Error.With("test.code", "status", "ISARET0037DEGER"))` ile
+  yanıt döner.
+  - Yanıtın `status`'u 422 (tamsayı).
+  - İsteğin `TraceId`'li günlüğünde tam bir `Warning` satırı vardır: kategori
+    `CarGallery.Host.Errors.ProblemParameterDrop`, iletide `test.code` ve `status`.
+  - İsteğin hiçbir günlük satırında `ISARET0037DEGER` yoktur (`IsaretVar`).
+  - *Var eşi:* aynı uç ayrılmış ad taşımayan bir hatayla (`field`) döndüğünde o kategoride satır yoktur.
+- **AC-18.** *(Şart (b).)* Uygulama `0036`'nın merge commit'inin üstünde başlar (`git merge-base --is-ancestor
+  <0036-merge> HEAD`). `tests/Host.Tests/YonetimYazmaSirasiTests.cs` bu PR'da değişmez
+  (`git diff --quiet origin/main...HEAD -- tests/Host.Tests/YonetimYazmaSirasiTests.cs`) ve yeşildir.
+  `0036`'nın tanınmayan dilli satırları (AC-8 P11/P12, AC-9 H1, AC-17 S05/G03/P06) PM kararıyla `field`/
+  `fields`/`locale`'yi VAR eşinden alıyor, literal sabitlemiyor. *Geri dönüş notu:* uygulanmış testte yine de
+  literal bir yansıyan anahtar çıkarsa o satır "Bilerek değişecek eski testler"e T10 olarak eklenir ve PR'a
+  yazılır (AP-08).
 
 ### Sabotaj kataloğu
 
@@ -392,7 +493,17 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S1 | `ProblemBody.Create` ayrılmış üyeleri önce, parametreleri sonra yazar | AC-1, AC-3 |
 | S2 | `Reserved` kümesinden `traceId` çıkar | AC-1, AC-3 (`traceId` satırı) |
 | S3 | `Reserved` büyük/küçük harf duyarsız yapılır ve `Status` parametresi düşer | AC-1 (ayrılmış olmayan `Status` yazılmalı) |
-| S4–S11 | Sekiz yazıcının her biri, tek tek, eski `foreach` gövdesine döndürülür | o yazıcının AC-2 testi ve AC-4 |
+| S4 | *(şart (d))* `IdentityProblems.From` `ProblemBody`'yi atlar, eski satır içi `foreach` | **yalnız** Identity.Tests'in AC-2 testi ve AC-4; öbür yedi yazıcı testi yeşil |
+| S5 | `LeadProblems.From` aynı | yalnız Leads.Tests AC-2 + AC-4 |
+| S6 | `ContentProblems.From` aynı | yalnız Content.Tests AC-2 + AC-4 (AC-3 yeşil kalabilir: D3'ten sonra Content anahtarı `locales`; AC-3 yazıcıyı değil uçtan uca sonucu ölçer) |
+| S7 | `ReferenceProblems.From` aynı | yalnız VehicleReference.Tests AC-2 + AC-4 |
+| S8 | `CatalogProblems.From` aynı | yalnız VehicleCatalog.Tests AC-2 + AC-4 |
+| S9 | `DealershipProblems.From` aynı | yalnız Dealership.Tests AC-2 + AC-4 |
+| S10 | `NewsletterProblems.From` aynı | yalnız Notifications.Tests AC-2 + AC-4 |
+| S11 | `MediaProblems.From` aynı | yalnız Media.Tests AC-2 + AC-4 |
+| S11b | *(şart (a))* `ProblemBody` parametreyi düşürür ama olay eklemez | AC-1 (olay), AC-17 (Warning satırı yok) |
+| S11c | *(şart (a))* Ara katman iletiye parametrenin değerini de yazar | AC-17 (`ISARET0037DEGER` günlükte) |
+| S11d | *(şart (a))* Olay ayrılmış ad taşımayan hatada da eklenir | AC-1 var eşi, AC-17 var eşi |
 | S12 | Yeni bir modül yazıcısı listeye eklenmeden `"about:blank"` yazar (geçici dosya) | AC-4 |
 | S13 | Sabit gövdeli bir kapıya `body[key] = value` (değişken dizin) eklenir | AC-4 |
 | S14 | Content'te dil hatası yeniden çıplak dil koduyla yazılır | AC-3, AC-5 |
