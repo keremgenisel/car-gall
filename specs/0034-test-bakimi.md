@@ -417,8 +417,14 @@ Mimari karar yok; Karar Defteri değişmez.
   ucuz. Liste koşudan toplandığı için yeni bir çerez biçimi ya da parola kaynağı eklendiğinde desen
   güncellemesi gerekmez; yalnız yeni bir kaynak türü eklenirse liste genişler.
 - *Bedel:*
-  - Ekran görüntüleri ikilidir ve taranmaz. Parola alanları tarayıcıda zaten gizli basılır. 2 adımlı
-    kurulum ekranındaki tohum, ilgili testte (`evidence-0013`) route ile sahte değerdir.
+  - Ekran görüntüleri ikilidir ve taranmaz. Parola alanları tarayıcıda zaten gizli basılır.
+  - *AP-08 (PM onayı, 2026-12-01): ölçüm D12 Bedel'ini düzeltti.* 2 adımlı kurulum ekranı koşu başına
+    üretilen **gerçek** tohumu, kare kodu ve kurtarma kodlarını gösterir; dört spec (`iki-adimli`,
+    `evidence-0008`, `evidence-0013`, `evidence-0023`) kurulumu gerçekten yapar (QA 2 BULGU-1'in sondası).
+    Bu değerler DOM metninde ve pikselde bulunur. Maskeleme üç yolla yapılır: değerle (testin yardımcıları
+    tohumu ve kodları `tmpdir()` altındaki sır birikimine ekler), yapısal kurallarla (`codes`/`recoveryCodes`,
+    kurtarma kodu biçimi, kare kodun SVG yolu) ve görüntü silmeyle (kurulum ekranını taşıyan izin görüntüleri
+    ve ekran görüntüleri yapıttan çıkar). Tarama üçünü de denetler.
   - Video kaydı açılmaz (D7'de yok).
   - Listede olmayan ve yapısal kurala uymayan bir değer (ör. testin kendi açtığı geçici bir hesabın
     parolası) maskelenmez. Bu değerler testin kendi koddaki sabitleridir ve depoda zaten açıktır.
