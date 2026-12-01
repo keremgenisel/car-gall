@@ -215,6 +215,15 @@ testlerin verisini de taşır. Üç kural *(spec `0034` D11)*:
   sayfa açılmadan önce kurulması gereken veri için kalabilir: `iletisim.spec`'in özel günü şubenin yerel
   tarihine göre hesaplanıp sayfadan önce yazılmalı; o okuma tarihi verir, sırayı vermez.
 
+### Bilinen, ölçülmüş kırılgan testler
+
+Kırılgan bir test yeniden denemeyle, atlamayla ya da karantinayla **gizlenmez**: olduğu gibi kalır ve
+haber vermeye devam eder. Burada adı, ölçülen oranı ve tanısıyla durur; kökü ayrı bir kartta düzeltilir.
+
+| Test | Oran (yük altında, 150 tekrar × tur) | Tanı | Kart |
+|---|---|---|---|
+| `ComparePage.test.tsx` — "frontend-003 QA 2 BULGU-5: … çözülünce odak o sütunun model bağlantısına" | `0034` öncesi 4/600; `0034`'ten sonra 1/600, 3/450, 1/300 | Kırmızıda BMW bağlantısı basılı, `compare-loading` yok, odak `<body>`'de. `useRetryFocus`'un etkisi satır içi `scope`/`fallback` işlevlerine bağlı; her render'da yeniden koşuyor. Yük altında bir render sırası `pending`'i odaklamadan boşaltıyor ya da odaklanan bağlantı yeniden bağlanıyor. `0034` testin yarışını (çözücü istek yapılmadan çağrılıyordu) kapattı; kalan mekanizma ürün kodunda (`0034` C1 gereği orada düzeltilmedi). İlk CI görülmesi: run 46605652511. | ürün kartı açıldı: "useRetryFocus odak kaybı" (FavoritesPage de kapsamda; ilk adım tarayıcıda yeniden üretim) |
+
 ### CI kapıları — frontend
 
 Pipeline'da frontend için **lint + build** zorunludur:
