@@ -2,17 +2,35 @@
 
 | | |
 |---|---|
-| **Durum** | Taslak |
+| **Durum** | Onaylandı (2026-12-01 — Proje Yöneticisi kararı, dört ek şartla) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
-| **Modül(ler)** | Yalnız testler ve CI: `frontend/e2e/*` (8 dosya), `frontend/playwright.config.ts`, `.github/workflows/ci.yml` (e2e işi), `frontend/scripts/check-doc-comments.mjs`, iki vitest dosyası, `tests/VehicleCatalog.Tests` (ilan adresi kuran testler), `tests/Architecture.Tests/YorumKapisiTests.cs`. Üretim koduna tek dokunuş bir **yorum** satırı (D9). |
+| **Modül(ler)** | Yalnız testler ve CI: `frontend/e2e/*` (8 dosya), `frontend/playwright.config.ts`, `.github/workflows/ci.yml` (e2e işi), `frontend/scripts/check-doc-comments.mjs`, yeni `frontend/scripts/e2e-yapit-maskele.mjs` (D12), iki vitest dosyası, `tests/VehicleCatalog.Tests` (ilan adresi kuran testler), `tests/Architecture.Tests/YorumKapisiTests.cs`. Üretim koduna tek dokunuş bir **yorum** satırı (D9). |
 | **Bağımlı spec'ler** | `0001` (AC-2, AC-21) · `0012c` (AC-38, AC-41) · `0017` (AC-31) · `0028` (AC-32..37) · `frontend-003` (AC-23) · `0029` (B7, AC-9 civarı focus) · `0012a/b/c`, `0013`, `0026` (yorum kusuru) · `0029` PR #148 (aday 10) |
-| **Karar bekliyor** | D1–D11 Proje Yöneticisi'nden; SS1 sahipten (aday 10). |
+| **Karar bekliyor** | yok — SS1 sahip kararı (2026-12-01); D1–D11 Proje Yöneticisi kararı (2026-12-01); şartlar (a)–(d) D7, D8, D9, D10 ve D12'de. Sırada QA 1 CLARIFY. |
 
 > **Kaynak:** sahip kararı (2026-11-30): "test bakımı en sona" — 0032 ve 0033 bitti. Proje Yöneticisi 11
 > aday verdi ve her birinin **kodda ve CI geçmişinde doğrulanmasını, yeniden üretilmezse düşürülmesini**
 > istedi. Doğrulama 0de4b09 üzerinde yapıldı: 2026-10-11'den bu yana 416 CI koşusunun başarısız ya da
 > yeniden koşulan 39'u tarandı, vitest yük altında yerelde koşturuldu. Sonuç tablosu § Context'te.
+>
+> **Sahibin cevabı (sahip kararı, 2026-12-01):** SS1 → (a). Aday 10 ayrı küçük bir hata kartına gider;
+> bu kart ürün davranışına dokunmaz (X1).
+>
+> **Proje Yöneticisi kararı (2026-12-01):** D1–D11 onaylandı, dört ek şartla:
+> - **(a)** Depo public. Yüklenen yapıtta (iz, HTML rapor, `host.log`) hiçbir CI sırrı, TOTP tohumu ya da
+>   oturum çerezi bulunmaz. Pozitif kontrol olarak `host.log`'a sahte bir sır dizesi konur ve tarama
+>   kırmızı verir; eşi temiz yapıttır ve yeşil verir. Gerekirse `host.log` yüklemeden önce maskelenir.
+>   → **D12**, AC-33..36.
+> - **(b)** D9 (A)'nın canlı ihlali (`VehicleAdminQueries.cs:332`) bu kartta düzeltilir. 004c44c'nin
+>   yeniden oynatılması zorunlu: kapı o commit'te kırmızı verir. → D9, AC-37, AC-38.
+> - **(c)** D8'in fikstür kendi-testi CI'da koşar. Katalog 21 sabotaj biçimini ve her birinin temiz eşini
+>   taşır. → D8, § Sabotaj katalogları, AC-39.
+> - **(d)** D10'un üç yeşil CI koşusu yalnız **aynı head sha** için sayılır. Run kimlikleri PR'a yazılır.
+>   → D10, AC-30.
+>
+> Proje Yöneticisi'nin sorusu: `SubeFormuDogrulama.test.tsx:89` kapsamda mı? **Evet**: D6'nın ikinci
+> maddesi ve AC-14.
 
 ---
 
@@ -73,7 +91,8 @@ kaçırdıklarını ve yanlış alarmlarını bırakmış olur. Ürünün davran
 
 - **X1.** Aday 10'un sırası (araç güncellemede isteğe bağlı değer kuralının veritabanı okumasından sonra
   koşması) — *neden:* düzeltmek dış davranışı değiştirir: bugün 404 dönen bir istek 422'ye,
-  `vin_immutable` dönen bir istek `text.invalid_characters`'a döner. Bu C1'i bozar. SS1 sahibe soruyor.
+  `vin_immutable` dönen bir istek `text.invalid_characters`'a döner. Bu C1'i bozar. **Sahip kararı
+  (2026-12-01), SS1 (a):** ayrı küçük bir hata kartına gider; bu kartta karakterizasyon testi de yazılmaz.
 - **X2.** Ayrı bir "adı yakalanmayan vitest kırmızısı" işi — *neden:* yeniden üretilmedi. Tarama
   yapılan 37 başarısız CI koşusunda adsız ya da "Unhandled Errors" kırmızı yok. Yük altında 9 tam koşuda
   çıkan iki kırmızının ikisi de adıyla basıldı (FavoriDugmesi AC-23). Kaynağı "adı not edilmedi" (PR
@@ -226,7 +245,8 @@ bölgeye daraltılır:
   - `retention-days: 7`.
   - Ad: `e2e-kirmizi-${{ github.run_attempt }}`, böylece yeniden koşu ilkini ezmez.
 - *Gerekçe:* aday 2'nin kökü bu yüzden doğrudan ölçülemedi ("error-context runner'da kaldı", PR #145).
-- *Bedel:* yapıt public; C6'daki sahte değerleri taşır.
+- Yükleme ancak D12'nin maskeleme ve taramasından sonra yapılır; yüklenen dosyalar maskelenmiş kopyadır.
+- *Bedel:* yapıt public. D12'den geçmiş olsa da ekran görüntüleri ikilidir ve taranmaz (D12 Bedel).
 
 **D8 — `check:comments` TypeScript'in kendi tarayıcısıyla çalışır (aday 9).**
 - Bugünkü kural (`check-doc-comments.mjs:25-44`): satırda `/**` geçerse, dizede bile olsa, "yorum"
@@ -258,7 +278,11 @@ korunur ve iki parçaya genişler.
   üye bildirimi olan ve üye bildirimi içeren eklenmiş satır bloğu hata verir. Bu, kusurun kendisidir;
   eklenen üyenin yorumu olsa da olmasa da yakalanır.
 - Canlı ihlal düzeltilir: `VehicleAdminQueries.cs:332`'deki `</summary>` sonrası `<para>` summary'nin
-  içine taşınır. Yalnız yorum değişir (C1).
+  içine taşınır. Yalnız yorum değişir (C1). *(PM şartı (b):* (A) 0de4b09'da bu satır için kırmızı,
+  düzeltmeden sonra yeşil verir; AC-38.)
+- **004c44c'nin yeniden oynatılması zorunludur** *(PM şartı (b))*. (A) o commit'in ağacında
+  `CatalogProblems`'in özetinin `BulkListingBody`'nin üstünde yığıldığı yer için kırmızı verir
+  (AC-37). (B) aynı commit'in diff'inde kırmızı verir (AC-27).
 - *Gerekçe:* bugünkü kapının kör noktası, eklenen üyenin yorumsuz olduğu durum: eski yorum tek
   `<summary>` sayısıyla yeni üyeye geçer ve kapı yeşil kalır. Derleyici yolu (`GenerateDocumentationFile`)
   denendi: CS1587, CS1570 ve CS1573 türünden 23 uyarı verdi ve çoğu bu deponun bilinçli kalıbı (konumsal
@@ -269,7 +293,8 @@ korunur ve iki parçaya genişler.
     verilemez (§ Ölçülemeyen).
 
 **D10 — Kanıt CI'da da alınır.** PR head'inde CI'ın tamamı üç kez (ilk koşu ve iki yeniden koşu) yeşil
-geçer. Run kimlikleri PR'a yazılır. Yerel `--repeat-each` ölçüleri buna ek, onun yerine geçmez.
+geçer. *(PM şartı (d):)* Üç deneme yalnız **aynı head sha** için sayılır. Head değişirse sayım sıfırlanır.
+Run kimlikleri ve sha PR'a yazılır. Yerel `--repeat-each` ölçüleri buna ek, onun yerine geçmez.
 
 **D11 — Kural yeri.** D1, D2 ve D4'ün ortak dersi `docs/testing.md`'ye üç maddeyle yazılır:
 - Negatif iddia bölgeye daraltılır.
@@ -278,11 +303,41 @@ geçer. Run kimlikleri PR'a yazılır. Yerel `--repeat-each` ölçüleri buna ek
 
 Mimari karar yok; Karar Defteri değişmez.
 
+**D12 — Yapıt yüklenmeden önce maskelenir ve taranır** *(PM şartı (a))*.
+- Neden gerekli: kırmızı bir panel testinin izi, ağ kaydında paylaşılan oturum çerezini ister
+  istemez taşır. Çerez, testlerin kullandığı istek başlığındadır ve Playwright'ın iz ayarında ağ
+  kaydını dışarıda bırakan bir seçenek yok. Yani yalnız `host.log` değil, iz ve rapor da maskelenmeli.
+- **Değer listesi** koşunun kendisinden toplanır, desenle tahmin edilmez:
+  1. `SEED_ADMIN_PASSWORD` (koşu başına üretilen kurulum parolası, `ci.yml:305`).
+  2. Kurulum hesabının TOTP tohumu (`giris.ts:30` `SIR_DOSYASI`).
+  3. Paylaşılan oturumun çerez değerleri (`giris.ts:57` `OTURUM_DOSYASI`).
+  4. `YONETICI_PAROLA` (depoda zaten açık, ama parola olduğu için listede).
+  5. CI'da tanımlıysa her `secrets.*` değeri. Bugün e2e işi hiç `secrets.*` kullanmıyor; kullanmaya
+     başlarsa adım listeye ekler.
+- Her değer düz, URL-kodlu ve JSON-kaçışlı biçimleriyle aranır.
+- **Maskeleme:** `scripts/e2e-yapit-maskele.mjs` (yalnız CI'da `if: failure()` ile koşar).
+  - `host.log`, `test-results/` ve `playwright-report/` bir çalışma klasörüne kopyalanır.
+  - Her `trace.zip` ve raporun `data/` altındaki iz arşivleri açılır.
+  - Metin girdilerinde listedeki her değer `[maskeli]` ile değiştirilir, sonra arşivler yeniden
+    paketlenir.
+- **Tarama:** maskelenmiş kopyada liste yeniden aranır. Bulunursa adım kırmızı verir ve yükleme
+  yapılmaz. Hata iletisi dosya yolunu ve değerin listedeki sırasını basar, değeri basmaz.
+- Değer listesi job dışına çıkmaz: dosyaya yazılmaz, yalnız adım içinde bellekte tutulur.
+- *Gerekçe:* değerler ortam kapanınca işe yaramaz, ama depo public ve bunu kanıtlamak, varsaymaktan
+  ucuz. Liste koşudan toplandığı için yeni bir çerez biçimi ya da parola kaynağı eklendiğinde desen
+  güncellemesi gerekmez; yalnız yeni bir kaynak türü eklenirse liste genişler.
+- *Bedel:*
+  - Ekran görüntüleri ikilidir ve taranmaz. Parola alanları tarayıcıda zaten gizli basılır. 2 adımlı
+    kurulum ekranındaki tohum, ilgili testte (`evidence-0013`) route ile sahte değerdir.
+  - Video kaydı açılmaz (D7'de yok).
+  - Listede olmayan bir değer (ör. testin kendi açtığı geçici bir hesabın parolası) maskelenmez. Bu
+    değerler testin kendi koddaki sabitleridir ve depoda zaten açıktır.
+
 ---
 
 ## Sahibe sorular
 
-**SS1 — Araç güncellemede hata sırası (aday 10).** Bir araç güncellenirken isteğe bağlı bir alana yasak
+**SS1 — Araç güncellemede hata sırası (aday 10).** — **Cevap: (a)** (sahip kararı, 2026-12-01). Bir araç güncellenirken isteğe bağlı bir alana yasak
 karakter girilirse ve aynı anda başka bir sorun da varsa (araç silinmiş, şasi değiştirilmeye çalışılmış
 ya da alan kapalı), bugün önce o diğer sorun bildiriliyor. Kural (0029 B7) önce metin kuralının
 denetlenmesini söylüyor. Hiçbir durumda sistem çökmüyor; yalnız kullanıcıya hangi hatanın önce
@@ -400,10 +455,32 @@ yazılır.
 
 **Bütün**
 
-- **AC-30.** PR head'inde CI'ın tamamı üç denemede de yeşildir (D10). Üç run kimliği PR'a yazılır.
+- **AC-30.** PR head'inde CI'ın tamamı **aynı head sha** için üç denemede de yeşildir (D10, PM şartı
+  (d)). Üç run kimliği ve sha PR'a yazılır; head değişince sayım yeniden başlar.
 - **AC-31.** `src/` altında değişen tek satır grubu `VehicleAdminQueries.cs`'teki yorumdur.
   `git diff --stat origin/main -- src/` bunu gösterir (C1).
 - **AC-32.** `docs/testing.md` D11'in üç maddesini taşır.
+
+**Onay şartları (PM, 2026-12-01)**
+
+- **AC-33.** AC-19'un kırmızı koşusunda yüklenen yapıtta (`host.log`, `test-results/` içindeki açılmış
+  `trace.zip`'ler, `playwright-report/` içindeki açılmış iz arşivleri) D12 listesindeki hiçbir değer
+  düz, URL-kodlu ya da JSON-kaçışlı biçimde bulunmaz. Ölçü, yapıtı indirip açan ve listeyi o koşunun
+  değerleriyle arayan bir betik; sonucu ve run kimliği PR'a yazılır.
+- **AC-34.** Pozitif kontrol: maskelemeden önce `host.log`'a eklenen ve listeye konan sahte bir sır
+  dizesiyle, maskeleme kapalıyken tarama kırmızı verir ve yükleme yapılmaz.
+- **AC-35.** AC-34'ün eşi: temiz bir yapıtta (listedeki hiçbir değeri taşımayan) tarama yeşil verir ve
+  yükleme yapılır.
+- **AC-36.** Bir panel testinin kırmızı izinde maskelemeden önce paylaşılan oturum çerezi bulunur
+  (tarama kırmızı), maskelemeden sonra bulunmaz (tarama yeşil). İzin kendisinin maskelendiğini bu ölçü
+  gösterir.
+- **AC-37.** D9 (A), 004c44c'nin ağacında `VehicleAdminEndpoints.cs`'teki yığılmış özet için kırmızı
+  verir ve iletisi dosyayı ve üyeyi (`BulkListingBody`) adlandırır (PM şartı (b)).
+- **AC-38.** D9 (A), 0de4b09'un ağacında `VehicleAdminQueries.cs:332` için kırmızı, düzeltmeden sonra
+  yeşil verir.
+- **AC-39.** `check:comments` fikstür kendi-testi CI'da ayrı bir adım olarak koşar. 21 sabotaj biçiminin
+  her biri kırmızı, her birinin temiz eşi yeşil verir. Kendi-testinin bir fikstürü bozulduğunda
+  (ör. bir sabotaj biçimi temiz eşiyle değiştirildiğinde) adım kırmızı verir.
 
 ### Sabotaj katalogları
 
@@ -430,7 +507,17 @@ yazılır.
 20. Dosyanın son satırında kapanışsız 1.
 21. `e2e/` altında 1.
 
-Her birinin "var" eşi kapının gerçek ağaçta yeşil kalmasıdır (AC-24). Ayrıca FP1 ve FP2 (AC-21).
+Her biçimin bir **temiz eşi** vardır *(PM şartı (c))*: aynı yapı doğru yazılmış hâliyle. Biçim
+kırmızı, temiz eşi yeşil verir (AC-39):
+- 1–3 ve 6–15, 21: ayraç `·` ile (`**R4** · **D6**`).
+- 4: `src/<modül>/index.ts`.
+- 5: `a*b`.
+- 16: `** /**`.
+- 17: `/* /** */` tek başına, kuyruksuz.
+- 18 ve 19: yorumun dizeden ya da regex'ten sonraki satırda olması.
+- 20: kapanışlı yorum.
+
+Ayrıca kapı gerçek ağaçta yeşil kalır (AC-24); FP1 ve FP2 yeşildir (AC-21).
 
 **D9 (yorum kapısı), en az 20 biçim:**
 1. Kendi `<summary>`'siyle yeni kayıt eklenmesi (0012c).
