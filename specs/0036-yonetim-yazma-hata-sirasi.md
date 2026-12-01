@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla) |
+| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla; CLARIFY B1–B11 işlendi) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleReference` (marka ve model komutları) · `Dealership` (şube ve galeri komutları; `Gallery` agregatının profil doğrulayıcısı dışa açılır) · `Content` (sayfa, SSS, yayın, ana sayfa metinleri) · `Host.Tests` (yeni matris; `SemaSayaci` şema listesi) · `Architecture.Tests` (tek kaynak taraması, sabit dosya listesi) · `docs/conventions.md` § 5 |
@@ -40,6 +40,15 @@
 >   sayfa silmede sistem sayfası denetimi sürümden önce → **U13** (D10 eki, AC-28, S29), PM onayı
 >   2026-12-02: kural istisnasız. O1–O3 gözlem olarak kabul: O2 → `0037`, O1 ve O3 → PM'in açacağı panel formları kartı.
 >
+> **CLARIFY (QA 1 @`0b1275b`, 0/5/6; Proje Yöneticisi kararı 2026-12-02, hepsi uygulanır):**
+> - B1: D2'de U4/U5 aşama 4'ü ikinci geçişle; AC-26 (iii) kapalı şube satırı.
+> - B2: S10b/S10c ayrıldı; "var eşleri yeşil kalır" kuralının istisnaları önsözde.
+> - B3: AC-20/D7'nin tek genişletme turu: bütün dosya, nitelikli çağrı, aynı adlı yöntem yok, dize taraması,
+>   Q1–Q4.
+> - B4: AC-13 sıfırı kimlik dışı bütün sınıflanan şemalarda; `Onek()` `Semalar`'dan kurulur (S30).
+> - B5: SSS oluşturma kapsamda (**U14**); X4 ve D3 düzeltildi; AC-13 satırı, S31.
+> - B6–B11: "on iki" kalıntıları, AC-22 yolları, D4'te tek `now`, S3/S22 metni, satır kaymaları, S9b.
+>
 > **Ölçüm:** `3d2e993` (main) üzerinde geçici bir Host.Tests sondası (`WebApplicationFactory`,
 > PostgreSQL 17 konteyneri, oturum açmış Yönetici, `BaglamaOrtami`). Kurulum istekleri dışında 75 istek ölçüldü. Sonda commit
 > edilmedi; sonuç tablosu § Context'te.
@@ -62,14 +71,14 @@ değiştirmiş olması bunu değiştirmez.
 
 ## Requirements
 
-- **R1.** Aşağıdaki **on üç** yönetim yazma ucu hataları tek sırayla verir:
+- **R1.** Aşağıdaki **on dört** yönetim yazma ucu hataları tek sırayla verir:
   1. bağlama (`422 request.invalid_body`);
   2. gövdenin **yalnız kendisine bakarak** verilebilen hatalar (`422`). Bu hatalar bellek içidir ve
      hedef okunmadan, veritabanına gidilmeden verilir;
   3. hedefin varlığı (`404`), ardından sürüm (`409 concurrency.lost`);
   4. hedefe ya da veritabanına bağlı hatalar (`409`/`422`).
 
-  On iki uç:
+  On dört uç:
 
   | # | Uç | Hedef |
   |---|---|---|
@@ -86,6 +95,7 @@ değiştirmiş olması bunu değiştirmez.
   | U11 | `POST /api/admin/content/faq/{id}/unpublish` | SSS girdisi |
   | U12 | `PUT /api/admin/content/home` | ana sayfa metinleri (tekil satır) |
   | U13 | `DELETE /api/admin/content/pages/{id}?version=` | sayfa *(D10 eki, PM onayı 2026-12-02)* |
+  | U14 | `POST /api/admin/content/faq` | yok (oluşturma; sıra konumu okunur) *(D10 eki, CLARIFY B5)* |
 
 - **R2.** Her hatanın aşaması D2 tablosunda yazılıdır. Tabloda olmayan yeni bir kural, yazarı
   tarafından tabloya ve matrise eklenir (`docs/conventions.md` § 5, D8).
@@ -125,7 +135,7 @@ değiştirmiş olması bunu değiştirmez.
 
   | Uç | Panel formu | Hata işleyicisi | `422` alan | `409 concurrency.lost` | `404` | Vitest |
   |---|---|---|---|---|---|---|
-  | U1 | `BrandEditPage` (kaydet `:172`) | `run` `:115-140` → `rejectionOf` (`referenceForm.ts:24-43`) | alanın altında (`canonicalName` `:191`, `displayNames.<dil>` `DisplayNameFields.tsx:32`) | çakışma şeridi (`ReferenceBanner.tsx:23`) | genel şerit `reference.error.generic` (O1) | `referenceForm.test.ts:26`, `MarkaPaneli.test.tsx:391` |
+  | U1 | `BrandEditPage` (kaydet `:172`) | `run` `:115-140` → `rejectionOf` (`referenceForm.ts:24-43`) | alanın altında (`canonicalName` `:191`, `displayNames.<dil>` `DisplayNameFields.tsx:32`) | çakışma şeridi (`ReferenceBanner.tsx:23`) | genel şerit `reference.error.generic` (O1) | `referenceForm.test.ts:26` (`rejectionOf`). *(B10)* `MarkaPaneli.test.tsx:391` `runBrandAction`'ı ölçüyor, kaydetmeyi değil; U1 kaydetmenin kendi vitest'i yok |
   | U2 | `ModelSection` düzenleme (`saveModel` `:190`) | `save` `:185-205` → `rejectionOf` | alanın altında (`ModelSection.tsx:230`) | çakışma şeridi | genel şerit (O1) | `referenceForm.test.ts` |
   | U3 | `ModelSection` ekleme (`createModel` `:41`) | `add` `:36-58` | ad alanının altında | çakışma şeridi | genel şerit (O1) | `referenceForm.test.ts` |
   | U4 | `BranchEditPage` (`saveBranch` `:254`) | `fail` `:292-305` → `fieldErrorsOf` (`dealershipForm.ts:15-23`) | alanın altında (`name.<dil>` `:309`) | çakışma şeridi (`isConflict` `dealershipForm.ts:26-28`) | genel şerit `dealership.error.generic` (`actionErrorKey` `:44-51`; `branch_not_found` anahtarı katalogda yok, O1). `409 closed_read_only` kendi metniyle (`panel/tr.json:549`) | `GaleriPaneli.test.tsx:448`, `SubeFormuDogrulama.test.tsx:73` |
@@ -135,6 +145,8 @@ değiştirmiş olması bunu değiştirmez.
   | U8, U9 | `ContentEditPage` yayınla/geri çek (`setPagePublication` `:307`) | `run` `:142-170` | alanın altında (`<dil>.title` `field_required`) | çakışma | genel şerit (O1) | — (aynı işleyici, U6'nın testleri) |
   | U10, U11 | `ContentAdminPage` SSS yayınla/geri çek (`setFaqPublication` `:446`) | `run` `:314-336` | alanın altında | çakışma | genel satır (O1) | — (aynı işleyici, U7'nin testleri) |
   | U12 | `HomeTextsPage` (`saveHomeTexts` `:171`) | `:174-190` | alanın altında | çakışma şeridi | genel şerit (O1) | `AnaSayfaMetinleriPaneli.test.tsx:175`, `:226` |
+  | U13 | `ContentEditPage` silme onayı (`deletePage` `:365`) | `:363-376` | — (gövde yok) | çakışma şeridi + yeniden yükleme | genel şerit (O1). `422 system_page_not_deletable` genel şeride düşer; panel sistem sayfasında silmeyi sunuyor mu, ölçülmedi | — |
+  | U14 | `ContentAdminPage` "SSS ekle" (`createFaqEntry([], …)` `:241`) | — | panel **boş liste** gönderir, gövde hatası üretemez | — (sürüm yok) | — | — |
 
   **P08 sorusu:** panel yayındaki dilde zorunlu alanı **istemcide denetlemiyor**. `ContentEditPage.tsx` ve
   `ContentAdminPage.tsx`'te kaydetmeden önce boşluk ya da zorunluluk denetimi yok; `required` özniteliği
@@ -176,8 +188,8 @@ değiştirmiş olması bunu değiştirmez.
     `:186`) → geçiş kuralı (`:193`);
   - şube kapat: `CloseAsync` `BranchCommands.cs:135-170` — kilit altında `404` → sürüm → son aktif şube
     kuralı;
-  - logo ata/kaldır: `LogoAsync` `GalleryCommands.cs:94-117` — `404` → sürüm. Atamada boş kimlik
-    okumadan önce düşüyor (`:84-87`);
+  - logo ata/kaldır: `LogoAsync` `GalleryCommands.cs:90-116` — `404` → sürüm. Atamada boş kimlik
+    okumadan önce düşüyor (`:82-83`);
   - SSS sil: `ContentCommands.cs:284-300` — `404` → sürüm;
   - SSS taşı: `ContentCommands.cs:308-` — `404` (sürüm taşımıyor);
   - **sayfa sil: `ContentCommands.cs:148-170` — `404` → sistem sayfası (`422
@@ -185,10 +197,12 @@ değiştirmiş olması bunu değiştirmez.
     ÖNCE; D1'e uymuyor.** Bu yüzden X3'ten çıkarıldı ve U13 olarak önerildi (D10 eki).
 
   Okunanlar için AC yok (PM şartı (d)). U13 için AC-28 var.
-- **X4.** Oluşturma uçları: marka, sayfa, SSS ve şube açma — *neden:* hedefleri yok. Bellek içi
-  denetimleri bugün de veritabanından önce koşuyor (`ReferenceCommands.cs:95-117`,
-  `ContentCommands.cs:26-35`, `BranchCommands.cs:46-61` → `ParseAsync`). U3 (model ekleme) üst
-  markanın varlığına baktığı için kapsamdadır.
+- **X4.** Oluşturma uçları: marka, sayfa ve şube açma — *neden:* hedefleri yok. Bellek içi denetimleri
+  bugün de veritabanından önce koşuyor (`ReferenceCommands.cs:95-117`, `ContentCommands.cs:26-35`,
+  `BranchCommands.cs:46-61` → `ParseAsync`). U3 (model ekleme) üst markanın varlığına baktığı için
+  kapsamdadır. *(CLARIFY B5:)* **SSS oluşturma bu listede değil:** `NextPositionAsync` (DB) doğrulamadan
+  önce koşuyor (`ContentCommands.cs:177` → `:178`). Kapsama alındı (U14, D10). Yanıt değişmez, yalnız
+  bellek içi redde veritabanına gidilmez.
 - **X5.** Liste biçimli gövdeyi tek hataya ya da tek hatalıyı listeye çevirmek — *neden:* davranış
   değişikliği; `0035` X6 ile aynı gerekçe.
 - **X6.** useRetryFocus, ana sayfa hero font CLS'i, `VehicleFormPage` kutu kalıbı, `ChangeMileage`'ın
@@ -304,7 +318,8 @@ Notlar:
 - `SayfaYasamTests:322-333`, `:375-386`;
 - `IzinMetniSurumuTests:378-394`. `bayatKayit` geçerli gövde; `eksikKayit` doğru sürümle zorunluluk ölçüyor;
 - `AnaSayfaMetinleriTests:180-191`;
-- `MarkaYonetimiTests:218-228`.
+- `MarkaYonetimiTests:218-228`;
+- `ModelYonetimiTests:60-72` (marka değişmezliği, doğru sürüm, geçerli ad; sonuç aynı).
 
 Yeni sırada bunların sonucu değişmez. Bir istekte iki hatayı birlikte ölçen tek test yok. Kusurun
 bugüne kadar görünmemesinin nedeni bu (`0035` dersi).
@@ -323,7 +338,7 @@ bugüne kadar görünmemesinin nedeni bu (`0035` dersi).
 
 ## Verilen kararlar
 
-**D1 — On iki uca tek sıra: bağlama → gövde → varlık → sürüm → hedefe bağlı.** Komutlar şu sıraya
+**D1 — On dört uca tek sıra: bağlama → gövde → varlık → sürüm → hedefe bağlı.** Komutlar şu sıraya
 geçer:
 - aşama 2 hedef okunmadan;
 - aşama 3'te okuma, `404` ve sürüm karşılaştırması;
@@ -350,14 +365,15 @@ satıra bakar.
 | U1 | kanonik ad; görünen adlar (dil, metin, uzunluk) | `404`, sürüm | ad tekilliği (DB) |
 | U2 | kanonik ad; görünen adlar | `404`, sürüm | **marka değişmezliği** (`brand_immutable`); ad tekilliği |
 | U3 | kanonik ad; görünen adlar | üst marka `404` (sürüm yok) | ad tekilliği |
-| U4 | dil süzgeci (`name`, `address`); `BranchDraft.Parse` (telefon, WhatsApp, e-posta, saat dilimi, slug biçimi, konum, haftalık program, özel günler) | `404`, sürüm | **kapalı şube** (`409 branch.closed_read_only`); slug tekilliği (DB); `branch.Update` (savunma denetimleri) |
-| U5 | dil süzgeci (`displayName`); profil kuralları (`Gallery.ValidateProfile`, D4) | `404`, sürüm | yok |
+| U4 | dil süzgeci (`name`, `address`); `BranchDraft.Parse` birinci geçiş (telefon, WhatsApp, e-posta, saat dilimi, slug biçimi, konum, haftalık program, özel günler) | `404`, sürüm | sırayla: **kapalı şube** (`409 branch.closed_read_only`) → `KeepDisabled` ile birleştirilmiş haritada **ikinci `Parse` geçişi** (D4) → slug tekilliği (DB) → `branch.Update` (savunma denetimleri) |
+| U5 | dil süzgeci (`displayName`); profil kuralları (`Gallery.ValidateProfile` birinci geçiş, D4) | `404`, sürüm | `KeepDisabled` ile birleştirilmiş adlarda `UpdateProfile`'ın doğrulaması (ikinci geçiş, D4) |
 | U6 | dil; başlık, gövde, slug biçimi; metin, uzunluk, bağlantı | `404`, sürüm | **yayındaki dilde zorunlu alan**; slug tekilliği (yalnız zorunluluk temizse) |
 | U7 | dil; soru, cevap; metin, uzunluk, bağlantı | `404`, sürüm | yayındaki dilde zorunlu alan |
 | U8, U10 | dil etkin mi | `404`, sürüm | yayınlanacak dilin kayıtlı satırında zorunlu alanlar |
 | U9, U11 | dil etkin mi | `404`, sürüm | yok |
 | U12 | dil; altı alanın metin ve uzunluk kuralları | (satır), sürüm | yok |
 | U13 | yok (sürüm sorgu parametresi, bağlama) | `404`, sürüm | **sistem sayfası** (`422 content.system_page_not_deletable`) |
+| U14 | dil; soru, cevap; metin, uzunluk, bağlantı (`ValidateFaqTexts(texts)`) | yok (hedef yok) | sıra konumu okunur (`NextPositionAsync`), kaydetme |
 
 - **Model `brand_immutable` hedefe bağlıdır (PM şartı).** Kural, gövdedeki `brandId`'yi **saklanan**
   `model.BrandId` ile karşılaştırır. Gövdeye bakarak "bu marka yanlış" denemez: aynı `brandId` bir model
@@ -397,8 +413,9 @@ aşama 2 boşsa ve sürüm doğruysa hesaplanır.
   - `ValidatePageTexts(texts)` / `ValidateFaqTexts(texts)`: bellek içi; hedef almaz, slug adaylarını döner;
   - `RequiredWhenPublished(page|entry, texts)`: hedefe bağlı.
   - Slug tekilliği bugünkü gibi en sonda ve yalnız önceki listeler boşsa koşar.
-  - Oluşturma uçları (X4) aynı iki yöntemi bugünkü sırayla çağırır. Yeni kayıtta hiçbir dil yayında
-    değildir, sonuç değişmez.
+  - Sayfa oluşturma (X4) bellek içi yöntemi bugünkü yerde çağırır. SSS oluşturma (U14) `ValidateFaqTexts(texts)`'i
+    `NextPositionAsync`'ten **önce** çağırır. Yeni kayıtta hiçbir dil yayında değildir, `RequiredWhenPublished`
+    çağrılmaz ve sonuç değişmez.
 - *Gerekçe:* R1'in "bellek içi redde DB yok" ölçüsü ancak aşamalar ayrılırsa tutar. Alt adımlara (dil
   süzgecinin alan kurallarını bastırması, slug'ın zorunluluktan sonra koşması) dokunmamak C3'ün gereği.
   Onlar yanıtın **hangi alanları** taşıdığını değiştirir ve ayrı bir karardır.
@@ -415,7 +432,10 @@ doğrulaması `internal static Gallery.ValidateProfile(...)` olarak ayrılır.
 - **Şube (U4):** `BranchDraft.Parse` zaten statik ve tek yerde. Okumadan önce dil süzgecinden çıkan
   haritayla bir kez çağrılır. Okumadan sonra `KeepDisabled` ile birleştirilmiş haritayla bugünkü gibi
   yeniden çağrılır, kaydedilecek taslak bu ikincisidir. Slug tekilliği (DB) ikinci çağrıdan sonra,
-  aşama 4'te kalır.
+  aşama 4'te kalır. *(CLARIFY B8:)* özel günlerin "bugün"ü için saat (`(clock ?? new SystemClock()).UtcNow`,
+  `BranchCommands.cs:258`) **bir kez** okunur ve iki geçişe aynı değer verilir. İki ayrı okuma gece
+  yarısında iki geçişin farklı "bugün"le karar vermesine yol açardı. *Bedel:* yok; AC yok (iki okuma
+  arasındaki fark milisaniye, testte üretilemez). QA 2 kodda tek değişkeni okur.
 - *Bedel:* kural iki kez koşar (galeride yaklaşık 15, şubede yaklaşık 40 denetim). `KeepDisabled`'ın
   birleştirdiği etkin olmayan diller birinci çağrıda yoktur, ikincide vardır. Kayıtlı değerler bir kez
   geçerli kaydedildiklerinden ikinci çağrı yeni hata üretemez. Ürettiği gözlenirse (kaydedilmiş geçersiz
@@ -453,17 +473,26 @@ yardımcıya taşınır ya da çağrılır. **`AracYazmaSirasiTests.cs`'e dokunm
 **sınıflanamaz** ve sınıflanamayan satır kırmızıdır (`0035` CLARIFY B1). Ekleme `SemaSayaciTests`'e bir
 `content` satırı ekler: sınıflanır ve > 0.
 - *Gerekçe:* U6–U12 bu şemada.
-- *Bedel:* yok. `0035`'in testleri `content`'i saymıyordu; sıfır ölçüsü yalnız adı verilen şemalara
-  bakar (`Sifir(semalar)`).
+- *(CLARIFY B4:)* şema adları bugün **iki yerde**: `Semalar` (`SemaSayaci.cs:32`) ve `Onek()` düzenli ifadesi
+  (`SemaSayaci.cs:149`, sabit liste). `Onek()` `Semalar`'dan kurulur (tek kaynak; `GeneratedRegex` yerine
+  `static readonly Regex`, aynı desen). `Semalar`'a eklenen bir şema kendiliğinden sınıflanır.
+- *Bedel:* `GeneratedRegex`'in derleme zamanı kaynak üretimi kalkar; desen bir kez, tip yüklenirken kurulur.
+  `0035`'in testleri `content`'i saymıyordu; onların sıfır ölçüsü yalnız adı verilen şemalara bakar
+  (`Sifir(semalar)`), etkilenmez.
 
 **D7 — AC-18'in tek kaynak taraması yalnız sabit bir dosya listesine genişler.** `0035` AC-18 (ii)
 deseni (`InvocationExpression` varlığı, Roslyn) bu kartın tek yeni paylaşılan kuralına uygulanır.
 - Liste sabittir ve testte açıkça yazılır: `src/Modules/Dealership/Dealership/Application/GalleryCommands.cs`
-  ve `src/Modules/Dealership/Dealership/Domain/Gallery.cs`. İkisinde de `ValidateProfile(` çağrısı
-  vardır (`Gallery.cs`'te niteliksiz ad da sayılır). `GalleryCommands.cs`'in `UpdateProfileAsync`
-  gövdesinde profil alan kodlarından hiçbiri
-  (`CommercialNameRequired`, `CommercialNameTooLong`, `TaxNumberTooLong`, `TradeRegistryNumberTooLong`,
-  `DisplayNameTooLong`, `DefaultLocaleDisplayNameRequired`) **adıyla geçmez**.
+  ve `src/Modules/Dealership/Dealership/Domain/Gallery.cs`. *(CLARIFY B3, tek genişletme turu:)*
+  - `GalleryCommands.cs` **dosyanın tamamı** taranır. `Gallery` tipine nitelikli bir `ValidateProfile(`
+    çağrısı vardır: `Gallery.ValidateProfile(` ya da tam nitelikli `…Domain.Gallery.ValidateProfile(`.
+    Dosyada `ValidateProfile` adlı yöntem ya da yerel işlev bildirilmez;
+  - `Gallery.cs`'te `ValidateProfile(` çağrısı **`UpdateProfile`'ın gövdesindedir**;
+  - `GalleryCommands.cs`'te profil alan kodlarından hiçbiri (`CommercialNameRequired`, `CommercialNameTooLong`,
+    `TaxNumberTooLong`, `TradeRegistryNumberTooLong`, `DisplayNameTooLong`, `DefaultLocaleDisplayNameRequired`)
+    `IdentifierName` olarak geçmez;
+  - `GalleryCommands.cs`'te `"gallery.` ile başlayan dize sabiti ve `"commercialName"`, `"taxNumber"`,
+    `"tradeRegistryNumber"` dize sabitleri yoktur (dize taraması).
 - `0035` AC-18 (i) (yıl/km karşılaştırma kirlenme tarayıcısı) genişletilmez: bu uçlarda sayısal kural
   yok.
 - **Sayılan liste bitmez (PM kuralı, baştan):** tarayıcı bir genişletme turu alır (CLARIFY'da QA 1'in
@@ -472,8 +501,9 @@ deseni (`InvocationExpression` varlığı, Roslyn) bu kartın tek yeni paylaşı
 - *Gerekçe:* `0033` ve `0035` dersi. Sözdizim taraması varlığı ölçer, anlamı ölçmez. Davranışı D5
   matrisi ölçer, tarama yalnız kopyalamanın en olağan biçimini yakalar.
 - *Bedel (bilinen sınırlar, baştan):* (ii) çağrının **varlığını** ölçer, sonucunun kullanıldığını
-  değil (`0035` N4). Başka bir dosyaya taşınmış kopya ve kodu dize sabitiyle (`"gallery.…"`) yazan
-  kopya görülmez. Dize biçimi `0037`'nin kapsamına girmez; burada sınır olarak kalır.
+  değil (`0035` N4). Başka bir dosyaya taşınmış kopya görülmez. Dize biçimi B3 ile taranıyor; kodu dizeyi
+  parçalayarak (`"gallery" + ".…"`) ya da başka bir sabitten okuyarak yazan kopya görülmez. **Bu tur tek
+  genişletme turuydu (PM, 2026-12-02);** bundan sonra `0035` kuralı geçerli.
 
 **D8 — `docs/conventions.md` § 5.** "Yazma ucunda hata sırası" maddesi şöyle güncellenir:
 - (3) "hedefin varlığı (`404`), ardından sürüm (`409 concurrency.lost`)";
@@ -487,7 +517,7 @@ deseni (`InvocationExpression` varlığı, Roslyn) bu kartın tek yeni paylaşı
 **D9 — Mimari kapı yok (sıranın kendisi için).** `0035` D9 ile aynı. Sıra davranıştır, D5 matrisi
 ölçer. D7 yalnız tek kaynak içindir.
 
-**D10 — Kapsam on iki uç (U8–U12 eklendi).** PM'in listesi yedi uçtu (U1–U7). Aynı biçimdeki beş uç
+**D10 — Kapsam on dört uç (U8–U12 eklendi; U13, U14 ekleri).** PM'in listesi yedi uçtu (U1–U7). Aynı biçimdeki beş uç
 ölçümde aynı kusuru gösterdi. U8–U11 `Precheck`'i U6/U7 ile paylaşıyor, U12 gövde ↔ sürüm sorusunun
 tam örneği. PM bölünme kararında "on iki uç" dedi.
 - *Gerekçe:* aynı yardımcıyı paylaşan ucu dışarıda bırakmak yarım düzeltme olur.
@@ -499,6 +529,10 @@ tam örneği. PM bölünme kararında "on iki uç" dedi.
   - *Gerekçe:* kart kuralı istisnasız yazıyor (D8). Bırakılırsa § 5'te yeni bir istisna doğar.
   - *Bedel:* sistem sayfasını eski sürümle silmeye çalışan istemci (panel sistem sayfasında silme düğmesi
     sunmuyor mu, ölçülmedi) önce `409` alır, yenileyince `422`. Değişiklik iki satırın yer değiştirmesi.
+- **Ek (CLARIFY B5, PM onayı 2026-12-02): U14 SSS oluşturma.** `CreateFaqEntryAsync` sıra konumunu
+  (`NextPositionAsync`, DB) doğrulamadan önce okuyor. Doğrulama öne alınır; yanıt değişmez.
+  - *Gerekçe:* kural istisnasız (D8); "bellek içi redde DB yok" ölçüsü bu uçta da tutar.
+  - *Bedel:* yok. Konum yalnız geçerli istekte okunur.
 
 ---
 
@@ -568,16 +602,21 @@ hedefte, doğru sürümle aldığı yanıt.
 **Sayaç (D5, D6)**
 
 - **AC-13.** Bellek içi redde veritabanına gidilmez. B02, B05, M02, M03, M05, M08, S02, S03, G01,
-  P02, P03, P08, F02, F03, U8'in YOK satırı ve H1, ölçülen şemada **iki katmanda da 0 komut** çalıştırır:
+  P02, P03, P08, F02, F03, U8'in YOK satırı, H1 ve *(B5)* soru NUL'lü SSS oluşturma (U14), **`identity` dışındaki
+  bütün sınıflanan şemalarda** (`SemaSayaci.Semalar` eksi `identity`; `0035` `AracSemalari` deseni) **iki
+  katmanda da 0 komut** çalıştırır:
   - EF günlüğü ve Npgsql sürücü günlüğü;
-  - U1–U3: `vehicle_reference`; U4–U5: `dealership`; U6–U12: `content`.
+  - gürültü isteği ucun kendi şemasını okur (U1–U3: `vehicle_reference`; U4–U5: `dealership`; U6–U14:
+    `content`).
   Her ölçüm, aynı şemayı okuyan, başka `TraceId`'li ve gönderim anında bariyerle eşzamanlı bir gürültü
   isteğiyle yapılır. Gürültü isteğinin kendi sayısı o şemada > 0'dır.
 - **AC-14.** **Var eşleri (aynı düzenek, aynı koşu).** B01 `vehicle_reference` > 0, S01 `dealership` > 0,
   P01 `content` > 0, G05 `dealership` > 0 ve H1'in geçerli gövdeli eşi (eski sürüm, geçerli metin →
   `409`) `content` > 0. Bunlar iki katmanda da ölçülür.
 - **AC-15.** `SemaSayaci` `content.` önekli komutu `content` şemasına sınıflar. `SemaSayaciTests`'te bir
-  `content` satırı > 0 sayılır. Hiçbir şemaya uymayan satır bugünkü gibi kırmızıdır.
+  `content` satırı > 0 sayılır. Hiçbir şemaya uymayan satır bugünkü gibi kırmızıdır. *(B4)* `Onek()`'in
+  deseni `Semalar`'dan kurulur. `SemaSayaciTests`'te `Semalar`'daki her ad için bir satır sınıflanır;
+  liste ile desen ayrı yaşayamaz (S30).
 
 **İç sıra (R3, R4, D3)**
 
@@ -604,10 +643,14 @@ hedefte, doğru sürümle aldığı yanıt.
     sicil uzun, görünen ad uzun, varsayılan dilde ad yok, bilinmeyen sosyal platform);
   - aynı `FieldErrors`'ı döner;
   - `UpdateProfile` aynı girdide aynı hatayı döner (Dealership.Tests).
-- **AC-20.** Architecture testi, Roslyn, sabit dosya listesi (D7):
-  - `GalleryCommands.cs` ve `Gallery.cs`'in her birinde `ValidateProfile(` çağrısı vardır;
-  - `GalleryCommands.cs`'te D7'nin altı profil hata sabitinden hiçbiri `IdentifierName` olarak geçmez;
-  - *var eşi:* aynı tarayıcı `Gallery.cs`'te altısını da bulur;
+- **AC-20.** Architecture testi, Roslyn, sabit dosya listesi (D7, CLARIFY B3):
+  - (i) `GalleryCommands.cs`'te (bütün dosya) `Gallery`'ye nitelikli `ValidateProfile(` çağrısı var ve
+    `ValidateProfile` adlı yöntem/yerel işlev bildirimi yok;
+  - (ii) `Gallery.cs`'te `ValidateProfile(` çağrısı `UpdateProfile` gövdesinde;
+  - (iii) `GalleryCommands.cs`'te altı profil hata sabitinden hiçbiri `IdentifierName` olarak geçmez;
+  - (iv) `GalleryCommands.cs`'te D7'nin dize sabitleri yok;
+  - *var eşi:* aynı tarayıcı `Gallery.cs`'te altı sabiti ve üç alan adı dizesini bulur. Tam nitelikli çağrı
+    biçimi (i)'yi geçirir (testin kendi kontrol satırı, kaynak metin sabitiyle);
   - liste testte sabit bir dizi olarak yazılır ve dosya yoksa test kırmızıdır (yol değişikliğinde
     sessiz yeşil yok).
 
@@ -616,8 +659,12 @@ hedefte, doğru sürümle aldığı yanıt.
 - **AC-21.** `tests/Host.Tests/AracYazmaSirasiTests.cs` uygulama PR'ında değişmez:
   `git diff --quiet origin/main...HEAD -- tests/Host.Tests/AracYazmaSirasiTests.cs`. `0035`'in bütün Host
   testleri (04. satır dahil) yeşildir.
-- **AC-22.** § Context "Bugünkü testler" listesindeki dosyalar uygulama PR'ında değişmez ve yeşildir.
-  `AlanAyariZinciriTests` (`0030`) değişmez ve yeşildir.
+- **AC-22.** § Context "Bugünkü testler" listesindeki dosyalar uygulama PR'ında değişmez ve yeşildir:
+  `tests/Host.Tests/{MarkaModelZinciriTests,GaleriYonetimiZinciriTests,CalismaSaatleriZinciriTests,OzelGunZinciriTests,SosyalHesapZinciriTests,AnaSayfaMetinleriZinciriTests,AlanAyariZinciriTests}.cs`,
+  `tests/Dealership.Tests/Integration/SubeYonetimiKomutTests.cs`,
+  `tests/Content.Tests/Integration/{SayfaYasamTests,IzinMetniSurumuTests,AnaSayfaMetinleriTests}.cs`,
+  `tests/VehicleReference.Tests/{MarkaYonetimiTests,ModelYonetimiTests}.cs`. Ölçü:
+  `git diff --quiet origin/main...HEAD -- <bu yollar>` (çıkış 0) ve takımların yeşil koşusu.
 - **AC-23.** `docs/conventions.md` § 5'te:
   - "Bilinen istisnalar" alt maddesi yoktur;
   - kural maddesi "sürüm" sözcüğünü aşama 3'te taşır;
@@ -639,9 +686,12 @@ hedefte, doğru sürümle aldığı yanıt.
   - (ii) Galeri için aynısı: kayıtlı görünen adlara `de` 121 karakter → doğru sürüm `422`,
     `fields=displayName.de`, `gallery.display_name_too_long`; eski sürüm `409`. Kayıt `finally`'de geri
     alınır (tekil satır, sınıfın öbür testleri).
+  - (iii) *(CLARIFY B1)* Aynı kayıtlı geçersiz `de` adıyla **kapatılmış** şube + doğru sürüm + geçerli gövde →
+    `409 branch.closed_read_only`, bugünkü gibi (`BranchCommands.cs:88`, `:95`'ten önce; kapalılık ikinci
+    geçişten önce, D2).
   - *Var eşi:* `de` 120 karakter (geçerli) → doğru sürümle `200`, `de` adı korunur (AC-25 ile aynı ölçü).
-    Bu satır her iki sabotajda (S10b, S28) da `200` döner. Kırmızıya dönen yalnız ikinci geçişe bağlı
-    satırdır.
+    S10b ve S28'de bu satır yeşil kalır, yalnız (i)/(ii) kırmızıya döner. S10c (birleştirme düşer) eşi
+    kırmızıya çevirir (AC-25).
 - **AC-27.** *(Şart (a).)* C4 tablosunun dayandığı vitest dosyaları uygulama PR'ında değişmez ve yeşildir:
   `referenceForm.test.ts`, `MarkaPaneli.test.tsx`, `GaleriPaneli.test.tsx`, `SubeFormuDogrulama.test.tsx`,
   `IcerikPaneli.test.tsx` ve `AnaSayfaMetinleriPaneli.test.tsx`. AC-24'ün `frontend/` diff ölçüsü bunu
@@ -655,22 +705,26 @@ hedefte, doğru sürümle aldığı yanıt.
 
 Her biçim geçici bir commit'te ya da proje dışı bir klasörde uygulanır, `git diff` ile uygulandığı
 doğrulanır ve ilgili test koşturulup **kırmızı** beklenir (`negatif-kanit-sabotaj` dersi). Var eşleri
-(AC-11, AC-14 ve AC-20'nin `Gallery.cs` eşi) her sabotajda yeşil kalmalı. Kalmıyorsa sabotaj yanlış
-yeri bozmuştur.
+(AC-11, AC-14, AC-26'nın var eşi ve AC-20'nin `Gallery.cs` eşi) her sabotajda yeşil kalmalı. Kalmıyorsa
+sabotaj yanlış yeri bozmuştur. *(CLARIFY B2)* **Bilerek istisnalar:** S5 ve S14 AC-11'i kırmızıya çevirir
+(sabotajın hedefi o satır). S13 AC-20'nin `Gallery.cs` (ii) parçasını kırmızıya çevirir. S10c AC-26'nın var
+eşini kırmızıya çevirir.
 
 | # | Sabotaj | Kırmızıya döndürmesi gereken |
 |---|---|---|
 | S1 | U1'de kanonik ad denetimi okumadan sonraya geri taşınır | AC-1 (B02, B05), AC-13 |
 | S2 | U1'de yalnız görünen adlar okumadan sonraya taşınır, kanonik ad önde kalır | AC-1 (B04), AC-16 |
-| S3 | U1'de doğrulama okumadan önce ama sürüm karşılaştırmasından sonra (yani okuma önde) | AC-13 (`vehicle_reference` > 0) |
+| S3 | U1'de doğrulama okumanın ve `404`'ün **arkasında**, sürüm karşılaştırmasının önünde kalır | AC-1 (B02–B04: `404`), AC-13 (`vehicle_reference` > 0) |
 | S4 | U2'de marka değişmezliği sürümden önceye geri konur | AC-2 (M04) |
 | S5 | U2'de boş marka kimliği gövde kuralı yapılır (`brandId == Guid.Empty` → `brand_immutable`, okumadan önce) | AC-11 (YOK + `Guid.Empty` + geçerli ad satırı `404` yerine `422` alır) |
 | S6 | U3'te marka varlığı kanonik addan önce | AC-3, AC-13 |
 | S7 | U4'te `ParseAsync` bölünmez, `Precheck`'ten sonra kalır | AC-4, AC-13 |
 | S8 | U4'te kapalılık denetimi alan kurallarından önceye | AC-4 (kapalı + telefon satırı) |
 | S9 | U4'te dil süzgeci alan kurallarıyla birleştirilir (bastırma kalkar) | AC-17 (S05 deseni) |
+| S9b | *(B11)* U5'te dil süzgeci profil kurallarıyla birleştirilir | AC-17 (G03 deseni) |
 | S10 | U4'te birinci `BranchDraft.Parse` çağrısı silinir, yalnız okumadan sonraki kalır | AC-4, AC-13 |
-| S10b | U4'te ikinci `Parse` geçişi silinir; kaydedilen taslak birinci geçişin süzülmüş haritasından | AC-25 (etkin olmayan dildeki kayıtlı ad düşer), AC-26 (i) (`200` döner) |
+| S10b | U4'te ikinci `Parse` geçişi atlanır; birleştirme (`KeepDisabled`) korunur, birinci geçişin taslağına birleştirilmiş adlar eklenir | yalnız AC-26 (i) (`200` döner); var eşi yeşil |
+| S10c | U4'te birleştirme düşer: kaydedilen taslak süzülmüş haritadan | AC-25 ve AC-26'nın var eşi (etkin olmayan dildeki kayıtlı ad düşer) |
 | S11 | U5'te `ValidateProfile` çağrısı sürümden sonraya | AC-5, AC-13 |
 | S12 | U5'te kural komuta kopyalanır (`if (string.IsNullOrWhiteSpace(input.CommercialName)) errors.Add("commercialName", Gallery.CommercialNameRequired)`) | AC-20 |
 | S13 | U5'te `UpdateProfile` kendi doğrulamasını kopyayla sürdürür, `ValidateProfile`'ı çağırmaz | AC-20 (`Gallery.cs` çağrısı yok) |
@@ -682,7 +736,7 @@ yeri bozmuştur.
 | S19 | Yalnız U8 düzeltilir, U9–U11 eski `Precheck`'i kullanır | AC-8 |
 | S20 | Sayaç süzgeci `TraceId` yerine zaman penceresiyle sayar | AC-13 (eşzamanlı gürültü aynı şemayı okuyor → her koşuda > 0) |
 | S21 | `SemaSayaci.Semalar`'dan `content` çıkar | AC-15, AC-14 (P01 `content` sayılamaz → sınıflanamayan satır) |
-| S22 | Sayaç yalnız EF katmanını sayar; U6'nın başına ham ADO `select 1 from content.pages` eklenir | AC-13 (sürücü katmanı > 0) |
+| S22 | U6'nın başına EF dışı ham ADO komutu eklenir (`GetDbConnection().CreateCommand()`, `select 1 from content.pages`); EF günlüğü onu görmez | AC-13 (sürücü katmanı `content` > 0) |
 | S23 | U12'de `Validate` okumadan sonra kalır | AC-9, AC-13 |
 | S24 | Uçta "önce var mı" sorgusu (`AnyAsync` → `404`) eklenir, U1'de | AC-1 (B02–B04), AC-13 |
 | S25 | Reddedilen istek sürümü artırır (`Version++` doğrulamadan önce) | AC-12 |
@@ -690,6 +744,13 @@ yeri bozmuştur.
 | S27 | Gövde eşi testinde VAR eşi gönderilmez, yalnız sabit beklenen kodla karşılaştırılır | AC-10'un kendi kontrolü: eş isteği yoksa test kırmızı (eş sayısı = satır sayısı) |
 | S28 | U5'te ikinci geçiş silinir: `UpdateProfile` birleştirilmiş adları doğrulamadan yazar | AC-26 (ii) (`200` döner). *Not:* S13 ile ayrı: S13 kopyalamayı, S28 geçişin varlığını bozar |
 | S29 | *(U13)* Sayfa silmede sistem sayfası denetimi sürümden önce kalır | AC-28 (sistem sayfası + eski sürüm `422` alır) |
+| S30 | *(B4)* `Onek()` sabit listeye döner ve `content`'i içermez | AC-15 (`content` satırı sınıflanamaz), AC-14 |
+| S31 | *(B5, U14)* SSS oluşturmada `NextPositionAsync` doğrulamadan önce kalır | AC-13 (U14 satırı `content` > 0) |
+| Q1 | *(B3)* `GalleryCommands.cs`'e `using static …Domain.Gallery;` + çıplak `CommercialNameRequired` | AC-20 (iii) |
+| Q2 | *(B3)* `using G = …Domain.Gallery;` + `G.TaxNumberTooLong` | AC-20 (iii) |
+| Q3 | *(B3)* Tam nitelikli `CarGallery.Modules.Dealership.Domain.Gallery.CommercialNameRequired` | AC-20 (iii) |
+| Q4 | *(B3)* `GalleryCommands.cs`'te yerel `ValidateProfile` işlevi (kopya kural) ve niteliksiz çağrısı; ya da `gallery?.…` üzerinden çağrı | AC-20 (i) |
+| Q5 | *(B3)* Kodu dize sabitiyle kopyalama: `errors.Add("commercialName", "gallery.commercial_name_required")` | AC-20 (iv) |
 
 ### Ölçülemeyen (bilerek)
 
