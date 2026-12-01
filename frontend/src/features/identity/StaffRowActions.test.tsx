@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LocaleProvider } from '../../app/LocaleProvider'
 import { ApiError } from '../../shared/api/client'
+import { STAFF_ROLES } from '../../shared/api/types'
 import { StaffListPage } from './StaffListPage'
 import type { CurrentSession, StaffListItem } from '../../shared/api/types'
 import type { AppLocale } from '../../shared/lib/locale'
@@ -223,7 +224,7 @@ describe('0008/AC-10: Tanınmayan bir rol değeriyle gönderilen istek reddedili
   it('sunucu reddi genel mesaja düşer', async () => {
     await ekran()
     vi.mocked(changeStaffRole).mockRejectedValue(
-      new ApiError('identity.invalid_role', 'role', 422),
+      new ApiError('identity.invalid_role', null, 422, 'role'),
     )
 
     ac(`role-${BASKASI}`)
@@ -490,5 +491,21 @@ describe("0031/AC-36: pasifleştirmenin 401'i bulunulan adrese (/admin/staff) d�
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/admin/staff'))
     expect(assign).not.toHaveBeenCalledWith('/admin')
+  })
+})
+
+describe('0035/AC-29: rol değiştirme penceresinde rol denetimi bir select ve seçenekleri tam olarak STAFF_ROLES', () => {
+  it('seçenekler STAFF_ROLES ile aynı sayı ve değerde; serbest metin alanı yok', async () => {
+    await ekran()
+
+    ac(`role-${BASKASI}`)
+
+    const rol = document.getElementById('confirm-role-select')
+
+    expect(rol?.tagName).toBe('SELECT')
+    expect([...(rol as HTMLSelectElement).options].map((secenek) => secenek.value)).toEqual([
+      ...STAFF_ROLES,
+    ])
+    expect(screen.queryByRole('textbox', { name: /rol/i })).toBeNull()
   })
 })
