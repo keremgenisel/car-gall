@@ -7,7 +7,7 @@
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleReference` (marka ve model komutları) · `Dealership` (şube ve galeri komutları; `Gallery` agregatının profil doğrulayıcısı dışa açılır) · `Content` (sayfa, SSS, yayın, ana sayfa metinleri) · `Host.Tests` (yeni matris; `SemaSayaci` şema listesi) · `Architecture.Tests` (tek kaynak taraması, sabit dosya listesi) · `docs/conventions.md` § 5 |
 | **Bağımlı spec'ler** | `0035` (D1, D5, D8; AC-8, AC-18, AC-26; `SemaSayaci`, `NpgsqlGunlugu`), `0029` (B7/P4), `0030` (D6), `0020` (D17, D21), `0017` (D31, AC-12, AC-30, AC-33), `0021` (AC-20), `0022` (AC-25), `0024` (D4), `0025` (AC-27–29), `0027` (AC-28) |
-| **Karar bekliyor** | Proje Yöneticisi: **U13** (sayfa silme, D10 eki — şart (d) ölçümünde çıktı). D1–D10 onaylı. Sahibe soru yok. |
+| **Karar bekliyor** | yok — D1–D10 ve U13 (D10 eki) Proje Yöneticisi kararı (2026-12-02). Sahibe soru yok. |
 
 > **Kaynak:** Proje Yöneticisi kararı (2026-12-01). `0035` altı modül ucunu `docs/conventions.md`
 > § 5'te "bilinen istisna, `0036`'da kapanır" diye bıraktı (`0035` D7). Görev üç maddeydi: (1) o uçlara
@@ -37,8 +37,8 @@
 > - (b) D5 yardımcıları: `AracYazmaSirasiTests.cs` değişmez; neyin çağrıldığı, neyin kopyalandığı → D5 Bedel'i.
 > - (c) D4'ün ikinci geçişinin hata ürettiği satır, sabotajı ve var eşi → AC-26, S10b, S28.
 > - (d) X3'ün iddiası ölçüldü mü okundu mu → X3 (koddan okundu, dosya:satır). Okuma bir sapma buldu:
->   sayfa silmede sistem sayfası denetimi sürümden önce → **U13** önerisi (D10 eki, AC-28, S29), PM onayı
->   bekliyor.
+>   sayfa silmede sistem sayfası denetimi sürümden önce → **U13** (D10 eki, AC-28, S29), PM onayı
+>   2026-12-02: kural istisnasız. O1–O3 gözlem olarak kabul: O2 → `0037`, O1 ve O3 → PM'in açacağı panel formları kartı.
 >
 > **Ölçüm:** `3d2e993` (main) üzerinde geçici bir Host.Tests sondası (`WebApplicationFactory`,
 > PostgreSQL 17 konteyneri, oturum açmış Yönetici, `BaglamaOrtami`). Kurulum istekleri dışında 75 istek ölçüldü. Sonda commit
@@ -62,7 +62,7 @@ değiştirmiş olması bunu değiştirmez.
 
 ## Requirements
 
-- **R1.** Aşağıdaki **on iki** (U13 onaylanırsa on üç) yönetim yazma ucu hataları tek sırayla verir:
+- **R1.** Aşağıdaki **on üç** yönetim yazma ucu hataları tek sırayla verir:
   1. bağlama (`422 request.invalid_body`);
   2. gövdenin **yalnız kendisine bakarak** verilebilen hatalar (`422`). Bu hatalar bellek içidir ve
      hedef okunmadan, veritabanına gidilmeden verilir;
@@ -85,7 +85,7 @@ değiştirmiş olması bunu değiştirmez.
   | U10 | `POST /api/admin/content/faq/{id}/publish` | SSS girdisi |
   | U11 | `POST /api/admin/content/faq/{id}/unpublish` | SSS girdisi |
   | U12 | `PUT /api/admin/content/home` | ana sayfa metinleri (tekil satır) |
-  | U13 | `DELETE /api/admin/content/pages/{id}?version=` | sayfa *(D10 eki, PM onayı bekliyor)* |
+  | U13 | `DELETE /api/admin/content/pages/{id}?version=` | sayfa *(D10 eki, PM onayı 2026-12-02)* |
 
 - **R2.** Her hatanın aşaması D2 tablosunda yazılıdır. Tabloda olmayan yeni bir kural, yazarı
   tarafından tabloya ve matrise eklenir (`docs/conventions.md` § 5, D8).
@@ -492,14 +492,13 @@ deseni (`InvocationExpression` varlığı, Roslyn) bu kartın tek yeni paylaşı
 tam örneği. PM bölünme kararında "on iki uç" dedi.
 - *Gerekçe:* aynı yardımcıyı paylaşan ucu dışarıda bırakmak yarım düzeltme olur.
 - *Bedel:* matris dört uç ve dokuz satır büyür.
-- **Ek (şart (d) ölçümünden, PM onayı bekliyor): U13 sayfa silme.** X3'ün kod okuması sayfa silmede
+- **Ek (şart (d) ölçümünden, PM onayı 2026-12-02): U13 sayfa silme.** X3'ün kod okuması sayfa silmede
   sistem sayfası kuralının sürümden önce koştuğunu gösterdi (`ContentCommands.cs:157-162`). D1'in sırası
   gereği yer değiştirir: `404` → sürüm → sistem sayfası. Değişen tek yanıt "sistem sayfası + eski sürüm":
   bugün `422 system_page_not_deletable`, sonra `409 concurrency.lost`.
   - *Gerekçe:* kart kuralı istisnasız yazıyor (D8). Bırakılırsa § 5'te yeni bir istisna doğar.
   - *Bedel:* sistem sayfasını eski sürümle silmeye çalışan istemci (panel sistem sayfasında silme düğmesi
     sunmuyor mu, ölçülmedi) önce `409` alır, yenileyince `422`. Değişiklik iki satırın yer değiştirmesi.
-  - PM reddederse U13, AC-28 ve S29 çıkar; sayfa silme § 5'te tek bilinen istisna olarak yazılır.
 
 ---
 
@@ -647,7 +646,7 @@ hedefte, doğru sürümle aldığı yanıt.
   `referenceForm.test.ts`, `MarkaPaneli.test.tsx`, `GaleriPaneli.test.tsx`, `SubeFormuDogrulama.test.tsx`,
   `IcerikPaneli.test.tsx` ve `AnaSayfaMetinleriPaneli.test.tsx`. AC-24'ün `frontend/` diff ölçüsü bunu
   kapsar; ayrıca yazıldı çünkü C4'ün iddiası bu testlere dayanıyor.
-- **AC-28.** *(U13, D10 eki, PM onayı bekliyor.)* Sistem sayfası (`about`) + eski sürüm ile silme `409
+- **AC-28.** *(U13, D10 eki, PM onayı 2026-12-02.)* Sistem sayfası (`about`) + eski sürüm ile silme `409
   concurrency.lost` döner ve sayfa durur. Sistem sayfası + doğru sürüm bugünkü gibi `422
   content.system_page_not_deletable` döner (`SayfaYasamTests.cs:262-273` değişmez). Var olmayan sayfa
   `404` döner.
