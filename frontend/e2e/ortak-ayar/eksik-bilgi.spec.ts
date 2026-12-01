@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { YONETICI_PAROLA } from '../global-setup'
 import { yoneticiOlarakGirAsync } from '../giris'
 import { kanit } from '../kanit'
+import { kendiIlaniAsync } from '../kendiIlan'
 import { tohumaDonAsync, tohumaDonBaglamdaAsync } from './ayar'
 
 /**
@@ -13,49 +14,6 @@ const SEED_KIMLIK = 'yonetici@cargallery.local'
 test.afterAll(async ({ browser }) => {
   await tohumaDonBaglamdaAsync(browser)
 })
-
-interface PanelAraci {
-  readonly vehicleId: string
-  readonly vin: string
-  readonly modelYear: number
-  readonly mileageKilometers: number
-  readonly price: { readonly amount: number | null }
-  readonly hasMissingRequiredInfo: boolean
-}
-
-interface VitrinIlani {
-  readonly slug: string
-  readonly modelYear: number
-  readonly mileageKilometers: number
-  readonly price: { readonly amount: number | null }
-}
-
-/**
- * Haritası olmayan, vitrinde görünen bir aracın panel kaydı ve vitrin adresi. Panel ucu adres
- * taşımadığı için eşleme yıl, kilometre ve tutarla yapılır (seed bunları ilan başına değiştiriyor).
- */
-async function haritasizYayindakiAsync(page: Page): Promise<{ arac: PanelAraci; slug: string }> {
-  const panel = (await (
-    await page.request.get('/api/admin/vehicles?locale=tr&page=1&pageSize=100')
-  ).json()) as { items: PanelAraci[] }
-  const vitrin = (await (
-    await page.request.get('/api/catalog/showcase-listings?locale=tr&pageSize=100')
-  ).json()) as { items: VitrinIlani[] }
-
-  for (const arac of panel.items.filter((item) => item.hasMissingRequiredInfo)) {
-    const eslesen = vitrin.items.filter(
-      (ilan) =>
-        ilan.modelYear === arac.modelYear &&
-        ilan.mileageKilometers === arac.mileageKilometers &&
-        ilan.price.amount === arac.price.amount,
-    )
-    if (eslesen.length === 1) {
-      return { arac, slug: eslesen[0].slug }
-    }
-  }
-
-  throw new Error('Haritasız ve vitrinde görünen tekil bir araç bulunamadı (seed)')
-}
 
 async function haritaDurumuAsync(page: Page, durum: 'Zorunlu' | 'İsteğe bağlı'): Promise<void> {
   await page.goto('/admin/field-settings')
@@ -70,21 +28,21 @@ test('0030/AC-75: harita Zorunlu — panel listesinde haritasız aracın satır�
 }) => {
   await yoneticiOlarakGirAsync(page, SEED_KIMLIK, YONETICI_PAROLA)
   await tohumaDonAsync(page.request)
+  // `0034` D4 (genişleme) — kendi haritasız, yayındaki aracı: harita Zorunlu olmadan ÖNCE kurulur (yayın
+  // ancak öyle mümkün). Tohumdan eşleme (yıl + km + tutar, iki listenin ilk 100'ü) birikmiş veride düşebilirdi.
+  const { slug, vehicleId } = await kendiIlaniAsync(page, {})
   await page.goto('/admin/vehicles')
   await expect(page.getByTestId('vehicle-summary')).toBeVisible()
   await expect(page.getByTestId('vehicle-summary-missing')).toHaveCount(0)
 
   await haritaDurumuAsync(page, 'Zorunlu')
-  const { arac, slug } = await haritasizYayindakiAsync(page)
 
-  const sayfa = await panelSayfasiAsync(page, arac.vehicleId)
+  const sayfa = await panelSayfasiAsync(page, vehicleId)
   await page.goto(`/admin/vehicles?page=${sayfa}`)
   await expect(page.getByTestId('vehicle-summary-missing')).toContainText(
     'araçta zorunlu bilgi eksik',
   )
-  const satir = page
-    .locator('tr')
-    .filter({ has: page.getByTestId(`vehicle-select-${arac.vehicleId}`) })
+  const satir = page.locator('tr').filter({ has: page.getByTestId(`vehicle-select-${vehicleId}`) })
   await expect(satir.getByTestId('vehicle-missing-info')).toHaveText('Eksik bilgi')
   await kanit(page, page.locator('.admin-page').first(), '0030-ac75.png')
 
@@ -103,7 +61,7 @@ test('0030/AC-75: harita Zorunlu — panel listesinde haritasız aracın satır�
   await expect(
     page
       .locator('tr')
-      .filter({ has: page.getByTestId(`vehicle-select-${arac.vehicleId}`) })
+      .filter({ has: page.getByTestId(`vehicle-select-${vehicleId}`) })
       .getByTestId('vehicle-missing-info'),
   ).toHaveCount(0)
 })

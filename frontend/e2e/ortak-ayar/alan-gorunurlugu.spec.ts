@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { YONETICI_PAROLA } from '../global-setup'
 import { yoneticiOlarakGirAsync } from '../giris'
 import { kanit } from '../kanit'
+import { kendiIlaniAsync } from '../kendiIlan'
 import { tohumaDonAsync, tohumaDonBaglamdaAsync } from './ayar'
 
 /**
@@ -16,24 +17,6 @@ test.describe.configure({ mode: 'serial' })
 test.afterAll(async ({ browser }) => {
   await tohumaDonBaglamdaAsync(browser)
 })
-
-/** Vitrinde parça haritası olan ilk ilanın adresi; seed'e göre değişir, sabitlenmez. */
-async function haritaliIlanAsync(page: Page): Promise<string> {
-  const liste = (await (
-    await page.request.get('/api/catalog/showcase-listings?locale=tr&pageSize=100')
-  ).json()) as { items: { slug: string }[] }
-
-  for (const { slug } of liste.items) {
-    const detay = (await (
-      await page.request.get(`/api/catalog/showcase-listings/${slug}?locale=tr`)
-    ).json()) as { paintChangeMap?: unknown[] }
-    if (Array.isArray(detay.paintChangeMap) && detay.paintChangeMap.length === 13) {
-      return slug
-    }
-  }
-
-  throw new Error('Vitrinde parça haritalı ilan yok (seed)')
-}
 
 async function haritayiKaydetAsync(page: Page, gorunurluk: 'Gizli' | 'Görünür'): Promise<void> {
   await page.goto('/admin/field-settings')
@@ -51,7 +34,9 @@ test.beforeEach(async ({ page }) => {
 test('0030/AC-61: Yönetici parça haritasını panelden Gizli yapar, vitrin detayı yenilenince harita yok; Görünür yapılınca geri gelir — arada ilan kaydedilmez', async ({
   page,
 }) => {
-  const slug = await haritaliIlanAsync(page)
+  // `0034` D4 (genişleme) — kendi haritalı ilanı: tohumun haritalı ilanı birikmiş veride vitrinin ilk 100'ünden
+  // düşüyordu ("Vitrinde parça haritalı ilan yok (seed)", kirli yığında ölçüldü).
+  const { slug } = await kendiIlaniAsync(page, { parcaHaritasi: true })
 
   await page.goto(`/tr/cars/${slug}`)
   await expect(page.getByTestId('paint-map')).toBeVisible()
