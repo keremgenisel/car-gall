@@ -160,7 +160,7 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
         Vin vin,
         DateTimeOffset createdAt)
     {
-        Result validation = ValidateCore(modelYear, mileageKilometers);
+        Result validation = ValidateCoreValues(modelYear, mileageKilometers);
 
         if (validation.IsFailure)
         {
@@ -182,7 +182,7 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
 
     /// <summary>
     /// 0010b **R2/C25** — düzenleme TAM DEĞİŞTİRMEDİR ve çekirdek alanların hepsi birlikte
-    /// gelir. Doğrulama `Create` ile AYNI yerden geçiyor (<see cref="ValidateCore"/>):
+    /// gelir. Doğrulama `Create` ile AYNI yerden geçiyor (<see cref="ValidateCoreValues"/>):
     /// iki yolun iki ayrı kuralı olsaydı `0010a` D8'in invariantı iki yerde iki farklı şey
     /// olurdu — bu spec'in bilinen tuzaklarından biri (3).
     ///
@@ -197,7 +197,7 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
         int mileageKilometers,
         DateTimeOffset at)
     {
-        Result validation = ValidateCore(modelYear, mileageKilometers);
+        Result validation = ValidateCoreValues(modelYear, mileageKilometers);
 
         if (validation.IsFailure)
         {
@@ -229,7 +229,15 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
     /// <summary>Her yazma yolundan sonra çağrılır; `UpdatedAt` tek kapıdan geçer (D25).</summary>
     internal void Touch(DateTimeOffset at) => UpdatedAt = at;
 
-    private static Result ValidateCore(int modelYear, int mileageKilometers)
+    /// <summary>
+    /// Model yılı ve kilometrenin bellek içi kuralı: önce kilometre (eksi olamaz), sonra yıl aralığı (1900–2200).
+    ///
+    /// <para>`0035` **D2** — kuralın TEK yeri. Komutlar (<c>UpdateVehicleCommand</c>, <c>CreateVehicleCommand</c>)
+    /// onu araç ve referanslar okunmadan önce AYNEN çağırır (gövde hataları bulunamadıdan önce, `0029` B7/P4);
+    /// <see cref="ChangeCoreDetails"/> ve <see cref="Create"/> yazarken yeniden çağırır. Bu çift denetim değil,
+    /// invariantın bekçisidir. Kopyalamak `0010a` D8'in bilinen tuzağı (3) olurdu.</para>
+    /// </summary>
+    internal static Result ValidateCoreValues(int modelYear, int mileageKilometers)
     {
         if (mileageKilometers < 0)
         {
@@ -271,7 +279,7 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
     {
         ArgumentNullException.ThrowIfNull(ordered);
 
-        if (ordered.Distinct().Count() != ordered.Count)
+        if (HasDuplicateMedia(ordered))
         {
             return Result.Failure(new Error(DuplicateMediaAsset));
         }
@@ -280,6 +288,17 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
         mediaAssetIds.AddRange(ordered);
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// `0012a` AC-8 — sıralı listede aynı kimlik iki kez var mı. `0035` **D2/D4**: medya komutu bunu araç ve
+    /// varlıklar okunmadan önce AYNEN çağırır; <see cref="ReplaceMediaAssets"/> yazarken yeniden çağırır.
+    /// </summary>
+    internal static bool HasDuplicateMedia(IReadOnlyList<Guid> ordered)
+    {
+        ArgumentNullException.ThrowIfNull(ordered);
+
+        return ordered.Distinct().Count() != ordered.Count;
     }
 
     /// <summary>
