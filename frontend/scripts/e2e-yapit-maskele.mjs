@@ -23,6 +23,13 @@ import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
  * biriktirme dosyasının adı ve `E2E_YAPIT_EK_SIRLAR` (satır başına bir değer; CI'da `secrets.*` kullanılırsa
  * buraya eklenir). Her değer düz, URL-kodlu, JSON kaçışlı, `\uXXXX` ve base64 (üç hizalama) biçimleriyle aranır.
  *
+ * Yapıttan derlenen tohum (QA 2 BULGU-6): biriktirme yalnız tohumu OKUYAN yardımcıları görür; kurulumu başlatıp
+ * tohumu yalnız ekranda gösteren bir test (ör. `evidence-0013` AC-10/AC-56) onu dosyaya hiç yazmaz. Bu yüzden
+ * değer listesi, maskelemeden önce yapıtın kendisinden de beslenir: `two-factor-manual-secret` öğesinin metni
+ * DOM anlık görüntüsünde (`["CODE",{"data-testid":"two-factor-manual-secret"},"<tohum>"]`, HTML biçimi) ve
+ * aria anlık görüntüsünde (`error-context.md`, raporun `data/*.md`'si: `code [ref=…]: <Base32>`). Bulunan değer
+ * listeye girer ve tüm biçimleriyle her yerde maskelenir; maskeleme kapalıyken tarama onu kırmızı basar.
+ *
  * Yapısal maskeleme listeye EK: izdeki her `Cookie`/`Set-Cookie` başlığının değeri, `otpauth://` adresindeki
  * `secret=`, iki adımlı kurulum yanıtındaki `secret` alanı, `codes`/`recoveryCodes` dizileri, kurtarma kodu
  * biçimindeki her dize ve iki adımlı kurulumun kare kodu (SVG `path`'i). Açılan arşivler: her `trace.zip`, raporun
@@ -50,6 +57,12 @@ const KARE_KOD = /((?:\\?"d\\?"\s*:\s*\\?"|\bd=\\?"))M[MhvHVz0-9 ,.]{200,}/g
 /** İki adımlı kurulum ekranının DOM'u (anlık görüntüde öznitelik olarak; `src/`'deki `getByTestId(...)` değil). */
 const KURULUM_EKRANI =
   /data-testid(?:\\?"\s*:\s*\\?"|=\\?")(?:two-factor-manual-secret|two-factor-qr|recovery-codes)\\?"/
+/** Elle giriş tohumunun öğesi: DOM anlık görüntüsü (JSON, kaçışlı ya da değil) ve HTML. */
+const TOHUM_DOM =
+  /\\?"data-testid\\?"\s*:\s*\\?"two-factor-manual-secret\\?"[^\]]*?\}\s*,\s*\\?"([^"\\]+)\\?"/g
+const TOHUM_HTML = /data-testid=\\?"two-factor-manual-secret\\?"[^>]*>\s*([^<\s]+)\s*</g
+/** Aria anlık görüntüsü öğe kimliğini taşımaz: `code` rolünde Base32 (RFC 4648, ≥16 karakter) metin. */
+const TOHUM_ARIA = /\bcode(?: \[[^\]\n]*\])*:\s*"?([A-Z2-7]{16,}=*)"?/g
 const kok = fileURLToPath(new URL('..', import.meta.url))
 const arguman = argumanlar(process.argv.slice(2))
 const cikti = arguman.get('--cikti')
@@ -60,14 +73,6 @@ if (!cikti) {
   console.error('--cikti gerekli.')
   process.exit(2)
 }
-
-// ---------------------------------------------------------------- değer listesi
-
-const liste = degerListesi()
-const bicimler = liste.flatMap((deger, sira) =>
-  bicimleri(deger.deger).map((b) => ({ b, sira, kaynak: deger.kaynak })),
-)
-bicimler.sort((x, y) => y.b.length - x.b.length)
 
 // ---------------------------------------------------------------- kopya
 
@@ -84,6 +89,14 @@ for (const klasor of ['test-results', 'playwright-report']) {
   if (existsSync(join(kok, klasor)))
     cpSync(join(kok, klasor), join(cikti, klasor), { recursive: true })
 }
+
+// ---------------------------------------------------------------- değer listesi (kopyadan sonra: yapıttan derlenen tohum)
+
+const liste = degerListesi()
+const bicimler = liste.flatMap((deger, sira) =>
+  bicimleri(deger.deger).map((b) => ({ b, sira, kaynak: deger.kaynak })),
+)
+bicimler.sort((x, y) => y.b.length - x.b.length)
 
 // ---------------------------------------------------------------- maskeleme
 
@@ -176,7 +189,27 @@ function degerListesi() {
   ekle('sır biriktirme dosyasının adı', 'cargall-e2e-sir-birikimi')
   for (const satir of (process.env.E2E_YAPIT_EK_SIRLAR ?? '').split('\n'))
     ekle('E2E_YAPIT_EK_SIRLAR', satir)
+  const tohumlar = new Set()
+  for (const dosya of dosyalar(cikti)) tohumDerle(basename(dosya), readFileSync(dosya), tohumlar)
+  for (const tohum of tohumlar) ekle('yapıttaki tohum (two-factor-manual-secret)', tohum)
   return degerler
+}
+
+/** BULGU-6 — yapıtta ekranda görünen elle giriş tohumları (izler, gömülü zip, aria/error-context). */
+function tohumDerle(ad, veri, tohumlar) {
+  if (ad.startsWith('src/')) return
+  if (ad.endsWith('.zip')) {
+    for (const g of zipOku(veri)) tohumDerle(g.ad, g.veri, tohumlar)
+    return
+  }
+  if (ikiliMi(ad, veri)) return
+  const metin = veri.toString('utf8')
+  if (ad.endsWith('.html')) {
+    for (const m of metin.matchAll(/data:application\/zip;base64,([A-Za-z0-9+/=]+)/g))
+      for (const g of zipOku(Buffer.from(m[1], 'base64'))) tohumDerle(g.ad, g.veri, tohumlar)
+  }
+  for (const desen of [TOHUM_DOM, TOHUM_HTML, TOHUM_ARIA])
+    for (const m of metin.matchAll(desen)) if (m[1] !== MASKE) tohumlar.add(m[1])
 }
 
 function oku(yol) {

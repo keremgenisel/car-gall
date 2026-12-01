@@ -1,9 +1,12 @@
+import { rmSync } from 'node:fs'
 import { request, type APIRequestContext } from '@playwright/test'
 import {
+  CEREZ_BIRIKIMI,
   ikinciAdimKodu,
   ikinciAdimSirriniOku,
   ikinciAdimSirriniYaz,
   oturumCerezleriniYaz,
+  SIR_BIRIKIMI,
 } from './giris'
 
 /**
@@ -40,6 +43,10 @@ if (!SEED_PAROLA) {
 export const YONETICI_PAROLA = 'e2e-yonetici-parolasi'
 
 export default async function globalSetup() {
+  // `0034` D12 (QA 2 gürültü 3) — biriktirme dosyaları koşu başına: önceki koşuların değerleri bu koşunun
+  // yapıtında yoktur, yalnız listeyi şişirir. Kurulum hesabının tohum dosyası (`SIR_DOSYASI`) kalıcıdır, silinmez.
+  for (const dosya of [CEREZ_BIRIKIMI, SIR_BIRIKIMI]) rmSync(dosya, { force: true })
+
   const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:5080'
   const context = await request.newContext({ baseURL })
 
