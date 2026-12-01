@@ -13,12 +13,23 @@ namespace CarGallery.Architecture.Tests;
 /// <para>Yorumun üyeye bitişik olduğunu ve bloktaki üye bildirimlerini Roslyn söyler (taban ve baş sürümler ayrı
 /// ayrıştırılır). Git bir eklemeyi kaydırarak (slider) gösterebilir; blok hizalanabildiği her konumda denenir ve
 /// kusursuz bir hizalama varsa hata verilmez.</para>
+///
+/// <para>Karışık parça (QA 2 BULGU-2): silinen satırların HEPSİ yorum satırıysa eklenen kısım da denetlenir; yorum
+/// düzenlenmiş ve araya üye eklenmiştir. Blok bir üye taşıyor ve yorum satırıyla BİTMİYORSA, sahibin başta kalan
+/// yorumu (varsa) yalnız tabandan artan satırlardır ve düzenlenen kısım yeni üyenin üstünde kalmıştır: kusur. Blok
+/// yorumla bitiyorsa sahip yeni yorumunu almıştır; git'in <c>/// &lt;summary&gt;</c> gibi ortak satırları yeni üyeye
+/// eşlemesi kusur sayılmaz (4f8edb4'te ölçüldü). Yeniden adlandırılan dosyanın tabanı eski yoludur (BULGU-3,
+/// <c>--find-renames</c>).</para>
 /// </summary>
 internal static partial class YorumEklemeKurali
 {
     internal sealed record Parca(int EskiBas, int EskiSay, int YeniBas, int YeniSay);
 
-    internal sealed record Dosya(string Yol, IReadOnlyList<Parca> Parcalar);
+    internal sealed record Dosya(string Yol, IReadOnlyList<Parca> Parcalar)
+    {
+        /// <summary>Tabandaki yol: yeniden adlandırmada eski yol, aksi hâlde <see cref="Yol"/>.</summary>
+        public string TabanYol { get; init; } = Yol;
+    }
 
     /// <summary>
     /// Git'in hizalamasını etkileyen her ayar açıkça verilir: koşucunun ya da kullanıcının `diff.*` yapılandırması
@@ -27,13 +38,14 @@ internal static partial class YorumEklemeKurali
     internal static readonly string[] FarkAyarlari =
     [
         "-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false", "-c", "core.quotePath=false",
-        "diff", "--no-ext-diff", "--no-color", "--no-renames", "--no-relative", "--no-textconv",
+        "diff", "--no-ext-diff", "--no-color", "--find-renames=50%", "--no-relative", "--no-textconv",
         "--indent-heuristic", "--diff-algorithm=myers", "--src-prefix=a/", "--dst-prefix=b/", "-U0",
     ];
 
     internal static IReadOnlyList<string> Denetle(string yol, string taban, string bas, IEnumerable<Parca> parcalar)
     {
         string[] basSatir = Satirlar(bas);
+        string[] tabanSatir = Satirlar(taban);
         IReadOnlyList<Baslik> basliklar = BitisikYorumluUyeler(taban);
         Dictionary<int, string> basUyeleri = UyeSatirlari(bas);
         List<string> bulgular = [];
@@ -41,23 +53,29 @@ internal static partial class YorumEklemeKurali
         // Tabanda değişen (silinen ya da değiştirilen) satırlar: "altı değişmemiş üye" şartı bunlara bakar.
         HashSet<int> degisen = [.. parcalar.Where(p => p.EskiSay > 0).SelectMany(p => Enumerable.Range(p.EskiBas, p.EskiSay))];
 
-        foreach (Parca parca in parcalar.Where(p => p.EskiSay == 0 && p.YeniSay > 0))
+        foreach (Parca parca in parcalar.Where(p => p.YeniSay > 0 && (p.EskiSay == 0 || YalnizYorumSilinmis(tabanSatir, p))))
         {
             // `-U0` saf eklemede EskiBas, eklemenin ARDINDAN geldiği taban satırıdır (1 tabanlı; 0 = dosya başı).
+            // Karışık parçada EskiBas silinen ilk satırdır; blok tabanda EskiBas-1 ile EskiBas+EskiSay arasına oturur.
+            bool karisik = parca.EskiSay > 0;
             int n = parca.YeniSay;
             bool kusursuzVar = false;
             string? kusur = null;
 
-            foreach (int kayma in Kaymalar(basSatir, parca.YeniBas, n))
+            foreach (int kayma in karisik ? Enumerable.Repeat(0, 1) : Kaymalar(basSatir, parca.YeniBas, n))
             {
-                int ust = parca.EskiBas + kayma;      // tabanda bloğun üstündeki satır
-                int blokBas = parca.YeniBas + kayma;  // başta bloğun ilk satırı
+                int ust = (karisik ? parca.EskiBas - 1 : parca.EskiBas) + kayma;  // tabanda bloğun üstünde KALAN satır
+                int alt = karisik ? parca.EskiBas + parca.EskiSay : ust + 1;      // tabanda bloğun altında kalan ilk satır
+                int blokBas = parca.YeniBas + kayma;                              // başta bloğun ilk satırı
+                bool yorumlaBiter = Satir(basSatir, blokBas + n - 1).TrimStart().StartsWith("//", StringComparison.Ordinal);
 
                 // Blok bir üyenin başlığını (bitişik yorumunun ilk satırından bildiriminin başladığı satıra) bölüyor mu?
-                // Yalnız üstü ve altı (bildirim satırına kadar) DEĞİŞMEMİŞ başlık: üye de değiştiyse git eşleştirmesi
-                // eski üyeyi yeni satırla eşlemiştir ve yorum kendi üyesinden ayrılmamıştır.
+                // Yalnız altı (bildirim satırına kadar) DEĞİŞMEMİŞ başlık: üye de değiştiyse git eşleştirmesi eski üyeyi
+                // yeni satırla eşlemiştir ve yorum kendi üyesinden ayrılmamıştır.
                 string? uye = basliklar.FirstOrDefault(b =>
-                    ust >= b.Ilk && ust < b.Son && !Enumerable.Range(ust, b.Son - ust + 1).Any(degisen.Contains))?.Ad;
+                    alt > b.Ilk && alt <= b.Son && ust < b.Son
+                    && !Enumerable.Range(karisik ? alt : ust, b.Son - (karisik ? alt : ust) + 1).Any(degisen.Contains)
+                    && (karisik ? !yorumlaBiter : ust >= b.Ilk))?.Ad;
                 string[] bloktakiler = [.. Enumerable.Range(blokBas, n).Where(basUyeleri.ContainsKey).Select(s => basUyeleri[s])];
 
                 if (uye is not null && bloktakiler.Length > 0)
@@ -79,6 +97,10 @@ internal static partial class YorumEklemeKurali
 
         return bulgular;
     }
+
+    /// <summary>Parçanın tabanda sildiği satırların hepsi yorum satırı mı (`//` ya da `///`).</summary>
+    private static bool YalnizYorumSilinmis(string[] taban, Parca parca) =>
+        Enumerable.Range(parca.EskiBas, parca.EskiSay).All(s => Satir(taban, s).TrimStart().StartsWith("//", StringComparison.Ordinal));
 
     /// <summary>Bloğun git'in gösterdiği konumdan kaydırılabildiği her konum (0 dahil): satırlar dönerek eşleşirse.</summary>
     private static IEnumerable<int> Kaymalar(string[] bas, int yeniBas, int n)
@@ -191,6 +213,7 @@ internal static partial class YorumEklemeKurali
     {
         List<Dosya> dosyalar = [];
         string? yol = null;
+        string? tabanYol = null;
         List<Parca> parcalar = [];
         foreach (string satir in fark.ReplaceLineEndings("\n").Split('\n'))
         {
@@ -198,7 +221,12 @@ internal static partial class YorumEklemeKurali
             {
                 Ekle();
                 yol = null;
+                tabanYol = null;
                 parcalar = [];
+            }
+            else if (satir.StartsWith("--- ", StringComparison.Ordinal))
+            {
+                tabanYol = satir == "--- /dev/null" ? null : satir[6..];
             }
             else if (satir.StartsWith("+++ ", StringComparison.Ordinal))
             {
@@ -222,7 +250,7 @@ internal static partial class YorumEklemeKurali
         {
             if (yol is not null && yol.EndsWith(".cs", StringComparison.Ordinal) && parcalar.Count > 0)
             {
-                dosyalar.Add(new(yol, parcalar));
+                dosyalar.Add(new(yol, parcalar) { TabanYol = tabanYol ?? yol });
             }
         }
     }
@@ -269,7 +297,7 @@ internal static partial class YorumEklemeKurali
         List<string> bulgular = [];
         foreach (Dosya dosya in FarkiCoz(fark))
         {
-            (int tk, string tabanMetin, _) = Git(depo, "show", $"{tabanSurum}:{dosya.Yol}");
+            (int tk, string tabanMetin, _) = Git(depo, "show", $"{tabanSurum}:{dosya.TabanYol}");
             if (tk != 0)
             {
                 continue; // yeni dosya: baştan yazılan dosya tek bir eklenmiş bloktur (D9 Bedel)

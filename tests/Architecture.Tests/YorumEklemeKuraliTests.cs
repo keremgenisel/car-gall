@@ -85,6 +85,18 @@ public sealed class YorumEklemeKuraliTests(ITestOutputHelper cikti)
     }
 
     /// <summary>
+    /// QA 2 BULGU-2'nin karışık parça kuralının yanlış pozitif ölçüsü GERÇEK bir farkla: 0018'de (4f8edb4)
+    /// <c>ConsumedQueryImplementations</c>'ın özeti yeniden yazıldı ve üstüne <c>ConsumedInterfaces</c> eklendi. Git tabanın
+    /// <c>/// &lt;summary&gt;</c> satırını yeni üyeye eşledi; üye kendi yeni özetini aldığı için kusur yok. Kuralın ilk hâli
+    /// bunu işaretledi (geçmiş tekrarı), bu yüzden kalıcı test.
+    /// </summary>
+    [Fact(DisplayName = "0034 QA 2 BULGU-2: D9 (B) 4f8edb4'te (0018) yeşil — özet yeniden yazılıp üstüne yorumlu üye eklenince git'in ortak satır eşlemesi kusur sayılmaz")]
+    public void Gecmis_4f8edb4_Yesil()
+    {
+        Assert.Empty(YorumEklemeKurali.AraligiDenetle(SolutionLayout.Root, "4f8edb4^", "4f8edb4"));
+    }
+
+    /// <summary>
     /// CI'ın `pull_request` adımı: <c>YORUM_KAPISI_TABAN</c> (ör. <c>origin/main</c>) verildiğinde PR'ın farkı denetlenir.
     /// Değişken yoksa (olağan tam koşu) ölçü yapılmaz; CI adımı testin koştuğunu ayrıca doğrular. Taban okunamazsa
     /// KIRMIZI: sessiz atlama yok (PM şartı).
@@ -115,7 +127,7 @@ public sealed class YorumEklemeKuraliTests(ITestOutputHelper cikti)
             return;
         }
 
-        (int kod, string liste, string hata) = YorumEklemeKurali.Git(SolutionLayout.Root, "rev-list", "--first-parent", "--reverse", "--since=2026-10-12", "origin/main");
+        (int kod, string liste, string hata) = YorumEklemeKurali.Git(SolutionLayout.Root, "rev-list", "--first-parent", "--reverse", "--since=2026-10-12T00:00:00Z", "origin/main");
         Assert.True(kod == 0, hata);
         string[] commitler = liste.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         cikti.WriteLine($"commit sayısı: {commitler.Length}");
@@ -132,6 +144,45 @@ public sealed class YorumEklemeKuraliTests(ITestOutputHelper cikti)
                 (_, string ozet, _) = YorumEklemeKurali.Git(SolutionLayout.Root, "log", "-1", "--format=%h %s", commit);
                 cikti.WriteLine($"İŞARET {ozet.Trim()} :: {b}");
             }
+        }
+    }
+
+    [Theory(DisplayName = "0034 QA 2 BULGU-3: git mv + yorum ile sahibinin arasına üye — eski yol taban alınır, kırmızı; temiz eşi yeşil")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void YenidenAdlandirma(bool kusurlu)
+    {
+        string depo = Directory.CreateTempSubdirectory("yorum-ad-").FullName;
+        try
+        {
+            string[] kimlik = ["-c", "user.name=test", "-c", "user.email=test@ornek.com", "-c", "commit.gpgsign=false"];
+            Calistir(depo, "init", "-q", "-b", "ana");
+            string govde = string.Join('\n', Enumerable.Range(1, 12).Select(i => $"/// <summary>Ü{i}.</summary>\npublic int U{i};"));
+            File.WriteAllText(Path.Combine(depo, "Eski.cs"), Sinif($"{govde}\n/// <summary>A'nın yorumu.</summary>\npublic int A;"));
+            Calistir(depo, "add", "-A");
+            Calistir(depo, [.. kimlik, "commit", "-q", "-m", "taban"]);
+
+            Calistir(depo, "mv", "Eski.cs", "Yeni.cs");
+            string bas = kusurlu
+                ? $"{govde}\n/// <summary>A'nın yorumu.</summary>\npublic int B;\npublic int A;"
+                : $"{govde}\npublic int B;\n/// <summary>A'nın yorumu.</summary>\npublic int A;";
+            File.WriteAllText(Path.Combine(depo, "Yeni.cs"), Sinif(bas));
+            Calistir(depo, "add", "-A");
+            Calistir(depo, [.. kimlik, "commit", "-q", "-m", "ad"]);
+
+            IReadOnlyList<string> bulgular = YorumEklemeKurali.AraligiDenetle(depo, "HEAD~1", "HEAD");
+            cikti.WriteLine(string.Join("\n", bulgular));
+            Assert.Equal(kusurlu ? 1 : 0, bulgular.Count);
+        }
+        finally
+        {
+            Directory.Delete(depo, recursive: true);
+        }
+
+        static void Calistir(string dizin, params string[] arguman)
+        {
+            (int kod, _, string hata) = YorumEklemeKurali.Git(dizin, arguman);
+            Assert.True(kod == 0, $"git {string.Join(' ', arguman)}: {hata}");
         }
     }
 

@@ -3,7 +3,7 @@ namespace CarGallery.Architecture.Tests;
 /// <summary>
 /// `0034` D9 (B) sabotaj kataloğu: spec § Sabotaj kataloglarının (B) biçimleri (E…) ve DEV'in kendi biçimleri (F…).
 /// Her biçim bir taban, kusurlu bir baş (üye yorumla sahibinin arasına) ve temiz bir baş (aynı üye yorumun üstüne)
-/// taşır. <see cref="Var"/> kümesi kuralın yeşil kalması gereken meşru değişikliklerdir (AC-44).
+/// taşır. G… biçimleri QA 2 BULGU-2'nin karışık parçalarıdır: yorum düzenlenir VE üye eklenir. <see cref="Var"/> kümesi kuralın yeşil kalması gereken meşru değişikliklerdir (AC-44).
 ///
 /// <para>Doküman yorumu <c>%%</c> ile yazılır, çalışma anında <c>///</c>'e çevrilir (bkz. <see cref="YorumKurallariKatalogu"/>).</para>
 /// </summary>
@@ -76,6 +76,16 @@ internal static class YorumEklemeKatalogu
         B("F07", "iki üye birden", YorumluA,
             "%% <summary>A'nın yorumu.</summary>\npublic int B;\npublic int D;\npublic int A;",
             "public int B;\npublic int D;\n%% <summary>A'nın yorumu.</summary>\npublic int A;"),
+        B("G01", "tek satırlık özet düzenlendi + araya üye (QA 2 BULGU-2)", YorumluA,
+            "%% <summary>Yeni metin.</summary>\npublic int B;\npublic int A;",
+            "public int B;\n%% <summary>Yeni metin.</summary>\npublic int A;"),
+        B("G02", "iki satırlık özetin son satırı düzenlendi + araya üye (üstte yorum kalır)",
+            "%% <summary>A'nın yorumu,\n%% iki satır.</summary>\npublic int A;",
+            "%% <summary>A'nın yorumu,\n%% iki satır, düzenlendi.</summary>\npublic int B;\npublic int A;",
+            "public int B;\n%% <summary>A'nın yorumu,\n%% iki satır, düzenlendi.</summary>\npublic int A;"),
+        B("G03", "// notu düzenlendi + araya alan", "// a'nın notu.\nprivate int a;",
+            "// a'nın yeni notu.\nprivate int b;\nprivate int a;",
+            "private int b;\n// a'nın yeni notu.\nprivate int a;"),
     ];
 
     internal static readonly IReadOnlyList<Bicim> Var =
@@ -91,6 +101,10 @@ internal static class YorumEklemeKatalogu
             "%% <summary>A'nın yorumu.</summary>\n// Ek not.\npublic int A;", ""),
         B("V5", "yorumlu yeni üye, yorumlu eski üyenin önüne (farklı özet)", YorumluA,
             "%% <summary>B.</summary>\npublic int B;\n\n%% <summary>A'nın yorumu.</summary>\npublic int A;", ""),
+        B("V6", "yalnız yorum düzenlendi (karışık parça, üye bildirimi yok)", YorumluA,
+            "%% <summary>A'nın düzenlenmiş yorumu.</summary>\npublic int A;", ""),
+        B("V7", "yorum düzenlendi, yeni üye kendi yorumuyla üstte (karışık parça yorumla biter)", YorumluA,
+            "%% <summary>B.</summary>\npublic int B;\n%% <summary>A'nın düzenlenmiş yorumu.</summary>\npublic int A;", ""),
     ];
 
     private static Bicim B(string no, string aciklama, string taban, string kusurlu, string temiz) =>
