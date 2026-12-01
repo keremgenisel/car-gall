@@ -17,8 +17,9 @@ namespace CarGallery.Architecture.Tests;
 /// <para>Karışık parça (QA 2 BULGU-2): silinen satırların HEPSİ yorum satırıysa eklenen kısım da denetlenir; yorum
 /// düzenlenmiş ve araya üye eklenmiştir. Blok bir üye taşıyor ve yorum satırıyla BİTMİYORSA, sahibin başta kalan
 /// yorumu (varsa) yalnız tabandan artan satırlardır ve düzenlenen kısım yeni üyenin üstünde kalmıştır: kusur. Blok
-/// yorumla bitiyorsa sahip yeni yorumunu almıştır; git'in <c>/// &lt;summary&gt;</c> gibi ortak satırları yeni üyeye
-/// eşlemesi kusur sayılmaz (4f8edb4'te ölçüldü). Yeniden adlandırılan dosyanın tabanı eski yoludur (BULGU-3,
+/// yorumla bitse de son yorum dizisinin üstünde bir üye varsa ve sahibin `///` yorumu yerine yalnız `//` kalmışsa
+/// kusurdur (BULGU-7, K1). Sahip yeni bir `///` yorumu almışsa git'in <c>/// &lt;summary&gt;</c> gibi ortak
+/// satırları yeni üyeye eşlemesi kusur sayılmaz (V7; 4f8edb4'te ölçüldü). Silinen satırlar arasında boş satır olabilir (BULGU-7, K2/K8). Yeniden adlandırılan dosyanın tabanı eski yoludur (BULGU-3,
 /// <c>--find-renames</c>).</para>
 /// </summary>
 internal static partial class YorumEklemeKurali
@@ -67,7 +68,6 @@ internal static partial class YorumEklemeKurali
                 int ust = (karisik ? parca.EskiBas - 1 : parca.EskiBas) + kayma;  // tabanda bloğun üstünde KALAN satır
                 int alt = karisik ? parca.EskiBas + parca.EskiSay : ust + 1;      // tabanda bloğun altında kalan ilk satır
                 int blokBas = parca.YeniBas + kayma;                              // başta bloğun ilk satırı
-                bool yorumlaBiter = Satir(basSatir, blokBas + n - 1).TrimStart().StartsWith("//", StringComparison.Ordinal);
 
                 // Blok bir üyenin başlığını (bitişik yorumunun ilk satırından bildiriminin başladığı satıra) bölüyor mu?
                 // Yalnız altı (bildirim satırına kadar) DEĞİŞMEMİŞ başlık: üye de değiştiyse git eşleştirmesi eski üyeyi
@@ -75,7 +75,7 @@ internal static partial class YorumEklemeKurali
                 string? uye = basliklar.FirstOrDefault(b =>
                     alt > b.Ilk && alt <= b.Son && ust < b.Son
                     && !Enumerable.Range(karisik ? alt : ust, b.Son - (karisik ? alt : ust) + 1).Any(degisen.Contains)
-                    && (karisik ? !yorumlaBiter : ust >= b.Ilk))?.Ad;
+                    && (karisik ? SonuKusurlu(basSatir, blokBas, n, basUyeleri, tabanSatir, b) : ust >= b.Ilk))?.Ad;
                 string[] bloktakiler = [.. Enumerable.Range(blokBas, n).Where(basUyeleri.ContainsKey).Select(s => basUyeleri[s])];
 
                 if (uye is not null && bloktakiler.Length > 0)
@@ -98,9 +98,52 @@ internal static partial class YorumEklemeKurali
         return bulgular;
     }
 
-    /// <summary>Parçanın tabanda sildiği satırların hepsi yorum satırı mı (`//` ya da `///`).</summary>
+    /// <summary>
+    /// Parçanın tabanda sildiği satırların hepsi yorum (`//` ya da `///`) ya da boş satır mı. Boş satır: yorumun
+    /// üstündeki ayraç da silinebilir (QA 2 BULGU-7, K2/K8).
+    /// </summary>
     private static bool YalnizYorumSilinmis(string[] taban, Parca parca) =>
-        Enumerable.Range(parca.EskiBas, parca.EskiSay).All(s => Satir(taban, s).TrimStart().StartsWith("//", StringComparison.Ordinal));
+        Enumerable.Range(parca.EskiBas, parca.EskiSay).All(s =>
+        {
+            string satir = Satir(taban, s).TrimStart();
+            return satir.Length == 0 || satir.StartsWith("//", StringComparison.Ordinal);
+        });
+
+    /// <summary>
+    /// Karışık parçada bloğun sonu. Blok yorumla bitmiyor ve bir üye taşıyorsa kusur. Bitiyorsa sahibin yeni yorumu
+    /// bloğun SON yorum dizisi ile altındaki değişmemiş yorum satırlarıdır; dizinin üstünde bir üye bildirimi varsa
+    /// ve sahibin tabandaki yorumu doküman yorumu (`///`) iken yeni yorumunda hiç `///` yoksa kusur: düzenlenen
+    /// doküman yorumu yeni üyeye geçmiş, sahibe yalnız `//` notu kalmış (QA 2 BULGU-7, K1). Yeni yorum `///`
+    /// taşıyorsa değişiklik V7/4f8edb4'ten (yeni üye kendi özetiyle, sahip düzenlenmiş özetiyle) ayırt edilemez.
+    /// </summary>
+    private static bool SonuKusurlu(string[] bas, int blokBas, int n, Dictionary<int, string> basUyeleri, string[] taban, Baslik sahip)
+    {
+        static bool Yorum(string satir) => satir.TrimStart().StartsWith("//", StringComparison.Ordinal);
+        static bool Belge(string satir) => satir.TrimStart().StartsWith("///", StringComparison.Ordinal);
+
+        int blokSon = blokBas + n - 1;
+        int diziBas = blokSon + 1;
+        while (diziBas - 1 >= blokBas && Yorum(Satir(bas, diziBas - 1)))
+        {
+            diziBas--;
+        }
+
+        bool ustteUye = Enumerable.Range(blokBas, diziBas - blokBas).Any(basUyeleri.ContainsKey);
+        if (diziBas > blokSon || !ustteUye)
+        {
+            return ustteUye;
+        }
+
+        int yorumSon = blokSon;
+        while (yorumSon + 1 <= bas.Length && Yorum(Satir(bas, yorumSon + 1)))
+        {
+            yorumSon++;
+        }
+
+        bool tabandaBelge = Enumerable.Range(sahip.Ilk, sahip.Son - sahip.Ilk + 1).Any(s => Belge(Satir(taban, s)));
+        bool yenideBelge = Enumerable.Range(diziBas, yorumSon - diziBas + 1).Any(s => Belge(Satir(bas, s)));
+        return tabandaBelge && !yenideBelge;
+    }
 
     /// <summary>Bloğun git'in gösterdiği konumdan kaydırılabildiği her konum (0 dahil): satırlar dönerek eşleşirse.</summary>
     private static IEnumerable<int> Kaymalar(string[] bas, int yeniBas, int n)

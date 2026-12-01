@@ -3,7 +3,7 @@ namespace CarGallery.Architecture.Tests;
 /// <summary>
 /// `0034` D9 (B) sabotaj kataloğu: spec § Sabotaj kataloglarının (B) biçimleri (E…) ve DEV'in kendi biçimleri (F…).
 /// Her biçim bir taban, kusurlu bir baş (üye yorumla sahibinin arasına) ve temiz bir baş (aynı üye yorumun üstüne)
-/// taşır. G… biçimleri QA 2 BULGU-2'nin karışık parçalarıdır: yorum düzenlenir VE üye eklenir. <see cref="Var"/> kümesi kuralın yeşil kalması gereken meşru değişikliklerdir (AC-44).
+/// taşır. G… biçimleri QA 2 BULGU-2'nin karışık parçalarıdır: yorum düzenlenir VE üye eklenir; H… biçimleri BULGU-7'ninkiler (sahibe yalnız `//` kalır, silinenlerde boş satır). <see cref="Var"/> kümesi kuralın yeşil kalması gereken meşru değişikliklerdir (AC-44).
 ///
 /// <para>Doküman yorumu <c>%%</c> ile yazılır, çalışma anında <c>///</c>'e çevrilir (bkz. <see cref="YorumKurallariKatalogu"/>).</para>
 /// </summary>
@@ -86,6 +86,25 @@ internal static class YorumEklemeKatalogu
         B("G03", "// notu düzenlendi + araya alan", "// a'nın notu.\nprivate int a;",
             "// a'nın yeni notu.\nprivate int b;\nprivate int a;",
             "private int b;\n// a'nın yeni notu.\nprivate int a;"),
+        B("H01", "özet düzenlendi + araya üye + sahibe yalnız // notu (QA 2 BULGU-7, K1; blok yorumla biter)", YorumluA,
+            "%% <summary>Yeni metin.</summary>\npublic int B;\n// not\npublic int A;",
+            "public int B;\n// not\n%% <summary>Yeni metin.</summary>\npublic int A;"),
+        B("H02", "üstteki boş satır ve özet silindi + yeni özetli üye (QA 2 BULGU-7, K2)",
+            "public int X;\n\n%% <summary>A'nın yorumu.</summary>\npublic int A;",
+            "public int X;\n%% <summary>Yeni.</summary>\npublic int B;\npublic int A;",
+            "public int X;\npublic int B;\n%% <summary>Yeni.</summary>\npublic int A;"),
+        B("H03", "üstteki boş satır ve özet silindi + yeni özetli üye + sahibe yalnız // notu (QA 2 BULGU-7, K8)",
+            "public int X;\n\n%% <summary>A'nın yorumu.</summary>\npublic int A;",
+            "public int X;\n%% <summary>Yeni.</summary>\npublic int B;\n// not\npublic int A;",
+            "public int X;\npublic int B;\n// not\n%% <summary>Yeni.</summary>\npublic int A;"),
+        B("H05", "üstteki boş satır ve iki satırlık özetin ilk satırı silindi + üye + // notu (git ortak satırı tutar: saf ekleme kuralı)",
+            "public int X;\n\n%% <summary>A'nın yorumu,\n%% iki satır.</summary>\npublic int A;",
+            "public int X;\n%% <summary>Yeni,\n%% iki satır.</summary>\npublic int B;\n// not\npublic int A;",
+            "public int X;\npublic int B;\n// not\n%% <summary>Yeni,\n%% iki satır.</summary>\npublic int A;"),
+        B("H04", "üstteki boş satır silindi, özet düzenlendi + araya üye (blok üyeyle biter)",
+            "public int X;\n\n%% <summary>A'nın yorumu.</summary>\npublic int A;",
+            "public int X;\n%% <summary>A'nın düzenlenmiş yorumu.</summary>\npublic int B;\npublic int A;",
+            "public int X;\npublic int B;\n%% <summary>A'nın düzenlenmiş yorumu.</summary>\npublic int A;"),
     ];
 
     internal static readonly IReadOnlyList<Bicim> Var =
@@ -105,6 +124,11 @@ internal static class YorumEklemeKatalogu
             "%% <summary>A'nın düzenlenmiş yorumu.</summary>\npublic int A;", ""),
         B("V7", "yorum düzenlendi, yeni üye kendi yorumuyla üstte (karışık parça yorumla biter)", YorumluA,
             "%% <summary>B.</summary>\npublic int B;\n%% <summary>A'nın düzenlenmiş yorumu.</summary>\npublic int A;", ""),
+        B("V8", "üstteki boş satır ve özet birlikte düzenlendi (üye bildirimi yok)",
+            "public int X;\n\n%% <summary>A'nın yorumu.</summary>\npublic int A;",
+            "public int X;\n%% <summary>A'nın düzenlenmiş yorumu.</summary>\npublic int A;", ""),
+        B("V9", "// notlu taban: not düzenlendi, yeni üye kendi notuyla üstte (blok // ile biter)", "// a'nın notu.\nprivate int a;",
+            "// b'nin notu.\nprivate int b;\n// a'nın yeni notu.\nprivate int a;", ""),
     ];
 
     private static Bicim B(string no, string aciklama, string taban, string kusurlu, string temiz) =>
