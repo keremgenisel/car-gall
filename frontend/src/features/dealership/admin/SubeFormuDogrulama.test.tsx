@@ -86,7 +86,8 @@ describe("0029/AC-40: şube formu text.invalid_characters'ı yalnız ar adres al
         expect(alan('branch-address-ar').getAttribute('aria-invalid')).toBe('true'),
       )
       expect(alan('branch-address-tr').getAttribute('aria-invalid')).toBeNull()
-      expect(document.activeElement).toBe(alan('branch-address-ar'))
+      // `0034` D6 — odak bir etkide verilir; önceki `waitFor` yalnız `aria-invalid`'i bekliyor.
+      await waitFor(() => expect(document.activeElement).toBe(alan('branch-address-ar')))
       expect(document.getElementById('branch-address-ar-error')?.textContent).toBe(
         t('dealership.fieldError.text_invalid_characters'),
       )

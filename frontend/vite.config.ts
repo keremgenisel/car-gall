@@ -32,8 +32,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
-    // Testler panelin gördüğü birleşik kataloğu görür (ADR 0013). Vitrinin panel anahtarı
-    // kullanmadığını birim testi değil `check:locales` ölçer.
-    setupFiles: ['src/shared/i18n/panel.ts'],
+    // `0034` D6 — kurulum ürün modülü değil, test dosyası: panel kataloğunu içe aktarır (ADR 0013) ve
+    // Testing Library'nin bekleme sınırını kurar.
+    setupFiles: ['src/test/setup.ts'],
   },
 })
