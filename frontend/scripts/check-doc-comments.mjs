@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { docYorumBulgulari } from './doc-comments-core.mjs'
+import { docYorumTaramasi, istisnalariUygula } from './doc-comments-core.mjs'
 
 /**
  * CI kapısı: blok yorumu erken kapanmamalı. `**R4**` ile `**D6**` arasına `·` yerine `/` koymak kaynakta `**` +
@@ -10,7 +10,12 @@ import { docYorumBulgulari } from './doc-comments-core.mjs'
  * `0034` D8: yorumlar TypeScript'in ayrıştırıcısıyla bulunur (`doc-comments-core.mjs`). Kapsam `src/`, `e2e/`,
  * `scripts/` ve kök yapılandırma dosyaları; uzantılar `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`. Kapının kendi
  * fikstür testi: `npm run check:comments:self`.
+ *
+ * İstisna yolu (D8 Bedel, QA 2 BULGU-4): kuralın bilinen yanlış pozitifleri (satır başında argüman etiketi
+ * `/* adet *` + `/ 3,`, satır içi `/* eslint-disable… *` + `/ kod`, satır başında `* b` ile süren çarpmanın üstündeki
+ * yorum) desenle değil, `dosya:satır` olarak `ISTISNALAR`'a yazılır. Hiçbir bulguyla eşleşmeyen istisna kırmızıdır.
  */
+const ISTISNALAR = []
 const kok = fileURLToPath(new URL('..', import.meta.url))
 const UZANTI = /\.(ts|tsx|js|mjs|cjs)$/
 const ATLA = new Set(['node_modules', 'dist', 'test-results', 'playwright-report'])
@@ -27,9 +32,24 @@ if (dosyalar.length === 0) {
   process.exit(1)
 }
 
-const hatalar = dosyalar.flatMap((dosya) =>
-  docYorumBulgulari(kisa(dosya), readFileSync(dosya, 'utf8')),
+const taramalar = dosyalar.map((dosya) => ({
+  dosya: kisa(dosya),
+  ...docYorumTaramasi(kisa(dosya), readFileSync(dosya, 'utf8')),
+}))
+const tanili = taramalar.filter((t) => t.ayristirmaHatalari > 0)
+console.log(
+  `Ayrıştırma tanısı: ${tanili.length} dosyada ${tanili.reduce((t, d) => t + d.ayristirmaHatalari, 0)}${tanili.length > 0 ? ` (${tanili.map((t) => t.dosya).join(', ')})` : ''}.`,
 )
+const { kalan: hatalar, bayat } = istisnalariUygula(
+  taramalar.flatMap((t) => t.bulgular),
+  ISTISNALAR,
+)
+if (bayat.length > 0) {
+  console.error(
+    `check:comments: hiçbir bulguyla eşleşmeyen istisna (listeden çıkar): ${bayat.join(', ')}`,
+  )
+  process.exit(1)
+}
 
 if (hatalar.length > 0) {
   console.error(

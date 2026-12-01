@@ -151,4 +151,57 @@ export const yesiller = [
     'src/A.tsx',
     'export const A = () => (\n  <p>\n    // metin, yorum değil\n  </p>\n)\n',
   ],
+  [
+    'FP3',
+    'JSDoc altında üreteç yöntemi (sınıf) — QA 2 BULGU-4',
+    'src/a.ts',
+    'export class A {\n  /** Üretir. */\n  *uret() {\n    yield 1\n  }\n}\n',
+  ],
+  [
+    'FP4',
+    'JSDoc altında üreteç yöntemi (nesne) — QA 2 BULGU-4',
+    'src/a.ts',
+    'export const o = {\n  /** Üretir. */\n  *uret() {\n    yield 1\n  },\n}\n',
+  ],
+  [
+    'FP5',
+    'satır başında /** @type {…} */ (x) tür dönüşümü — QA 2 BULGU-4',
+    'src/a.js',
+    'const x = {}\nexport const a =\n  /** @type {Record<string, number>} */ (x)\n',
+  ],
+  [
+    'FP6',
+    'satır başında /** @satisfies {…} */ (x)',
+    'src/a.js',
+    'const x = {}\nexport const a =\n  /** @satisfies {object} */ ({ x })\n',
+  ],
+]
+
+/**
+ * Bilinen, düzeltilmeyen yanlış pozitifler (D8 Bedel, QA 2 BULGU-4): kırmızı kalırlar ve `dosya:satır` istisnasıyla
+ * yeşile döner. Biçim olarak üretecin satırdaki `*`'ı ile çarpmanınki ayrılamaz (İ3); etiket ve satır içi
+ * `eslint-disable` erken kapanmış yorumun kuyruğuyla aynı görünür (İ1, İ2).
+ */
+export const istisnaliBicimler = [
+  [
+    'İ1',
+    'satır başında argüman etiketi /* adet */ 3,',
+    'src/a.ts',
+    'function f(n: number) {\n  return n\n}\nf(\n  /* adet */ 3,\n)\n',
+    'src/a.ts:5',
+  ],
+  [
+    'İ2',
+    'satır içi /* eslint-disable-next-line */ kod',
+    'src/a.ts',
+    '/* eslint-disable-next-line no-console */ console.log(1)\n',
+    'src/a.ts:1',
+  ],
+  [
+    'İ3',
+    'yorumun altında * b ile süren çarpma',
+    'src/a.ts',
+    'const a = 2\nconst b = 3\nexport const c = a\n  /** çarpan */\n  * b\n',
+    'src/a.ts:4',
+  ],
 ]

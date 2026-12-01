@@ -1,5 +1,5 @@
-import { docYorumBulgulari } from './doc-comments-core.mjs'
-import { katalog, yesiller } from './doc-comments-fixtures.mjs'
+import { docYorumBulgulari, istisnalariUygula } from './doc-comments-core.mjs'
+import { istisnaliBicimler, katalog, yesiller } from './doc-comments-fixtures.mjs'
 
 /**
  * `0034` D8 — `check:comments`'in fikstür kendi-testi (AC-21..24, AC-39..41). CI'da ayrı bir adım olarak koşar.
@@ -27,6 +27,20 @@ for (const [no, aciklama, dosya, metin] of yesiller) {
   if (bulgular.length > 0) hatalar.push(`${no} (${aciklama}) yanlış alarm: ${bulgular.join(' / ')}`)
 }
 
+for (const [no, aciklama, dosya, metin, yer] of istisnaliBicimler) {
+  const bulgular = docYorumBulgulari(dosya, metin)
+  const istisnali = istisnalariUygula(bulgular, [yer])
+  const bayat = istisnalariUygula([], [yer]).bayat
+  satirlar.push(
+    `${no.padStart(3)} ${bulgular.length > 0 ? 'kırmızı' : 'YEŞİL!'} / istisnayla ${istisnali.kalan.length === 0 ? 'yeşil' : 'KIRMIZI!'} / bayat istisna ${bayat.length === 1 ? 'kırmızı' : 'YEŞİL!'}  ${aciklama}`,
+  )
+  if (bulgular.length === 0)
+    hatalar.push(`${no} (${aciklama}) bilinen yanlış pozitif artık yeşil; Bedel'den çıkar`)
+  if (istisnali.kalan.length > 0 || istisnali.bayat.length > 0)
+    hatalar.push(`${no} istisna yolu çalışmıyor: ${istisnali.kalan.join(' / ')}`)
+  if (bayat.length !== 1) hatalar.push(`${no} bayat istisna yakalanmadı`)
+}
+
 for (const satir of satirlar) console.log(satir)
 
 if (katalog.length < 22) hatalar.push(`katalog ${katalog.length} biçim; en az 22 olmalı`)
@@ -38,5 +52,5 @@ if (hatalar.length > 0) {
 }
 
 console.log(
-  `check:comments kendi-testi: ${katalog.length} biçim kırmızı, eşleri ve ${yesiller.length} yanlış pozitif fikstürü yeşil.`,
+  `check:comments kendi-testi: ${katalog.length} biçim kırmızı, eşleri ve ${yesiller.length} yanlış pozitif fikstürü yeşil; ${istisnaliBicimler.length} bilinen yanlış pozitif kırmızı ve istisnayla yeşil.`,
 )

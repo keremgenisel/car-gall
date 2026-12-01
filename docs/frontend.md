@@ -289,7 +289,7 @@ komutu olmayan kapı, kapı değildir.
 | Eksik çeviri anahtarı | `npm run check:locales` | `tr`/`ar`/`en` anahtar bazında eşit değilse — vitrin ve panel kümesi **ayrı ayrı**; bir anahtar iki kümede birden varsa. **Üçünde de eksik olan anahtarı yakalamaz** — o kapı backend'de, `docs/testing.md` § 3 |
 | Arapça çoğul biçimleri | `npm run check:locales` | Arapça bir `plural` mesajı `one`/`two`/`few`/`many`/`other` biçimlerinden birini tanımlamıyorsa (§ 5) |
 | Vitrin sınırı | `npm run check:locales` | Vitrinin statik import ağacı (`src/main.tsx`'ten) panel kataloğunu içe aktarıyor ya da bir panel anahtarı kullanıyorsa (§ 5, ADR `0013`) |
-| Blok yorumu ayracı | `npm run check:comments` | Blok yorumunun içinde `**/` varsa — yorumu erken kapatır (§ 5) |
+| Blok yorumu ayracı | `npm run check:comments` | Satır başında açılan blok yorumu erken kapanıyorsa: kapanıştan sonra aynı satırda kod, kapanıştan sonraki satır `*` ile sürüyor ya da yorum hiç kapanmıyor (§ 5; yorumlar TypeScript ayrıştırıcısıyla bulunur, `0034` D8). Kendi-testi `npm run check:comments:self`. **Bilinen yanlış pozitifler** (satır başında argüman etiketi `/* adet */ 3,`, satır içi `/* eslint-disable… */ kod`, satır başında `* b` ile süren çarpmanın üstündeki yorum) desenle değil, `scripts/check-doc-comments.mjs`'in `ISTISNALAR` listesine `dosya:satır` olarak yazılır; bayat istisna kapıyı kırmızı yapar |
 | Birim + smoke test | `npm run test` | Vitest + Testing Library |
 | Production build | `npm run build` | Build başarısız olursa |
 
