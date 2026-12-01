@@ -302,12 +302,22 @@ describe('karşılaştırma ekranı', () => {
     })
     dugme.focus()
     let coz: (deger: ShowcaseListingDetail) => void = () => {}
-    vi.mocked(fetchListingDetail).mockImplementation(() => new Promise((c) => (coz = c)))
+    let istendi = false
+    vi.mocked(fetchListingDetail).mockImplementation(
+      () =>
+        new Promise((c) => {
+          istendi = true
+          coz = c
+        }),
+    )
     fireEvent.click(dugme)
 
     expect(screen.getByRole('table')).toBeTruthy()
     expect(screen.queryByTestId('compare-loading')).toBeNull()
     expect(screen.getByRole('link', { name: 'Audi A3' })).toBeTruthy()
+    // `0034` D6 (genişleme) — yeniden okuma bir etkide başlar; yük altında `coz` atanmadan çözülürse boş
+    // işleve gider ve odak hiç taşınmaz (run 46605652511). Önce isteğin gerçekten yapıldığı beklenir.
+    await waitFor(() => expect(istendi).toBe(true))
     await act(async () => coz(BMW))
 
     await waitFor(() => expect(document.activeElement?.getAttribute('href')).toBe(`/tr/cars/${B}`))

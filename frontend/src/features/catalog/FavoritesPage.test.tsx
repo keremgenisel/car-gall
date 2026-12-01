@@ -362,10 +362,19 @@ describe('favoriler ekranı', () => {
 
     // 2) Bu kez çözülür: kart gelir, odak onun model bağlantısına taşınır.
     let coz: (deger: ShowcaseListingDetail) => void = () => {}
-    vi.mocked(fetchListingDetail).mockImplementation(() => new Promise((c) => (coz = c)))
+    let istendi = false
+    vi.mocked(fetchListingDetail).mockImplementation(
+      () =>
+        new Promise((c) => {
+          istendi = true
+          coz = c
+        }),
+    )
     fireEvent.click(
       within(screen.getByTestId('favorites-failed')).getByRole('button', { name: 'Tekrar dene' }),
     )
+    // `0034` D6 (genişleme) — çözücü yeniden okuma başlayınca atanır; önce okumanın başladığı beklenir.
+    await waitFor(() => expect(istendi).toBe(true))
     await act(async () => coz(detay(A, { modelName: 'Audi A3' })))
 
     await waitFor(() =>
