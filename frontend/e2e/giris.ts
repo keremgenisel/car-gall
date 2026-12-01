@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
@@ -56,6 +56,14 @@ export function ikinciAdimSirriniOku(): string | null {
  */
 const OTURUM_DOSYASI = join(tmpdir(), 'cargall-e2e-oturum.json')
 
+/**
+ * `0034` D12 (CLARIFY B3) — paylaşılan oturum tazelenince eski çerez değerleri oturum dosyasından düşer, ama
+ * daha önce kaydedilmiş bir izde durur. Her yazışta değerler bu dosyaya da EKLENİR; CI'ın yapıt maskeleyicisi
+ * (`scripts/e2e-yapit-maskele.mjs`) listeyi buradan okur. Dosya yapıtın dışında, `tmpdir()` altındadır ve
+ * yüklenen klasöre kopyalanmaz.
+ */
+export const CEREZ_BIRIKIMI = join(tmpdir(), 'cargall-e2e-cerez-birikimi.txt')
+
 interface Cerez {
   readonly name: string
   readonly value: string
@@ -69,6 +77,7 @@ interface Cerez {
 
 export function oturumCerezleriniYaz(cerezler: readonly Cerez[]): void {
   writeFileSync(OTURUM_DOSYASI, JSON.stringify(cerezler), 'utf8')
+  appendFileSync(CEREZ_BIRIKIMI, cerezler.map((cerez) => `${cerez.value}\n`).join(''), 'utf8')
 }
 
 export function oturumCerezleriniOku(): Cerez[] | null {

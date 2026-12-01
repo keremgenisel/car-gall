@@ -474,6 +474,26 @@ jobs:
           E2E_MEDIA_PUBLIC_BASE_URL: ${{ env.MEDIA_PUBLIC_BASE_URL }}
         run: npm run test:e2e
 
+      # 0034 D7 + D12 — kırmızı e2e iz, ekran görüntüsü, HTML rapor ve Host günlüğü bırakır. Depo public:
+      # yüklemeden ÖNCE maskelenir ve taranır (değer listesi koşudan, Cookie/Set-Cookie ve TOTP tohumu
+      # yapısal). Tarama kırmızıysa adım düşer ve yükleme YAPILMAZ. Yeşil koşu hiçbir şey yüklemez.
+      - name: E2E yapıtını maskele ve tara (yalnız kırmızıda)
+        id: maskele
+        if: failure()
+        working-directory: frontend
+        run: node scripts/e2e-yapit-maskele.mjs --cikti "$RUNNER_TEMP/e2e-yapit-maskeli" --host-log "$RUNNER_TEMP/host.log"
+
+      # Yol YALNIZ maskelenmiş klasör (CLARIFY B11): özgün test-results/, playwright-report/ ve
+      # host.log yüklenmez. `${{ runner.temp }}` iş akışı motorunda çözülür; `with:` kabuktan geçmez.
+      - name: E2E yapıtını yükle (yalnız kırmızıda, maskelendiyse)
+        if: failure() && steps.maskele.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-kirmizi-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/e2e-yapit-maskeli/
+          retention-days: 7
+          if-no-files-found: error
+
       # `0028` AC-83 — e2e boyunca Host'un yazdığı hiçbir günlük satırı harita anahtarını taşımaz.
       - name: Harita anahtarı Host günlüğünde yok mu?
         if: always()
