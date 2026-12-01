@@ -126,8 +126,13 @@ test('0010a/AC-16: galeride aynı şase numarasına sahip ikinci bir araç kayde
   await expect(page.getByText('Bu şase numarasıyla kayıtlı bir araç zaten var.')).toBeVisible()
 
   // AC-47 — teknik detay sızmaz.
-  await expect(page.locator('body')).not.toContainText('409')
   await expect(page.locator('body')).not.toContainText('vehicle.duplicate_vin')
+  // `0034` D1 — rakam iddiası ölçtüğü bölgeye daraltılır; bölge önce görünür olmalı (boş bölgede negatif iddia
+  // boşuna yeşil geçer). Sayfanın başka testlerden gelen verisi (ör. km "98.409") iddiayı kırmızıya çeviremez.
+  // (CLARIFY B7) `vehicle-form-error` `duplicate_vin` için hiç basılmıyor; bölge formun kartı.
+  const form = page.getByTestId('vehicle-form')
+  await expect(form).toBeVisible()
+  await expect(form).not.toContainText('409')
 })
 
 test('0010a/AC-11: taslak durumundaki ilan vitrin listesinde görünmez', async ({ page }) => {

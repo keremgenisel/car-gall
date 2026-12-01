@@ -197,6 +197,22 @@ sürümle tohuma döndürür. Kapı `Architecture.Tests`'te (`AyarYalitimiKapisi
 Host ve modül testlerinin eşi aynı kapıdadır: ayara yazan test dosyası `finally` içinde
 `ResetSettingsAsync`'i çağırır ya da kendi veritabanını kurar. *(Spec `0030` D15, D17.)*
 
+### Paylaşılan yığında e2e — başka testin verisine dayanma
+
+e2e dosyaları paralel koşar ve yerel yığın koşular arasında birikir; bir testin gördüğü sayfa başka
+testlerin verisini de taşır. Üç kural *(spec `0034` D11)*:
+
+- **Negatif iddia ölçtüğü bölgeye daraltılır** ve bölgenin önce görünür olduğu doğrulanır
+  (`toBeVisible()`). `locator('body')` içinde "409" yok demek, başka bir testin aracının "98.409 km"
+  kilometresiyle kırmızı verir; var olmayan ya da gizli bir bölgede negatif iddia ise boşuna yeşil geçer.
+- **İki istemcili test iki istemcinin yüklenmesini bekler.** `goto` load olayında döner, form verisi
+  bir etkide gelir; çakışmayı ölçen test yarışı kendi kurar (iki sekmede de eski değer görünene kadar
+  bekler), şansa bırakmaz.
+- **Sayfanın ilk sayfasına dayanan test verisini kendi kurar.** "İlk sayfada fiyatı sorulan bir kart
+  var" gibi bir iddia birikmiş veriyle düşer: test ilanını panel ucundan kurar, koşuya özgü bir
+  süzgeçle (ör. `mileageMin=mileageMax`) ona gider ve kartı kendi adresiyle bulur. Beklenen sırayı
+  ayrı bir API okumasından değil sayfanın kendi yanıtından alır (`waitForResponse`).
+
 ### CI kapıları — frontend
 
 Pipeline'da frontend için **lint + build** zorunludur:

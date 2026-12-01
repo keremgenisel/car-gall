@@ -498,6 +498,12 @@ test('0017/AC-31: iki sekmede açılan sayfada ikincinin kaydı uyarı verir ve 
   await page.goto(`/admin/content/${id}`)
   await ikinci.goto(`/admin/content/${id}`)
 
+  // `0034` D2 — `goto` load olayında döner; form verisi bir etkide çekilir. İkinci sekmenin GET'i ilk
+  // kayıttan SONRA yanıtlanırsa sekme güncel sürümü alır ve çakışma hiç kurulmaz. Yarışı test kurar: iki
+  // sekme de eski başlığı gösterene kadar beklenir.
+  await expect(page.locator('#content-tr-title')).toHaveValue('İlk')
+  await expect(ikinci.locator('#content-tr-title')).toHaveValue('İlk')
+
   await page.locator('#content-tr-title').fill('Garanti')
   await page.getByTestId('content-save').click()
   await expect(page.getByTestId('content-saved')).toBeVisible()

@@ -329,7 +329,10 @@ test('0010a/AC-47: liste hatası tekrar dene sunar ve teknik detay sızdırmaz',
   await expect(hata).toContainText('Tekrar dene')
   await expect(page.locator('body')).not.toContainText('trace-kanit')
   await expect(page.locator('body')).not.toContainText('vehicle.exploded')
-  await expect(page.locator('body')).not.toContainText('500')
+  // `0034` D1 — rakam iddiası ölçtüğü bölgeye daraltılır; bölge önce görünür olmalı (boş bölgede negatif iddia
+  // boşuna yeşil geçer). Sayfanın başka testlerden gelen verisi (ör. km "98.409") iddiayı kırmızıya çeviremez.
+  await expect(hata).toBeVisible()
+  await expect(hata).not.toContainText('500')
 
   await kanit(page, hata, '0010a-ac47.png')
 })
