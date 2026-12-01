@@ -276,13 +276,20 @@ test('0021/AC-5: vitrin tam adı üç dilde gösterir', async ({ page }) => {
   await kanit(page, mercedes, '0021-ac5-d.png')
 })
 
-/** Süzülmüş vitrin sayfasında en az bir kart var ve her kartın model adı markanın adıyla başlıyor. */
+/**
+ * Süzülmüş vitrin sayfasında en az bir kart var ve her kartın model adı markanın adıyla başlıyor. Sonuç
+ * BEKLENEREK ölçülür (`toPass`): kartlar adlar çözülmeden boş metinle basılabiliyor (ölçüldü: `/en/`'de 24 kart
+ * önce boş geldi); tek seferlik okuma bu yüzden yanlış kırmızı verirdi.
+ */
 async function herKartMarkanin(page: Page, markaOneki: string): Promise<void> {
   const modeller = page.locator('.listing-card__model')
-  await expect(modeller.first()).toBeVisible()
-  for (const ad of await modeller.allInnerTexts()) {
-    expect(ad.startsWith(markaOneki), ad).toBe(true)
-  }
+  await expect(async () => {
+    const adlar = await modeller.allInnerTexts()
+    expect(adlar.length).toBeGreaterThan(0)
+    for (const ad of adlar) {
+      expect(ad.startsWith(markaOneki), ad).toBe(true)
+    }
+  }).toPass({ timeout: 10_000 })
 }
 
 // ----- Marka yönetimi -----
