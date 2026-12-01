@@ -27,6 +27,12 @@ internal static class IdentityErrors
     internal const string BranchNotFound = "identity.branch_not_found";
     internal const string LocaleNotEnabled = "identity.locale_not_enabled";
     internal const string StaffNotFound = "identity.staff_not_found";
+
+    /// <summary>
+    /// `0035` **D6** — tanınmayan rol kodu (`field: role`, `422`). Önceden <see cref="StaffNotFound"/> kılığında
+    /// `404` dönüyordu; o kod yalnız gerçekten bulunamayan personel içindir (kodun anlamı değişmez, § 5).
+    /// </summary>
+    internal const string InvalidRole = "identity.invalid_role";
     internal const string AlreadyDeactivated = "identity.already_deactivated";
     internal const string EmptyDisplayName = "identity.empty_display_name";
 

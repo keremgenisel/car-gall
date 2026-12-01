@@ -35,6 +35,13 @@ internal sealed class UpdateVehicleMediaCommand(
     {
         ArgumentNullException.ThrowIfNull(mediaAssetIds);
 
+        // `0035` D4 — yinelenen kimlik bellek içi bir gövde hatasıdır: araç ve varlıklar okunmadan önce, agregatın
+        // kendi kuralıyla. Sıra: yinelenen → araç (`404`) → varlık araması → logo türü → yazma.
+        if (Vehicle.HasDuplicateMedia(mediaAssetIds))
+        {
+            return Result.Failure(new Error(Vehicle.DuplicateMediaAsset));
+        }
+
         Vehicle? vehicle = await context.Vehicles
             .FirstOrDefaultAsync(value => value.Id == new VehicleId(vehicleId), cancellationToken);
 

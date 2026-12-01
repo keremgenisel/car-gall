@@ -295,6 +295,31 @@ internal sealed class VehicleWriteRules(
     internal static Error LocalizedError(string code, string field, string locale) =>
         new(code, new Dictionary<string, string>(StringComparer.Ordinal) { ["field"] = field, ["locale"] = locale });
 
+    /// <summary>
+    /// `0035` **D2** — <see cref="Vehicle.ValidateCoreValues"/>'in hatasının alanı. Agregatın hatası alan adı
+    /// taşımaz (`Domain` panelin alan adlarını bilmez); eşleme düzenleme ve kayıt komutlarının TEK ortak yeridir.
+    /// </summary>
+    internal static Error CoreFailure(Error error) =>
+        Error.With(error.Code, "field", error.Code == Vehicle.NegativeMileage ? VehicleFieldNames.Mileage : VehicleFieldNames.ModelYear);
+
+    /// <summary>
+    /// `0035` **D1-b,c** — boş şube ve boş model kimliği BELLEK İÇİ, araç ve referanslar okunmadan önce (önce şube,
+    /// sonra model; R9). Kodlar bugünküyle aynı. <see cref="ValidateBranchAsync"/> kendi boş şube denetimini savunma
+    /// olarak tutar; boş model kimliği bugün de sonra da yalnız burada erken yakalanır, geç yolda veritabanına
+    /// sorulur (<see cref="ValidateReferencesAsync"/>, değişmedi).
+    /// </summary>
+    internal static Result ValidateIds(Guid branchId, Guid vehicleModelId)
+    {
+        if (branchId == Guid.Empty)
+        {
+            return Failure(VehicleErrors.BranchRequired, VehicleFieldNames.BranchId);
+        }
+
+        return vehicleModelId == Guid.Empty
+            ? Failure(VehicleErrors.ReferenceNotFound, VehicleFieldNames.VehicleModelId)
+            : Result.Success();
+    }
+
     internal static Result Failure(string code, string field) =>
         Result.Failure(Error.With(code, "field", field));
 

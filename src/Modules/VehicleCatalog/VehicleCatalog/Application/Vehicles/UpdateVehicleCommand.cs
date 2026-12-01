@@ -60,6 +60,13 @@ internal sealed record OptionalFieldInput(
 /// DEĞİŞTİRME, opsiyonel alanlar BİRLEŞTİRME. Üçüncüsü F1'in gereği: kapalı alan formda
 /// görünmez (R7), istekte taşınmaz ve "gelmeyen = silindi" demek kapatmayı silmeye
 /// çevirirdi (AC-17).</para>
+///
+/// <para><b>Hata sırası (`0035` D1, `docs/conventions.md` § 5):</b> (1) gövdenin yalnız kendisine bakarak
+/// verilebilen hatalar, (2) aracın varlığı (`404`), (3) hedefe ya da veritabanına bağlı hatalar. Yanıt tek hata
+/// taşır; birden çok bellek içi hatada dönen şu sırayla belirlenir (R9): renk → tip kodu biçimi (kasa, yakıt,
+/// vites, çekiş, donanım) → fiyat → ilan başlığı → ilan açıklaması → eksik km → eksik yıl → eksi km → yıl aralığı
+/// → boş şube → boş model → opsiyonel değerler (gövdedeki sırayla; girdi içinde defter → biçim → ayrıştırma →
+/// metin kuralı). Aşama 3: şase değişmezliği → referanslar → şube → opsiyonel alanın kapalılığı.</para>
 /// </summary>
 internal sealed class UpdateVehicleCommand(
     VehicleCatalogDbContext context,
@@ -130,6 +137,32 @@ internal sealed class UpdateVehicleCommand(
             return VehicleWriteRules.Failure(VehicleErrors.CoreFieldMissing, VehicleFieldNames.ModelYear);
         }
 
+        // `0035` D2 — yıl/km kuralı agregatın kendisinden, araç okunmadan (önce km, sonra yıl; R9).
+        Result coreValues = Vehicle.ValidateCoreValues(request.ModelYear.Value, request.MileageKilometers.Value);
+
+        if (coreValues.IsFailure)
+        {
+            return Result.Failure(VehicleWriteRules.CoreFailure(coreValues.Error));
+        }
+
+        // `0035` D1-b,c — boş şube, sonra boş model.
+        Result ids = VehicleWriteRules.ValidateIds(request.BranchId, request.VehicleModelId);
+
+        if (ids.IsFailure)
+        {
+            return ids;
+        }
+
+        // `0035` D1-d — opsiyonel değerlerin bellek içi geçişi: gövdedeki sırayla, girdi başına defter → biçim →
+        // ayrıştırma → metin kuralı. Kapalılık (alan ayarı okunur) aşama 3'te.
+        Result<IReadOnlyList<(string FieldKey, OptionalFieldValue? Value)>> optional =
+            ResolveOptionalValues(request.OptionalValues);
+
+        if (optional.IsFailure)
+        {
+            return Result.Failure(optional.Error);
+        }
+
         // --- VARLIK ---
         Vehicle? vehicle = await context.Vehicles
             .Include(item => item.OptionalFieldValues)
@@ -179,12 +212,11 @@ internal sealed class UpdateVehicleCommand(
             return branch;
         }
 
-        Result<IReadOnlyList<(string FieldKey, OptionalFieldValue? Value)>> optional =
-            await ResolveOptionalValuesAsync(request.OptionalValues, cancellationToken);
+        Result open = await EnsureOptionalFieldsOpenAsync(optional.Value, cancellationToken);
 
-        if (optional.IsFailure)
+        if (open.IsFailure)
         {
-            return Result.Failure(optional.Error);
+            return open;
         }
 
         // --- YAZMA ---
@@ -199,11 +231,7 @@ internal sealed class UpdateVehicleCommand(
 
         if (core.IsFailure)
         {
-            return VehicleWriteRules.Failure(core.Error.Code, core.Error.Code switch
-            {
-                Vehicle.NegativeMileage => VehicleFieldNames.Mileage,
-                _ => VehicleFieldNames.ModelYear,
-            });
+            return Result.Failure(VehicleWriteRules.CoreFailure(core.Error));
         }
 
         // R5/AC-6 — fiyat DEĞİŞTİYSE geçmişe yazılır. Değişmemiş fiyatı geçmişe yazmak,
@@ -270,25 +298,14 @@ internal sealed class UpdateVehicleCommand(
     }
 
     /// <summary>
-    /// Opsiyonel değerleri çözer: alan DEFTERDE mi (AC-9), AÇIK mı (**D27**) ve değer
-    /// beyan edilen tipe uyuyor mu (AC-11, AC-12).
-    ///
-    /// <para><b>Kapalı alana gelen değer REDDEDİLİR, sessizce yutulmaz.</b> Formun o alanı
-    /// göstermesi imkânsız (R7); isteği ancak bayat bir sekme ya da elle kurulmuş bir
-    /// çağrı taşır. Sessizce atmak bu depoda tekrar eden hata.</para>
+    /// Opsiyonel değerlerin BELLEK İÇİ geçişi: alan DEFTERDE mi (AC-9) ve değer beyan edilen tipe uyuyor mu
+    /// (AC-11, AC-12). `0035` **D1-d** · R9 — gövdedeki dizi sırasıyla; ilk bozuk girdinin hatası döner. Girdi
+    /// içinde sıra: defter → biçim (harita/tip) → ayrıştırma → metin kuralı. Veritabanına gitmez; kapalılık
+    /// <see cref="EnsureOptionalFieldsOpenAsync"/>'te, araç okunduktan sonra.
     /// </summary>
-    private async Task<Result<IReadOnlyList<(string FieldKey, OptionalFieldValue? Value)>>>
-        ResolveOptionalValuesAsync(IReadOnlyList<OptionalFieldInput> inputs, CancellationToken cancellationToken)
+    private Result<IReadOnlyList<(string FieldKey, OptionalFieldValue? Value)>> ResolveOptionalValues(
+        IReadOnlyList<OptionalFieldInput> inputs)
     {
-        if (inputs.Count == 0)
-        {
-            return Result.Success<IReadOnlyList<(string, OptionalFieldValue?)>>([]);
-        }
-
-        Dictionary<string, FieldFormState> settings = await context.VehicleFieldSettings
-            .AsNoTracking()
-            .ToDictionaryAsync(setting => setting.FieldKey, setting => setting.FormState, cancellationToken);
-
         List<(string FieldKey, OptionalFieldValue? Value)> resolved = [];
 
         foreach (OptionalFieldInput input in inputs)
@@ -297,12 +314,6 @@ internal sealed class UpdateVehicleCommand(
             {
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
                     Error.With(VehicleErrors.FieldNotDeclared, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
-            }
-
-            if (!settings.TryGetValue(input.FieldKey, out FieldFormState state) || state is FieldFormState.Closed)
-            {
-                return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
-                    Error.With(VehicleErrors.FieldClosed, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
             }
 
             if (definition.Kind is FieldValueKind.PartMap)
@@ -333,6 +344,38 @@ internal sealed class UpdateVehicleCommand(
         }
 
         return Result.Success<IReadOnlyList<(string, OptionalFieldValue?)>>(resolved);
+    }
+
+    /// <summary>
+    /// Opsiyonel alanların AÇIK olduğu (**D27**): alan ayarı okunur. `0035` **D1** — aşama 3, araç okunduktan
+    /// sonra; değerler bellek içi geçişten geçmiştir. Kapalı alan + bozuk değer bozuk değerin kodunu alır.
+    ///
+    /// <para><b>Kapalı alana gelen değer REDDEDİLİR, sessizce yutulmaz.</b> Formun o alanı
+    /// göstermesi imkânsız (R7); isteği ancak bayat bir sekme ya da elle kurulmuş bir
+    /// çağrı taşır. Sessizce atmak bu depoda tekrar eden hata.</para>
+    /// </summary>
+    private async Task<Result> EnsureOptionalFieldsOpenAsync(
+        IReadOnlyList<(string FieldKey, OptionalFieldValue? Value)> resolved,
+        CancellationToken cancellationToken)
+    {
+        if (resolved.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        Dictionary<string, FieldFormState> settings = await context.VehicleFieldSettings
+            .AsNoTracking()
+            .ToDictionaryAsync(setting => setting.FieldKey, setting => setting.FormState, cancellationToken);
+
+        foreach ((string fieldKey, _) in resolved)
+        {
+            if (!settings.TryGetValue(fieldKey, out FieldFormState state) || state is FieldFormState.Closed)
+            {
+                return Result.Failure(Error.With(VehicleErrors.FieldClosed, "field", TextRule.KeyOr(fieldKey, "optionalValues")));
+            }
+        }
+
+        return Result.Success();
     }
 
     /// <summary>
