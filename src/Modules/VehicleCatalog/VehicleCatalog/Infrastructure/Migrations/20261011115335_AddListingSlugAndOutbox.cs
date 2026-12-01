@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace CarGallery.Modules.VehicleCatalog.Infrastructure.Migrations
 {
-    /// <inheritdoc />
     /// <summary>
     /// `0012b` **D13**/**D14** — ilan adresi yazma modeline taşınıyor ve modül outbox'ını
     /// kazanıyor. Migration YALNIZ `vehicle_catalog` şemasına dokunuyor (C9).

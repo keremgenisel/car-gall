@@ -4,7 +4,6 @@
 
 namespace CarGallery.Modules.VehicleCatalog.Infrastructure.Migrations
 {
-    /// <inheritdoc />
     /// <summary>
     /// **Bilerek BOŞ.** `price_changes.id` istemcide üretiliyor (`Guid.CreateVersion7`) ve
     /// bu yalnız model meta verisidir — DDL karşılığı yok.
