@@ -43,7 +43,7 @@ public sealed class KarsilastirmaAlanAyariTests(ShowcaseDatabase database)
                 Alan,
                 OptionalFieldValue.OfLocalizedText(LocalizedText.From([new(Locale.Create("tr").Value, "Takas kabul edilir")])));
             Listing ilan = Listing.CreateDraft(arac.Id, showcaseSortWeight: 0);
-            ListingSlug adres = ListingSlug.Create("Toyota Corolla", arac.ModelYear, ilan.Id).Value;
+            ListingSlug adres = TestIlanAdresi.Olustur(arac.ModelYear, ilan.Id).Value;
             ilan.Publish(adres, new FixedClock(Simdi));
 
             await YansitAsync(database, arac, ilan);

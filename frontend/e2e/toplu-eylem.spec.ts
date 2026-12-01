@@ -153,7 +153,12 @@ test('0012c/AC-38: kısmi başarı — geçerli satır uygulanır, geçersiz sat
   // Uygulanamayan araç ADIYLA görünüyor ve hiçbir teknik detay sızmıyor (AC-39).
   await expect(page.getByTestId('vehicle-bulk-failure')).toHaveCount(1)
   await expect(page.locator('body')).not.toContainText('listing.invalid_status_transition')
-  await expect(page.locator('body')).not.toContainText('409')
+  // `0034` D1 — rakam iddiası ölçtüğü bölgeye daraltılır; bölge önce görünür olmalı (boş bölgede negatif iddia
+  // boşuna yeşil geçer). Sayfanın başka testlerden gelen verisi (ör. km "98.409") iddiayı kırmızıya çeviremez.
+  await expect(kutu).toBeVisible()
+  await expect(page.getByTestId('vehicle-bulk-failure')).toBeVisible()
+  await expect(kutu).not.toContainText('409')
+  await expect(page.getByTestId('vehicle-bulk-failure')).not.toContainText('409')
 })
 
 test('0012c/AC-32: öne çıkarılan araç listede rozetle ayırt edilir', async ({ page }) => {

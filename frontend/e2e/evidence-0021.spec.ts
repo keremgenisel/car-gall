@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { YONETICI_PAROLA } from './global-setup'
 import { yoneticiOlarakGirAsync } from './giris'
+import { pngUret } from './gorsel'
 import { kanit } from './kanit'
 
 /**
@@ -15,9 +16,9 @@ import { kanit } from './kanit'
  * istisna Toyota'nın Arapça adı (AC-31), test sonunda geri yazılır. Tohumun "ana sayfada göster"
  * işaretli markaları Honda, Renault ve Toyota'dır.
  *
- * <b>Yayın.</b> Yeni ilanın yayına alınması hazır bir fotoğraf ister; tohum bayrağı açıkken
- * tohumun görsel varlıkları `Media`'da hazır sayılır ve yeni araca bağlanabilir — dosya
- * yüklemeden yayın (`SeedAwareMediaAssetQueries`).
+ * <b>Yayın.</b> Yeni ilanın yayına alınması hazır bir fotoğraf ister; test kendi görselini yükler
+ * ve hazır olmasını bekler (`0034` D4: tohumun görselini ödünç almak tohumu yönetim listesinin ilk
+ * sayfasında aramayı gerektiriyordu).
  *
  * <b>Yetkisiz rol, boş, hata, yükleniyor</b> hâlleri gerçek veriyle kurulamadığından yanıt
  * araya girilerek kurulur; <b>Arapça panel</b> panel belgesinin `<html lang dir>`'i araya
@@ -113,7 +114,12 @@ function benzersizSase(onek: string) {
   return `${onek}${Date.now()}${Math.random().toString(36).slice(2, 6)}`.slice(0, 32)
 }
 
-async function aracEkle(api: APIRequestContext, modelId: string, onek: string): Promise<string> {
+async function aracEkle(
+  api: APIRequestContext,
+  modelId: string,
+  onek: string,
+  kilometre = 30_000,
+): Promise<string> {
   const yanit = await api.post('/api/admin/vehicles', {
     data: {
       branchId: '00000000-0000-7000-8000-00000000b001',
@@ -125,7 +131,7 @@ async function aracEkle(api: APIRequestContext, modelId: string, onek: string): 
       trimLevel: 'comfort',
       color: { tr: 'Beyaz' },
       modelYear: 2021,
-      mileageKilometers: 30_000,
+      mileageKilometers: kilometre,
       priceAmount: 900_000,
       priceOnRequest: false,
       vin: benzersizSase(onek),
@@ -135,57 +141,52 @@ async function aracEkle(api: APIRequestContext, modelId: string, onek: string): 
   return ((await yanit.json()) as { vehicleId: string }).vehicleId
 }
 
-/** Tohumun hazır bir görselini yeni araca bağlar ve ilanı yayına alır; adresini döner. */
-async function yayinla(api: APIRequestContext, aracId: string): Promise<string> {
-  const liste = (await (
-    await api.get('/api/admin/vehicles?locale=tr&page=1&pageSize=100&sort=recently-added')
-  ).json()) as { items: { vehicleId: string; vin: string }[] }
-  const tohum =
-    liste.items.find((item) => item.vin.startsWith('SEED')) ??
-    (
-      (await (
-        await api.get('/api/admin/vehicles?locale=tr&page=1&pageSize=100&sort=last-updated')
-      ).json()) as { items: { vehicleId: string; vin: string }[] }
-    ).items.find((item) => item.vin.startsWith('SEED'))
-  expect(tohum, 'tohum aracı').toBeTruthy()
-  const medya = (await (await api.get(`/api/admin/vehicles/${tohum!.vehicleId}/media`)).json()) as {
-    items: { mediaAssetId: string; status: string }[]
-  }
-  const hazir = medya.items.find((item) => item.status === 'ready')
-  expect(hazir, 'hazır tohum görseli').toBeTruthy()
-
+/**
+ * Yeni araca KENDİ görselini yükler ve ilanı yayına alır; adresini döner. `0034` D4 (genişleme): önceki hâli bir
+ * tohum aracının görselini ödünç alıyordu ve tohumu yönetim listesinin ilk 100'ünde arıyordu; birikmiş veride
+ * tohum oradan düşüyordu ("tohum aracı", kirli yığında ölçüldü).
+ */
+async function yayinla(api: APIRequestContext, aracId: string, kilometre: number): Promise<string> {
+  const yukle = await api.post('/api/admin/media/assets', {
+    multipart: { file: { name: 'arac.png', mimeType: 'image/png', buffer: pngUret() } },
+  })
+  expect(yukle.status()).toBe(202)
+  const { id } = (await yukle.json()) as { id: string }
+  await expect(async () => {
+    const varlik = (await (await api.get(`/api/admin/media/assets/${id}`)).json()) as {
+      status: number
+    }
+    expect(varlik.status).toBe(3)
+  }).toPass({ timeout: 60_000 })
   expect(
     (
-      await api.put(`/api/admin/vehicles/${aracId}/media`, {
-        data: { mediaAssetIds: [hazir!.mediaAssetId] },
-      })
+      await api.put(`/api/admin/vehicles/${aracId}/media`, { data: { mediaAssetIds: [id] } })
     ).status(),
   ).toBe(204)
   expect((await api.post(`/api/admin/vehicles/${aracId}/publish`)).status()).toBe(204)
 
+  // `0034` D4 (genişleme) — kendi ilanının adresi: koşuya özgü km ile süzülür. Fiat'ın ilk 24'ündeki ilk ilan
+  // başka bir testin (öne çıkarılmış) Fiat'ı olabilirdi.
   const vitrin = (await (
-    await api.get('/api/catalog/showcase-listings?brand=fiat&locale=tr&pageSize=24')
+    await api.get(
+      `/api/catalog/showcase-listings?brand=fiat&locale=tr&mileageMin=${kilometre}&mileageMax=${kilometre}`,
+    )
   ).json()) as {
     items: { slug: string }[]
   }
-  return vitrin.items[0]?.slug ?? ''
+  expect(vitrin.items).toHaveLength(1)
+  return vitrin.items[0]!.slug
 }
 
-/** Fiat markası, Egea modeli ve yayında bir Fiat Egea ilanı (yoksa kurar). */
+/** Fiat markası, Egea modeli ve bu koşunun yayındaki Fiat Egea ilanı; ilanın adresini döner. */
 async function fiatEgea(api: APIRequestContext): Promise<string> {
   const fiat = await marka(api, 'Fiat')
   await markaDurumu(api, 'Fiat', true)
   const egea = await model(api, fiat.id, 'Egea')
-  const var_ = (await (
-    await api.get('/api/catalog/showcase-listings?brand=fiat&locale=tr')
-  ).json()) as {
-    items: { slug: string }[]
-  }
-  if (var_.items.length > 0) {
-    return var_.items[0]!.slug
-  }
-
-  return yayinla(api, await aracEkle(api, egea.id, 'FIATEGEA'))
+  // `0034` D4 (genişleme) — her koşu KENDİ ilanını kurar; vitrindeki "ilk Fiat" başka bir modelin (ya da başka
+  // bir testin öne çıkardığı) ilanı olabilirdi.
+  const kilometre = 300_001 + Math.floor(Math.random() * 600_000)
+  return yayinla(api, await aracEkle(api, egea.id, 'FIATEGEA', kilometre), kilometre)
 }
 
 async function arapcaPanel(page: Page) {
@@ -235,13 +236,25 @@ test.afterEach(async ({ page }, testInfo) => {
 // ----- Kurulum güncellemesi -----
 
 test('0021/AC-5: vitrin tam adı üç dilde gösterir', async ({ page }) => {
+  // `0034` D4 (genişleme) — İLK kart değil: süzülmüş sayfanın HER kartı o markanın, ve en az bir kartta
+  // modelin o dildeki tam adı. Öne çıkarılmış başka bir BMW modeli ilk kartı değiştirebilirdi.
   await page.goto('/tr/cars?brand=bmw')
-  await expect(page.locator('.listing-card__model').first()).toHaveText('BMW 3 Serisi')
-  await kanit(page, page.getByTestId('listing-card').first(), '0021-ac5-a.png')
+  await herKartMarkanin(page, 'BMW ')
+  const bmwTr = page
+    .getByTestId('listing-card')
+    .filter({ has: page.locator('.listing-card__model', { hasText: /^BMW 3 Serisi$/ }) })
+    .first()
+  await expect(bmwTr).toBeVisible()
+  await kanit(page, bmwTr, '0021-ac5-a.png')
 
   await page.goto('/en/cars?brand=bmw')
-  await expect(page.locator('.listing-card__model').first()).toHaveText('BMW 3 Series')
-  await kanit(page, page.getByTestId('listing-card').first(), '0021-ac5-b.png')
+  await herKartMarkanin(page, 'BMW ')
+  const bmwEn = page
+    .getByTestId('listing-card')
+    .filter({ has: page.locator('.listing-card__model', { hasText: /^BMW 3 Series$/ }) })
+    .first()
+  await expect(bmwEn).toBeVisible()
+  await kanit(page, bmwEn, '0021-ac5-b.png')
 
   await page.goto('/ar/cars?brand=toyota')
   await expect(
@@ -254,9 +267,30 @@ test('0021/AC-5: vitrin tam adı üç dilde gösterir', async ({ page }) => {
   )
 
   await page.goto('/ar/cars?brand=mercedes-benz')
-  await expect(page.locator('.listing-card__model').first()).toHaveText('مرسيدس بنز الفئة C')
-  await kanit(page, page.getByTestId('listing-card').first(), '0021-ac5-d.png')
+  await herKartMarkanin(page, 'مرسيدس بنز ')
+  const mercedes = page
+    .getByTestId('listing-card')
+    .filter({ has: page.locator('.listing-card__model', { hasText: /^مرسيدس بنز الفئة C$/ }) })
+    .first()
+  await expect(mercedes).toBeVisible()
+  await kanit(page, mercedes, '0021-ac5-d.png')
 })
+
+/**
+ * Süzülmüş vitrin sayfasında en az bir kart var ve her kartın model adı markanın adıyla başlıyor. Sonuç
+ * BEKLENEREK ölçülür (`toPass`): kartlar adlar çözülmeden boş metinle basılabiliyor (ölçüldü: `/en/`'de 24 kart
+ * önce boş geldi); tek seferlik okuma bu yüzden yanlış kırmızı verirdi.
+ */
+async function herKartMarkanin(page: Page, markaOneki: string): Promise<void> {
+  const modeller = page.locator('.listing-card__model')
+  await expect(async () => {
+    const adlar = await modeller.allInnerTexts()
+    expect(adlar.length).toBeGreaterThan(0)
+    for (const ad of adlar) {
+      expect(ad.startsWith(markaOneki), ad).toBe(true)
+    }
+  }).toPass({ timeout: 10_000 })
+}
 
 // ----- Marka yönetimi -----
 
@@ -349,6 +383,10 @@ test('0021/AC-13, AC-30, AC-31, AC-32: Fiat Egea; Arapça ad vitrinde, Türkçe 
   const api = page.request
   const adres = await fiatEgea(api)
   expect(adres).toMatch(/^fiat-egea-2021-/)
+  // `0034` D4 (genişleme) — marka süzgecinde İLK kart değil, bu koşunun kendi ilanının kartı.
+  const kendiKart = page
+    .getByTestId('listing-card')
+    .filter({ has: page.locator(`a[href*="/${adres}"]`) })
 
   await markaAdlari(api, 'Fiat', {})
   await page.goto(`/tr/cars/${adres}`)
@@ -356,8 +394,8 @@ test('0021/AC-13, AC-30, AC-31, AC-32: Fiat Egea; Arapça ad vitrinde, Türkçe 
   await kanit(page, page.getByRole('heading', { level: 1 }), '0021-ac32.png')
 
   await page.goto('/en/cars?brand=fiat')
-  await expect(page.locator('.listing-card__model').first()).toHaveText('Fiat Egea')
-  await kanit(page, page.getByTestId('listing-card').first(), '0021-ac30.png')
+  await expect(kendiKart.locator('.listing-card__model')).toHaveText('Fiat Egea')
+  await kanit(page, kendiKart, '0021-ac30.png')
 
   const fiat = await marka(api, 'Fiat')
   await page.goto(`/admin/brands/${fiat.id}`)
@@ -367,17 +405,17 @@ test('0021/AC-13, AC-30, AC-31, AC-32: Fiat Egea; Arapça ad vitrinde, Türkçe 
   await kanit(page, page.getByTestId('brand-form'), '0021-ac13-a.png')
 
   await page.goto('/ar/cars?brand=fiat')
-  await expect(page.locator('.listing-card__model').first()).toHaveText('فيات Egea')
-  await kanit(page, page.getByTestId('listing-card').first(), '0021-ac13-b.png')
+  await expect(kendiKart.locator('.listing-card__model')).toHaveText('فيات Egea')
+  await kanit(page, kendiKart, '0021-ac13-b.png')
   await page.goto('/tr/cars?brand=fiat')
-  await expect(page.locator('.listing-card__model').first()).toHaveText('Fiat Egea')
-  await kanit(page, page.getByTestId('listing-card').first(), '0021-ac13-c.png')
+  await expect(kendiKart.locator('.listing-card__model')).toHaveText('Fiat Egea')
+  await kanit(page, kendiKart, '0021-ac13-c.png')
 
   // AC-31 — görünen ad değişince vitrin yeni adı gösterir.
   await markaAdlari(api, 'Fiat', { ar: 'فيات الإيطالية' })
   await page.goto('/ar/cars?brand=fiat')
-  await expect(page.locator('.listing-card__model').first()).toHaveText('فيات الإيطالية Egea')
-  await kanit(page, page.getByTestId('listing-card').first(), '0021-ac31.png')
+  await expect(kendiKart.locator('.listing-card__model')).toHaveText('فيات الإيطالية Egea')
+  await kanit(page, kendiKart, '0021-ac31.png')
   await markaAdlari(api, 'Fiat', { ar: 'فيات' })
 })
 

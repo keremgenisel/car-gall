@@ -504,7 +504,7 @@ public sealed class ParcaHaritasiTests(ShowcaseDatabase database)
         if (yayinla)
         {
             arac.AttachMediaAsset(medya.Ekle(MediaProcessingStatus.Ready));
-            Assert.True(ilan.Publish(ListingSlug.Create("Toyota Corolla", arac.ModelYear, ilan.Id).Value, new FixedClock(Kayit)).IsSuccess);
+            Assert.True(ilan.Publish(TestIlanAdresi.Olustur(arac.ModelYear, ilan.Id).Value, new FixedClock(Kayit)).IsSuccess);
             await context.SaveChangesAsync();
         }
 

@@ -34,8 +34,11 @@ internal sealed class SayanSubeSorgusu : IBranchQueries
     }
 }
 
-/// <summary>Kanonik model adı okumasını sayar (**AC-34**).</summary>
-internal sealed class SayanModelAdCozucu(string kanonikAd = "Toyota Corolla") : IVehicleModelNameResolver
+/// <summary>
+/// Kanonik model adı okumasını sayar (**AC-34**). `0034` D5: varsayılan ad, sarmaladığı
+/// <see cref="FakeModelNameResolver"/> gibi örnek başına benzersizdir.
+/// </summary>
+internal sealed class SayanModelAdCozucu(string? kanonikAd = null) : IVehicleModelNameResolver
 {
     private readonly FakeModelNameResolver ic = new(kanonikAd);
 

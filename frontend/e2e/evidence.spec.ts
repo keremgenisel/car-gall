@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { kanit, kanitSayfa } from './kanit'
+import { kendiIlaniAsync, kendiKartiAsync } from './kendiIlan'
 
 // Yalnız `--project=masaustu` ile çağrılır; iki profilde koşmak aynı dosyaları üzerine yazardı.
 
 test('0001/AC-2: rezerve rozeti', async ({ page }) => {
-  await page.goto('/tr/cars')
-  const rezerveKart = page.getByTestId('listing-card').filter({ hasText: 'Rezerve' }).first()
+  const ilan = await kendiIlaniAsync(page, { rezerve: true })
+  const rezerveKart = await kendiKartiAsync(page, ilan)
   await expect(rezerveKart).toBeVisible()
+  await expect(rezerveKart).toContainText('Rezerve')
   await kanit(page, rezerveKart, '0001-ac2.png')
 })
 
@@ -43,9 +45,10 @@ test('0001/AC-20: kart alanları ve sayı biçimlendirmesi — üç locale', asy
 })
 
 test('0001/AC-21: fiyat sorunuz', async ({ page }) => {
-  await page.goto('/tr/cars')
-  const kart = page.getByTestId('listing-card').filter({ hasText: 'Fiyat sorunuz' }).first()
+  const ilan = await kendiIlaniAsync(page, { fiyatSorunuz: true })
+  const kart = await kendiKartiAsync(page, ilan)
   await expect(kart).toBeVisible()
+  await expect(kart).toContainText('Fiyat sorunuz')
   await kanit(page, kart, '0001-ac21.png')
 })
 

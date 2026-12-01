@@ -368,10 +368,6 @@ public sealed partial class BildirimSinirTests
             .Order(StringComparer.Ordinal)];
     }
 
-    /// <summary>
-    /// `Notifications`'ın tükettiği sorguların GERÇEKLEŞTİRİMLERİ — `0018` AC-83 ile arayüz
-    /// listesi de koddan türetilir (<see cref="ConsumedInterfaces"/>).
-    /// </summary>
     [Fact(DisplayName = "0026/AC-76: Görünen adı ve logo kimliğini döndüren ayrı arayüzün gerçeklemesi tüketilen sorgu gerçeklemeleri kapısında yer alır (`0018` AC-83).")]
     public void Kapsar_MarkaOkumasininGerceklemesi()
     {
@@ -383,6 +379,10 @@ public sealed partial class BildirimSinirTests
         Assert.True(ImplementationDeclaration(File.ReadAllText(gercekleme), "IGalleryDisplayNameQueries"));
     }
 
+    /// <summary>
+    /// `Notifications`'ın tükettiği sorguların GERÇEKLEŞTİRİMLERİ — `0018` AC-83 ile arayüz
+    /// listesi de koddan türetilir (<see cref="ConsumedInterfaces"/>).
+    /// </summary>
     private static IEnumerable<string> ConsumedQueryImplementations()
     {
         IReadOnlyList<string> interfaces = ConsumedInterfaces();

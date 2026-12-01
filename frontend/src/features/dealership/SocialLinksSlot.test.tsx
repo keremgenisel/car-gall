@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LocaleProvider } from '../../app/LocaleProvider'
 import type { PublicSocialLink } from '../../shared/api/types'
@@ -173,15 +173,19 @@ describe('0024 — altlığın "Bizi takip edin" bloğu', () => {
 
   it('0024/AC-70: Parça gelene kadar blok yoktur (yer ayrılmaz, altlık ilk ekranın altında); gelince bağlantılar son hâlleriyle bir kez basılır', async () => {
     let coz: (render: typeof socialIconLinks) => void = () => {}
+    let istendi = false
     const { container } = ekran(
       hazir(UC),
       () =>
         new Promise((resolve) => {
+          istendi = true
           coz = resolve
         }),
     )
 
     expect(container.innerHTML).toBe('')
+    // `0034` D6 (genişleme) — çözücü parça istenince atanır; önce isteğin yapıldığı beklenir.
+    await waitFor(() => expect(istendi).toBe(true))
 
     await act(async () => {
       coz(socialIconLinks)

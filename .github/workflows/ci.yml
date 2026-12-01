@@ -101,7 +101,11 @@ jobs:
     name: Backend — build, xUnit, mimari testler, migration şema kontrolü
     runs-on: ubuntu-latest
     steps:
+      # 0034 D9 — yorum kapısı geçmişi okur: AC-37/AC-38 geçmiş sürümleri (`git show`), (B) PR'ın
+      # tabanını. Sığ klonda ikisi de KIRMIZI verir (sessiz atlama yok).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -124,6 +128,24 @@ jobs:
         run: >-
           dotnet test --no-build --configuration Release --logger "trx;LogFileName=test-results.trx"
           --blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none
+
+      # 0034 D9 (B) — değişiklik kuralı: PR farkında bir üyenin yorumu ile kendisinin arasına üye
+      # eklenmesi. Yalnız pull_request'te. Taban getirilemezse ya da test koşmazsa adım KIRMIZI.
+      # Git'in hizalama ayarları testin içinde açıkça verilir (`--indent-heuristic
+      # --diff-algorithm=myers`); koşucunun git yapılandırması okunmaz.
+      - name: Yorum ekleme kapısı (D9 B, PR farkı)
+        if: github.event_name == 'pull_request'
+        env:
+          TABAN_DAL: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$TABAN_DAL"
+          git rev-parse --verify "origin/$TABAN_DAL" > /dev/null
+          YORUM_KAPISI_TABAN="origin/$TABAN_DAL" dotnet test tests/Architecture.Tests --no-build \
+            --configuration Release --filter "FullyQualifiedName~YorumEklemeKuraliTests.PrFarki" \
+            --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/yorum-kapisi.txt"
+          grep -q "YORUM_KAPISI_TABAN=origin/$TABAN_DAL" "$RUNNER_TEMP/yorum-kapisi.txt" \
+            || { echo "D9 (B) testi koşmadı ya da tabanı görmedi." >&2; exit 1; }
 
       # ADR 0008 / K8 — kapı DÜZELTMEZ, BİLDİRİR; bildirdiği yer okunabilir olmak zorunda.
       # Ölçüldü: `ITestOutputHelper` çıktısı GEÇEN testler için konsola basılmaz, yalnız
@@ -227,6 +249,11 @@ jobs:
       # docs/frontend.md § 5 — blok yorumunda `**/` yorumu erken kapatır; ayraç `·`.
       - name: Blok yorumu ayracı kontrolü
         run: npm run check:comments
+
+      # 0034 D8 — kapının fikstür kendi-testi: 22 sabotaj biçimi kırmızı, temiz eşleri ve yanlış
+      # pozitif fikstürleri yeşil. Bir fikstür bozulursa (biçim eşiyle değişirse) adım düşer.
+      - name: Blok yorumu kapısının kendi-testi
+        run: npm run check:comments:self
 
       - name: Tip kontrolü
         run: npm run typecheck
@@ -446,6 +473,26 @@ jobs:
           E2E_SEED_ADMIN_PASSWORD: ${{ env.SEED_ADMIN_PASSWORD }}
           E2E_MEDIA_PUBLIC_BASE_URL: ${{ env.MEDIA_PUBLIC_BASE_URL }}
         run: npm run test:e2e
+
+      # 0034 D7 + D12 — kırmızı e2e iz, ekran görüntüsü, HTML rapor ve Host günlüğü bırakır. Depo public:
+      # yüklemeden ÖNCE maskelenir ve taranır (değer listesi koşudan, Cookie/Set-Cookie ve TOTP tohumu
+      # yapısal). Tarama kırmızıysa adım düşer ve yükleme YAPILMAZ. Yeşil koşu hiçbir şey yüklemez.
+      - name: E2E yapıtını maskele ve tara (yalnız kırmızıda)
+        id: maskele
+        if: failure()
+        working-directory: frontend
+        run: node scripts/e2e-yapit-maskele.mjs --cikti "$RUNNER_TEMP/e2e-yapit-maskeli" --host-log "$RUNNER_TEMP/host.log"
+
+      # Yol YALNIZ maskelenmiş klasör (CLARIFY B11): özgün test-results/, playwright-report/ ve
+      # host.log yüklenmez. `${{ runner.temp }}` iş akışı motorunda çözülür; `with:` kabuktan geçmez.
+      - name: E2E yapıtını yükle (yalnız kırmızıda, maskelendiyse)
+        if: failure() && steps.maskele.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-kirmizi-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/e2e-yapit-maskeli/
+          retention-days: 7
+          if-no-files-found: error
 
       # `0028` AC-83 — e2e boyunca Host'un yazdığı hiçbir günlük satırı harita anahtarını taşımaz.
       - name: Harita anahtarı Host günlüğünde yok mu?

@@ -197,6 +197,42 @@ sürümle tohuma döndürür. Kapı `Architecture.Tests`'te (`AyarYalitimiKapisi
 Host ve modül testlerinin eşi aynı kapıdadır: ayara yazan test dosyası `finally` içinde
 `ResetSettingsAsync`'i çağırır ya da kendi veritabanını kurar. *(Spec `0030` D15, D17.)*
 
+### Paylaşılan yığında e2e — başka testin verisine dayanma
+
+e2e dosyaları paralel koşar ve yerel yığın koşular arasında birikir; bir testin gördüğü sayfa başka
+testlerin verisini de taşır. Üç kural *(spec `0034` D11)*:
+
+- **Negatif iddia ölçtüğü bölgeye daraltılır** ve bölgenin önce görünür olduğu doğrulanır
+  (`toBeVisible()`). `locator('body')` içinde "409" yok demek, başka bir testin aracının "98.409 km"
+  kilometresiyle kırmızı verir; var olmayan ya da gizli bir bölgede negatif iddia ise boşuna yeşil geçer.
+- **İki istemcili test iki istemcinin yüklenmesini bekler.** `goto` load olayında döner, form verisi
+  bir etkide gelir; çakışmayı ölçen test yarışı kendi kurar (iki sekmede de eski değer görünene kadar
+  bekler), şansa bırakmaz.
+- **Sayfanın ilk sayfasına dayanan test verisini kendi kurar.** "İlk sayfada fiyatı sorulan bir kart
+  var" gibi bir iddia birikmiş veriyle düşer: test ilanını panel ucundan kurar, koşuya özgü bir
+  süzgeçle (ör. `mileageMin=mileageMax`) ona gider ve kartı kendi adresiyle bulur. Beklenen sırayı
+  ayrı bir API okumasından değil sayfanın kendi yanıtından alır (`waitForResponse`). Ayrı bir okuma yalnız
+  sayfa açılmadan önce kurulması gereken veri için kalabilir: `iletisim.spec`'in özel günü şubenin yerel
+  tarihine göre hesaplanıp sayfadan önce yazılmalı; o okuma tarihi verir, sırayı vermez.
+
+*Bilinen sınır (PM kararı, 2026-12-01):* dokuz dosya (`arac-duzenleme`, `arac-medyasi`, `evidence-0012a/b/c`,
+`evidence-0023`, `parca-haritasi`, `toplu-eylem`, `yayin-akisi`) az önce kurduğu aracı tek bir
+`/api/admin/vehicles?…&pageSize=100&sort=recently-added` okumasında şasesiyle arar. Araç saniyeler önce kurulur
+ve kimliği zamana göre sıralı (UUID v7) olduğundan ilk 100'ün dışına düşmesi için arada 100'den fazla araç
+kurulmalıdır; sıralama değişirse test yüksek sesle düşer. Sayfa döngüsü olan yerler sona dek okur ve 200 sayfada
+"sayfalama bitmedi" ile düşer (`0034` D4).
+
+### Bilinen, ölçülmüş kırılgan testler
+
+Kırılgan bir test yeniden denemeyle, atlamayla ya da karantinayla **gizlenmez**: olduğu gibi kalır ve
+haber vermeye devam eder. Burada adı, ölçülen oranı ve tanısıyla durur; kökü ayrı bir kartta düzeltilir.
+
+| Test | Oran (yük altında, 150 tekrar × tur) | Tanı | Kart |
+|---|---|---|---|
+| `ComparePage.test.tsx` — "frontend-003 QA 2 BULGU-5: … çözülünce odak o sütunun model bağlantısına" | `0034` öncesi 4/600; `0034`'ten sonra 1/600, 3/450, 1/300 | Kırmızıda BMW bağlantısı basılı, `compare-loading` yok, odak `<body>`'de. `useRetryFocus`'un etkisi satır içi `scope`/`fallback` işlevlerine bağlı; her render'da yeniden koşuyor. Yük altında bir render sırası `pending`'i odaklamadan boşaltıyor ya da odaklanan bağlantı yeniden bağlanıyor. `0034` testin yarışını (çözücü istek yapılmadan çağrılıyordu) kapattı; kalan mekanizma ürün kodunda (`0034` C1 gereği orada düzeltilmedi). İlk CI görülmesi: run 46605652511. | ürün kartı açıldı: "useRetryFocus odak kaybı" (FavoritesPage de kapsamda; ilk adım tarayıcıda yeniden üretim) |
+| `Pano.test.tsx` — "0031/AC-11: her rol için bir kutu yalnız, kaydındaki ekran o role açıksa görünür …" | **aday, ölçülmedi** — `0034` QA 2'nin yük altındaki koşusunda 1/11 | Tanı yok: tekrar ölçüsü yapılmadı. Bu satır gözlemi kaydeder; ölçü ve tanı ayrı kartta. | — |
+| `Talepler.test.tsx` — "0033/AC-43: 409 → görünüm kapanır, detay yeniden okunur, \"zaten silinmiş\" notu" | **aday, ölçülmedi** — `0034` QA 2'nin yük altındaki koşusunda 1/11 | Tanı yok: tekrar ölçüsü yapılmadı. Bu satır gözlemi kaydeder; ölçü ve tanı ayrı kartta. | — |
+
 ### CI kapıları — frontend
 
 Pipeline'da frontend için **lint + build** zorunludur:

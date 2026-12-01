@@ -27,10 +27,16 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: [['list']],
+  /**
+   * `0034` D7 — kırmızı bir e2e nedenini gösteren kayıt bırakır: iz, ekran görüntüsü ve (CI'da) HTML rapor.
+   * Yeşil test iz ve görüntü bırakmaz. CI bunları yüklemeden önce maskeler ve tarar (D12,
+   * `scripts/e2e-yapit-maskele.mjs`); yerelde rapor üretilmez.
+   */
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5080',
-    trace: 'off',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   projects: [
     // Kanıt görüntüleri tek profilde üretilir; iki profil aynı dosyaları üzerine yazardı.

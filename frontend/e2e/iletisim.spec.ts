@@ -239,11 +239,12 @@ test('0028/AC-32, AC-33, AC-34, AC-35, AC-36, AC-37: iki bölüm yanıt sırası
     openingHours: PROGRAMLI,
   })
   await subeAc(page.request, yalin, {})
-  // Pencerenin içinde bir özel gün: bugünden 3 gün sonra.
-  const galeri = (await (
+  // Pencerenin içinde bir özel gün: bugünden 3 gün sonra. `0034` D3: bu okuma yalnız şubenin yerel
+  // TARİHİ için; beklenen sıra aşağıda sayfanın kendi yanıtından alınır.
+  const tarihOkumasi = (await (
     await page.request.get('/api/dealership/gallery?locale=tr')
   ).json()) as Galeri
-  const bugun = galeri.branches.find((b) => b.name === ad)!.openNow!.today
+  const bugun = tarihOkumasi.branches.find((b) => b.name === ad)!.openNow!.today
   const [y, a, g] = bugun.split('-').map(Number)
   const gun = new Date(Date.UTC(y!, a! - 1, g! + 3)).toISOString().slice(0, 10)
   const id = acilanlar[0]!
@@ -256,8 +257,13 @@ test('0028/AC-32, AC-33, AC-34, AC-35, AC-36, AC-37: iki bölüm yanıt sırası
     ).status(),
   ).toBe(200)
 
+  // `0034` D3 — beklenen sıra sayfanın KENDİ yanıtından: paralel bir testin bu arada açtığı şube hem yanıtta
+  // hem ekranda olur, ayrı bir okumada olmaz.
+  const sayfaninYaniti = page.waitForResponse(
+    (r) => r.url().includes('/api/dealership/gallery') && r.request().method() === 'GET',
+  )
   await page.goto('/tr/contact')
-  const sira = galeri.branches.map((b) => b.name)
+  const sira = ((await (await sayfaninYaniti).json()) as Galeri).branches.map((b) => b.name)
   await expect(page.getByTestId('contact-branch').locator('h2')).toHaveText(sira)
 
   const tam = bolum(page, ad)

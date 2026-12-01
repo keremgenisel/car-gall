@@ -7,8 +7,17 @@ namespace CarGallery.Modules.VehicleCatalog.Tests.Integration;
 /// Model adı VehicleReference'a aittir; bu testlerde o sınırın ötesi sahtelenir.
 /// Gerçek adaptör adım 9'da, VehicleReference.Contracts üzerinden gelir.
 /// </summary>
-internal sealed class FakeModelNameResolver(string kanonikAd = "Toyota Corolla") : IVehicleModelNameResolver
+internal sealed class FakeModelNameResolver(string? kanonikAd = null) : IVehicleModelNameResolver
 {
+    private static int sayac;
+
+    /// <summary>
+    /// `0034` D5 — varsayılan kanonik ad ÖRNEK BAŞINA benzersizdir (`Model 1`, `Model 2`…): yayın komutu adresi bu
+    /// addan kurar ve sabit bir ad bütün komut yolu testlerini aynı önek havuzuna koyardı. Adı ölçen testler
+    /// `"Toyota Corolla"`'yı açıkça verir.
+    /// </summary>
+    private readonly string kanonik = kanonikAd ?? $"Model {Interlocked.Increment(ref sayac)}";
+
     private readonly Dictionary<Guid, Dictionary<string, string>> namesByModel = [];
 
     internal void Register(Guid vehicleModelId, string tr, string ar, string en) =>
@@ -46,8 +55,8 @@ internal sealed class FakeModelNameResolver(string kanonikAd = "Toyota Corolla")
         IReadOnlyCollection<Guid> vehicleModelIds,
         CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(
-            kanonikAd.Length == 0
+            kanonik.Length == 0
                 ? new Dictionary<Guid, string>()
-                : vehicleModelIds.ToDictionary(id => id, _ => kanonikAd));
+                : vehicleModelIds.ToDictionary(id => id, _ => kanonik));
 
 }

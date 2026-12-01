@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { sirBiriktir } from './giris'
 
 /**
  * `0018` e2e yardımcıları. Teyit iletisi GERÇEKTEN gönderilir ve Mailpit'ten okunur: CI'da
@@ -32,7 +33,10 @@ export async function iletiGovdesi(api: APIRequestContext, adres: string): Promi
     .toBeTruthy()
 
   const ileti = await api.get(`${MAILPIT}/api/v1/message/${kimlik}`)
-  return ((await ileti.json()) as { readonly Text: string }).Text
+  const govde = ((await ileti.json()) as { readonly Text: string }).Text
+  // `0034` D12 — teyit ve çıkış bağlantılarının imzalı `token`'ı koşuda üretilir; maskeleyici onu buradan bilir.
+  sirBiriktir([...govde.matchAll(/[?&]token=([^&\s"'<>]+)/g)].map((eslesme) => eslesme[1]!))
+  return govde
 }
 
 /** Gövdedeki teyit bağlantısının YOLU (kök kurulumun `PublicBaseUrl`'i). */

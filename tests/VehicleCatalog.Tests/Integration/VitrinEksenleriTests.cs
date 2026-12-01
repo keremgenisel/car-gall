@@ -233,7 +233,7 @@ public sealed class VitrinEksenleriTests(ShowcaseDatabase database)
         Vehicle arac = new VehicleBuilder().WithoutMedia().WithVin($"EKSEN{Interlocked.Increment(ref sayac):D12}").Build();
         arac.AttachMediaAsset(medya.Ekle(MediaProcessingStatus.Ready));
         Listing ilan = Listing.CreateDraft(arac.Id, Listing.NormalWeight);
-        Assert.True(ilan.Publish(ListingSlug.Create("Toyota Corolla", arac.ModelYear, ilan.Id).Value, new FixedClock(DateTimeOffset.UtcNow)).IsSuccess);
+        Assert.True(ilan.Publish(TestIlanAdresi.Olustur(arac.ModelYear, ilan.Id).Value, new FixedClock(DateTimeOffset.UtcNow)).IsSuccess);
 
         await using (VehicleCatalogDbContext kayit = database.CreateContext())
         {

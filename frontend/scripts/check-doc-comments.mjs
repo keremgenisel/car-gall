@@ -1,71 +1,78 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { docYorumTaramasi, istisnalariUygula } from './doc-comments-core.mjs'
 
 /**
- * CI kapısı: bir blok yorumunun içinde `·` yerine `/` ayracı kullanmak yorumu **erken
- * kapatır**.
+ * CI kapısı: blok yorumu erken kapanmamalı. `**R4**` ile `**D6**` arasına `·` yerine `/` koymak kaynakta `**` +
+ * `/` üretir, yani yorumun sonlandırıcısını; yorumun kalanı koda dönüşür. Kusur `0012a`, `0012b` ve `0012c`'de
+ * üç kez tekrarladı. Ayraç `·` olmalı (docs/frontend.md § 5).
  *
- * `**R4**` ile `**D6**` arasına `/` koymak metinde `·` görüntüsü verir ama kaynakta
- * `**` + `/` üretir — yani blok yorumunun sonlandırıcısını. Yorumun kalanı koda dönüşür;
- * bazen derleme hatası olur, bazen sessizce geçer. Aynı kusur `0012a`, `0012b` ve
- * `0012c`'de **üç kez** tekrarladı ve her seferinde elle düzeltildi.
+ * `0034` D8: yorumlar TypeScript'in ayrıştırıcısıyla bulunur (`doc-comments-core.mjs`). Kapsam `src/`, `e2e/`,
+ * `scripts/` ve kök yapılandırma dosyaları; uzantılar `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`. Kapının kendi
+ * fikstür testi: `npm run check:comments:self`.
  *
- * Ayraç `·` olmalı (docs/frontend.md § 5). "Komutu olmayan kapı, kapı değildir" (§ 8).
+ * İstisna yolu (D8 Bedel, QA 2 BULGU-4): kuralın bilinen yanlış pozitifleri (satır başında argüman etiketi
+ * `/* adet *` + `/ 3,`, satır içi `/* eslint-disable… *` + `/ kod`, satır başında `* b` ile süren çarpmanın üstündeki
+ * yorum) desenle değil, `dosya:satır` olarak `ISTISNALAR`'a yazılır. Hiçbir bulguyla eşleşmeyen istisna kırmızıdır.
  */
-const kokler = [
-  new URL('../src/', import.meta.url).pathname,
-  new URL('../e2e/', import.meta.url).pathname,
+const ISTISNALAR = []
+const kok = fileURLToPath(new URL('..', import.meta.url))
+const UZANTI = /\.(ts|tsx|js|mjs|cjs)$/
+const ATLA = new Set(['node_modules', 'dist', 'test-results', 'playwright-report'])
+
+const dosyalar = [
+  ...['src', 'e2e', 'scripts'].flatMap((klasor) => walk(`${kok}${klasor}`)),
+  ...readdirSync(kok, { withFileTypes: true })
+    .filter((ad) => ad.isFile() && UZANTI.test(ad.name))
+    .map((ad) => `${kok}${ad.name}`),
 ]
 
-const hatalar = []
+if (dosyalar.length === 0) {
+  console.error('check:comments hiç dosya bulamadı; kapsam boş.')
+  process.exit(1)
+}
 
-for (const kok of kokler) {
-  for (const dosya of walk(kok)) {
-    let icinde = false
-
-    for (const [sira, satir] of readFileSync(dosya, 'utf8').split('\n').entries()) {
-      if (!icinde) {
-        const basla = satir.indexOf('/**')
-        if (basla >= 0 && !satir.slice(basla + 3).includes('*/')) icinde = true
-        continue
-      }
-
-      // Sonlandırıcının kendisi: satırda yalnız yıldızlar ve `/` var.
-      if (/^\s*\*+\/\s*$/.test(satir)) {
-        icinde = false
-        continue
-      }
-
-      if (satir.includes('**/')) {
-        hatalar.push(`${kisa(dosya)}:${sira + 1}  ${satir.trim()}`)
-      }
-
-      if (satir.includes('*/')) icinde = false
-    }
-  }
+const taramalar = dosyalar.map((dosya) => ({
+  dosya: kisa(dosya),
+  ...docYorumTaramasi(kisa(dosya), readFileSync(dosya, 'utf8')),
+}))
+const tanili = taramalar.filter((t) => t.ayristirmaHatalari > 0)
+console.log(
+  `Ayrıştırma tanısı: ${tanili.length} dosyada ${tanili.reduce((t, d) => t + d.ayristirmaHatalari, 0)}${tanili.length > 0 ? ` (${tanili.map((t) => t.dosya).join(', ')})` : ''}.`,
+)
+const { kalan: hatalar, bayat } = istisnalariUygula(
+  taramalar.flatMap((t) => t.bulgular),
+  ISTISNALAR,
+)
+if (bayat.length > 0) {
+  console.error(
+    `check:comments: hiçbir bulguyla eşleşmeyen istisna (listeden çıkar): ${bayat.join(', ')}`,
+  )
+  process.exit(1)
 }
 
 if (hatalar.length > 0) {
   console.error(
-    'Blok yorumunda `**/` yorumu erken kapatır; iki referansı `·` ile ayır (docs/frontend.md § 5):',
+    'Blok yorumu erken kapanıyor ya da kapanmıyor; iki referansı `·` ile ayır (docs/frontend.md § 5):',
   )
   for (const hata of hatalar) console.error(`  ${hata}`)
   process.exit(1)
 }
 
-console.log('Blok yorumlarında erken kapatan ayraç yok.')
+console.log(`Blok yorumlarında erken kapanış yok (${dosyalar.length} dosya).`)
 
-function walk(kok) {
-  if (!existsSync(kok)) return []
+function walk(klasor) {
+  if (!existsSync(klasor)) return []
   const cikti = []
-  for (const ad of readdirSync(kok, { withFileTypes: true })) {
-    const tam = `${kok}/${ad.name}`
+  for (const ad of readdirSync(klasor, { withFileTypes: true })) {
+    if (ATLA.has(ad.name)) continue
+    const tam = `${klasor}/${ad.name}`
     if (ad.isDirectory()) cikti.push(...walk(tam))
-    else if (/\.tsx?$/.test(ad.name)) cikti.push(tam)
+    else if (UZANTI.test(ad.name)) cikti.push(tam)
   }
   return cikti
 }
 
 function kisa(yol) {
-  const i = yol.indexOf('/frontend/')
-  return (i >= 0 ? yol.slice(i + 1) : yol).replace(/\/{2,}/g, '/')
+  return yol.startsWith(kok) ? yol.slice(kok.length) : yol
 }

@@ -191,7 +191,12 @@ test('0012c/AC-38: kısmi başarı dördüncü ekran durumu olarak basılır', a
 
   // AC-39 — hiçbir teknik detay yok.
   await expect(page.locator('body')).not.toContainText('listing.invalid_status_transition')
-  await expect(page.locator('body')).not.toContainText('409')
+  // `0034` D1 — rakam iddiası ölçtüğü bölgeye daraltılır; bölge önce görünür olmalı (boş bölgede negatif iddia
+  // boşuna yeşil geçer). Sayfanın başka testlerden gelen verisi (ör. km "98.409") iddiayı kırmızıya çeviremez.
+  await expect(kutu).toBeVisible()
+  await expect(page.getByTestId('vehicle-bulk-failure')).toBeVisible()
+  await expect(kutu).not.toContainText('409')
+  await expect(page.getByTestId('vehicle-bulk-failure')).not.toContainText('409')
 
   await kanit(page, kutu, '0012c-ac38.png')
 })
@@ -344,7 +349,11 @@ test('0012c/AC-44: satır başına öne çıkarmanın reddi satırda gerekçesiy
 
   // AC-39 — hata kodu, HTTP durumu ve rota yolu ekranda yok.
   await expect(page.locator('body')).not.toContainText('listing.cannot_feature')
-  await expect(page.locator('body')).not.toContainText('409')
+  // `0034` D1 — rakam iddiası ölçtüğü bölgeye daraltılır; bölge önce görünür olmalı (boş bölgede negatif iddia
+  // boşuna yeşil geçer). Sayfanın başka testlerden gelen verisi (ör. km "98.409") iddiayı kırmızıya çeviremez.
+  // Satırın kendisi değil, hata öğesi: satır aracın kendi km'sini gösterir.
+  await expect(hata).toBeVisible()
+  await expect(hata).not.toContainText('409')
 
   await kanit(page, satir, '0012c-ac44.png')
 })

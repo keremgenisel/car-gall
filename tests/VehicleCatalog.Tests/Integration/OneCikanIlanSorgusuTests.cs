@@ -186,7 +186,7 @@ public sealed class OneCikanIlanSorgusuTests(ShowcaseDatabase database)
         if (yayinla)
         {
             Assert.True(ilan.Publish(
-                ListingSlug.Create("Toyota Corolla", arac.ModelYear, ilan.Id).Value,
+                TestIlanAdresi.Olustur(arac.ModelYear, ilan.Id).Value,
                 new FixedClock(Yayin)).IsSuccess);
         }
 

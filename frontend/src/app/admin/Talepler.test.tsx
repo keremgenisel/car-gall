@@ -940,6 +940,8 @@ describe('0033 D13 — kişisel bilgileri silme', () => {
     expect(iptal.defaultPrevented).toBe(true)
     expect(gorunum.hasAttribute('open')).toBe(true)
 
+    // `0034` D6 (genişleme) — çözücü istek yapılınca atanır; önce isteğin yapıldığı beklenir.
+    await waitFor(() => expect(silmeCagrisi).toBe(1))
     bitir(new Response(null, { status: 500 }))
     expect(await within(gorunum).findByTestId('lead-anonymize-failed')).toBeTruthy()
     // BULGU-6 — tek uyarı: görünüm açıkken hata yalnız görünümde, sayfada ikinci uyarı yok.
@@ -978,6 +980,7 @@ describe('0033 D13 — kişisel bilgileri silme', () => {
     ;(gorunum as HTMLDialogElement).close()
     await waitFor(() => expect(gorunum.hasAttribute('open')).toBe(false))
 
+    await waitFor(() => expect(silmeCagrisi).toBe(1))
     bitir(new Response(null, { status: 500 }))
     const uyari = await screen.findByTestId('lead-anonymize-page-failed')
     expect(uyari.getAttribute('role')).toBe('alert')

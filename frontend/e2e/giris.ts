@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
@@ -56,6 +56,26 @@ export function ikinciAdimSirriniOku(): string | null {
  */
 const OTURUM_DOSYASI = join(tmpdir(), 'cargall-e2e-oturum.json')
 
+/**
+ * `0034` D12 (CLARIFY B3) — paylaşılan oturum tazelenince eski çerez değerleri oturum dosyasından düşer, ama
+ * daha önce kaydedilmiş bir izde durur. Her yazışta değerler bu dosyaya da EKLENİR; CI'ın yapıt maskeleyicisi
+ * (`scripts/e2e-yapit-maskele.mjs`) listeyi buradan okur. Dosya yapıtın dışında, `tmpdir()` altındadır ve
+ * yüklenen klasöre kopyalanmaz.
+ */
+export const CEREZ_BIRIKIMI = join(tmpdir(), 'cargall-e2e-cerez-birikimi.txt')
+
+/**
+ * `0034` D12 (QA 2 BULGU-1) — testin KENDİ ürettiği sırlar: kendi kurduğu hesabın TOTP tohumu, kurtarma kodları,
+ * bülten teyit/çıkış bağlantılarının `token`'ı. Kurulum hesabının tohumu `SIR_DOSYASI`'nda; bunlar onun dışında
+ * kalıyordu ve maskeleyici onları göremiyordu. Sırrı alan her yardımcı değeri buraya EKLER; maskeleyici listeyi
+ * buradan okur. Çerez birikimi gibi yapıtın dışında, `tmpdir()` altındadır.
+ */
+export const SIR_BIRIKIMI = join(tmpdir(), 'cargall-e2e-sir-birikimi.txt')
+
+export function sirBiriktir(degerler: readonly string[]): void {
+  appendFileSync(SIR_BIRIKIMI, degerler.map((deger) => `${deger}\n`).join(''), 'utf8')
+}
+
 interface Cerez {
   readonly name: string
   readonly value: string
@@ -69,6 +89,7 @@ interface Cerez {
 
 export function oturumCerezleriniYaz(cerezler: readonly Cerez[]): void {
   writeFileSync(OTURUM_DOSYASI, JSON.stringify(cerezler), 'utf8')
+  appendFileSync(CEREZ_BIRIKIMI, cerezler.map((cerez) => `${cerez.value}\n`).join(''), 'utf8')
 }
 
 export function oturumCerezleriniOku(): Cerez[] | null {
@@ -290,12 +311,14 @@ export async function ikinciAdimKurAsync(page: Page): Promise<string> {
   await page.getByTestId('two-factor-start').click()
 
   const sir = (await page.getByTestId('two-factor-manual-secret').innerText()).trim()
+  sirBiriktir([sir])
   const adim = adimSimdi()
 
   await page.locator('#two-factor-confirm-code').fill(ikinciAdimKodu(sir, adim))
   await page.getByTestId('two-factor-confirm').click()
 
   await expect(page.getByTestId('recovery-codes')).toBeVisible()
+  sirBiriktir(await page.getByTestId('recovery-codes').locator('code').allInnerTexts())
 
   // ONAY KODU da bir adım tüketti (D11): bunu kaydetmezsek hemen ardından gelen giriş
   // aynı adımı dener, reddedilir ve R8'in sayacına boşuna bir başarısızlık yazılır.

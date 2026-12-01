@@ -328,10 +328,11 @@ internal sealed partial class VehicleAdminQueries(
     /// R9/AC-16 — zorunlu işaretli bir opsiyonel alanı boş olan araç "eksik bilgi"dir.
     /// Çekirdek alanlar bu hesaba GİRMEZ: `0010a` D8 onları kayıt anında zorunlu kılıyor,
     /// yani her zaman doludurlar.
-    /// </summary>
+    ///
     /// <para>`0012b` — kural artık TEK yerde: yayın kapısı da aynı hesabı yapıyor ve
     /// ikisi ayrı yazılsaydı aynı invariant iki yerde iki farklı şey olabilirdi
     /// (`0010b`'nin bilinen tuzağı 3).</para>
+    /// </summary>
     private static bool EksikBilgiVar(Vehicle vehicle, HashSet<string> zorunluAlanlar) =>
         PublishEligibility.MissingRequiredFields(vehicle, zorunluAlanlar).Count > 0;
 

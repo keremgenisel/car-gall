@@ -121,9 +121,10 @@ describe('favori düğmesi ve sayaç', () => {
     )
     const dugme = await screen.findByRole('button', { name: 'Favorilere ekle' })
     fireEvent.click(dugme)
-    expect(screen.getByRole('button', { name: 'Favorilerde' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    )
+    // `0034` D6 — abonelik pasif etkide eklenir (`useSyncExternalStore`); yük altında tıklama ondan önce
+    // gelebilir. Sonuç beklenerek ölçülür.
+    const eklendi = await screen.findByRole('button', { name: 'Favorilerde' })
+    expect(eklendi.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('frontend-003/AC-24: Düğme `aria-pressed` ile durumunu bildirir; kibar canlı bölge "eklendi" / "çıkarıldı" der', () => {

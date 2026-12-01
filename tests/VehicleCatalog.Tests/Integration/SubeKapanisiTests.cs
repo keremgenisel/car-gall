@@ -178,7 +178,7 @@ public sealed class SubeKapanisiTests(ShowcaseDatabase database)
 
         if (durum is not ListingStatus.Draft)
         {
-            listing.Publish(ListingSlug.Create("Toyota Corolla", 2019, listing.Id).Value, saat);
+            listing.Publish(TestIlanAdresi.Olustur(2019, listing.Id).Value, saat);
 
             switch (durum)
             {
