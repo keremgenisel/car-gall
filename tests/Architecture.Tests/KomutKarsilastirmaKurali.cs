@@ -16,12 +16,13 @@ namespace CarGallery.Architecture.Tests;
 ///
 /// <para><b>Lambda ve <c>out</c> (QA 2 BULGU-4):</b> kirli alıcılı ya da kirli argümanlı çağrıya geçen lambdanın
 /// parametreleri (LINQ dahil), yerel lambda değişkeni çağrısında karşılık gelen parametre ve kirli argümanlı çağrının
-/// <c>out</c> argümanı kirlenir.</para>
+/// <c>out</c> argümanı kirlenir. QA 2 N1/N2: <c>ref</c> argümanı <c>out</c> gibi; kirli çağrıya geçen yöntem grubu
+/// (<c>Any(Gecersiz)</c>) lambda gibi.</para>
 ///
 /// <para><b>Karşılaştırma:</b> <c>&lt;</c>, <c>&lt;=</c>, <c>&gt;</c>, <c>&gt;=</c>, <c>==</c>, <c>!=</c> (bir işleneni kirli);
 /// ilişkisel desen (<c>is &lt; 1900</c>, <c>or</c>, <c>switch</c> kolu, özellik deseni <c>{ ModelYear: &lt; 1900 }</c>):
-/// yönettiği ifade ya da özellik adı kirli; <c>Math.Clamp/Max/Min</c>: bir argümanı kirli. <c>is null</c> karşılaştırma
-/// değildir.</para>
+/// yönettiği ifade ya da özellik adı kirli; <c>Math.Clamp/Max/Min</c>: bir argümanı kirli. <c>is null</c>,
+/// <c>== null</c> ve <c>!= null</c> karşılaştırma değildir (QA 2 N3; <c>== 0</c> karşılaştırmadır).</para>
 ///
 /// <para><b>Sınır (Bedel):</b> akış dosyayı aşmaz; başka tipin alanı ya da özelliği üzerinden geçen değer görülmez.
 /// Karşılaştırma olmayan biçimler de görülmez: daraltan dönüşüm (<c>checked((uint)km)</c> eksi km'de istisna atar) ve
@@ -54,7 +55,7 @@ internal static class KomutKarsilastirmaKurali
         {
             bool kopya = dugum switch
             {
-                BinaryExpressionSyntax ikili when IliskiselMi(ikili) => Kirli(ikili.Left, kirli) || Kirli(ikili.Right, kirli),
+                BinaryExpressionSyntax ikili when IliskiselMi(ikili) && !NullKarsilastirmasi(ikili) => Kirli(ikili.Left, kirli) || Kirli(ikili.Right, kirli),
                 RelationalPatternSyntax desen => DesenKirli(desen, kirli),
                 InvocationExpressionSyntax cagri when MathCagrisi(cagri) => cagri.ArgumentList.Arguments.Any(arguman => Kirli(arguman.Expression, kirli)),
                 _ => false,
@@ -136,14 +137,8 @@ internal static class KomutKarsilastirmaKurali
         }
 
         SeparatedSyntaxList<ArgumentSyntax> argumanlar = cagri.ArgumentList.Arguments;
-        IEnumerable<ParameterListSyntax> listeler = kok.DescendantNodes().Select(dugum => dugum switch
-        {
-            MethodDeclarationSyntax yontem when yontem.Identifier.Text == ad => yontem.ParameterList,
-            LocalFunctionStatementSyntax islev when islev.Identifier.Text == ad => islev.ParameterList,
-            _ => null,
-        }).OfType<ParameterListSyntax>();
 
-        foreach (ParameterListSyntax liste in listeler)
+        foreach (ParameterListSyntax liste in ParametreListeleri(kok, ad))
         {
             for (int sira = 0; sira < argumanlar.Count && sira < liste.Parameters.Count; sira++)
             {
@@ -159,6 +154,15 @@ internal static class KomutKarsilastirmaKurali
             }
         }
     }
+
+    /// <summary>Aynı dosyada bu adı taşıyan yöntem ve yerel işlevlerin parametre listeleri.</summary>
+    private static IEnumerable<ParameterListSyntax> ParametreListeleri(SyntaxNode kok, string ad) =>
+        kok.DescendantNodes().Select(dugum => dugum switch
+        {
+            MethodDeclarationSyntax yontem when yontem.Identifier.Text == ad => yontem.ParameterList,
+            LocalFunctionStatementSyntax islev when islev.Identifier.Text == ad => islev.ParameterList,
+            _ => null,
+        }).OfType<ParameterListSyntax>();
 
     /// <summary>
     /// QA 2 BULGU-4 — lambda akışı: çağrının alıcısı ya da bir argümanı kirliyse argüman olarak geçen her lambdanın
@@ -177,6 +181,19 @@ internal static class KomutKarsilastirmaKurali
                 foreach (string ad in LambdaParametreleri(lambda))
                 {
                     kirli.Add(ad);
+                }
+            }
+
+            // QA 2 N2 — yöntem grubu argümanı lambda gibi: aynı dosyadaki yöntemin/yerel işlevin parametreleri kirlenir
+            // (new[] { yil }.Any(Gecersiz)).
+            foreach (string grup in cagri.ArgumentList.Arguments.Select(arguman => arguman.Expression).OfType<IdentifierNameSyntax>().Select(isim => isim.Identifier.Text))
+            {
+                foreach (ParameterListSyntax liste in ParametreListeleri(kok, grup))
+                {
+                    foreach (ParameterSyntax parametre in liste.Parameters)
+                    {
+                        kirli.Add(parametre.Identifier.Text);
+                    }
                 }
             }
         }
@@ -208,16 +225,19 @@ internal static class KomutKarsilastirmaKurali
         _ => [],
     };
 
-    /// <summary>QA 2 BULGU-4 — <c>out</c> akışı: kirli argümanlı bir çağrının <c>out</c> argümanı (değişken ya da bildirim) kirlenir.</summary>
+    /// <summary>
+    /// QA 2 BULGU-4 — <c>out</c> akışı: kirli argümanlı bir çağrının <c>out</c> argümanı (değişken ya da bildirim) kirlenir.
+    /// QA 2 N1: <c>ref</c> argümanı da yazılabilir olduğu için aynı biçimde kirlenir.
+    /// </summary>
     private static void OutArgumanlariKirlet(InvocationExpressionSyntax cagri, HashSet<string> kirli)
     {
         SeparatedSyntaxList<ArgumentSyntax> argumanlar = cagri.ArgumentList.Arguments;
-        if (!argumanlar.Any(arguman => !arguman.RefKindKeyword.IsKind(SyntaxKind.OutKeyword) && Kirli(arguman.Expression, kirli)))
+        if (!argumanlar.Any(arguman => !Yazilabilir(arguman) && Kirli(arguman.Expression, kirli)))
         {
             return;
         }
 
-        foreach (ArgumentSyntax cikti in argumanlar.Where(arguman => arguman.RefKindKeyword.IsKind(SyntaxKind.OutKeyword)))
+        foreach (ArgumentSyntax cikti in argumanlar.Where(Yazilabilir))
         {
             foreach (string ad in Hedefler(cikti.Expression))
             {
@@ -225,6 +245,9 @@ internal static class KomutKarsilastirmaKurali
             }
         }
     }
+
+    private static bool Yazilabilir(ArgumentSyntax arguman) =>
+        arguman.RefKindKeyword.IsKind(SyntaxKind.OutKeyword) || arguman.RefKindKeyword.IsKind(SyntaxKind.RefKeyword);
 
     /// <summary>Atama ya da ayrıştırma hedefindeki adlar (<c>x</c>, <c>this.x</c>, <c>(a, b)</c>, <c>var (a, b)</c>).</summary>
     private static IEnumerable<string> Hedefler(SyntaxNode hedef) =>
@@ -252,6 +275,21 @@ internal static class KomutKarsilastirmaKurali
         ikili.Kind() is SyntaxKind.LessThanExpression or SyntaxKind.LessThanOrEqualExpression
             or SyntaxKind.GreaterThanExpression or SyntaxKind.GreaterThanOrEqualExpression
             or SyntaxKind.EqualsExpression or SyntaxKind.NotEqualsExpression;
+
+    /// <summary>QA 2 N3 — <c>x == null</c> / <c>x != null</c> eksik alan denetimidir (<c>is null</c> gibi), kural kopyası değil.</summary>
+    private static bool NullKarsilastirmasi(BinaryExpressionSyntax ikili) =>
+        ikili.Kind() is SyntaxKind.EqualsExpression or SyntaxKind.NotEqualsExpression
+        && (NullMu(ikili.Left) || NullMu(ikili.Right));
+
+    private static bool NullMu(ExpressionSyntax ifade)
+    {
+        while (ifade is ParenthesizedExpressionSyntax ayrac)
+        {
+            ifade = ayrac.Expression;
+        }
+
+        return ifade.IsKind(SyntaxKind.NullLiteralExpression);
+    }
 
     private static bool MathCagrisi(InvocationExpressionSyntax cagri) =>
         cagri.Expression is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "Math" } } erisim
