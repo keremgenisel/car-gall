@@ -124,6 +124,9 @@ değiştirmez.
   "önce var mı bak" sorgusu eklenmez.
 - **C3.** Yeni migration, yeni çeviri anahtarı ve yeni domain terimi **yok**. Arayüz değişmez,
   `docs/evidence/` değişmez.
+  - *AP-08 (PM onayı, 2026-12-01):* tek istisna personel ekleme formu (AC-22): formda yeri olmayan bir alanın hatası
+    (rol, dil, şube, bilinmeyen alan) bugün hiçbir yerde görünmüyordu; artık genel hata kutusunda
+    (`add-staff-error`) basılır. Yerli alanlar formun kendisinden türetilir. Çeviri anahtarı eklenmez.
 - **C4.** Reddedilen istek araca dokunmaz. Bugünkü "reddedilen istek alanları değiştirmez"
   ölçüleri (`0010b` AC-8, AC-5) yeşil kalır.
 - **C5.** `0010b` AC-4 bozulmaz. Geçerli gövdeyle var olmayan araç bugünkü gibi `404`
@@ -290,10 +293,10 @@ eşleniyor (`IdentityProblems.cs:50`). Personel var olsa da aynı. Ölçüldü:
 - **Opsiyonel değerler iki geçişte çözülür.** Birinci geçiş (bellek içi) değeri üretir. İkinci geçiş
   yalnız kapalılığı sorar. Kapalı alan + bozuk değer bugün `vehicle.field_closed` alıyor; sonra bozuk
   değerin kodunu alır. Bu R1'in doğal sonucu: bozuk değer hangi alana gelirse gelsin bozuktur.
-- `ValidateReferencesAsync` ve `ValidateBranchAsync` boş kimlik denetimini **kaybetmez**. Kayıt
-  yolu da onları çağırıyor; boş kimlik oraya hiç ulaşmaz ama denetim savunma olarak kalır. Erken
-  denetim ayrı ve küçük bir statik yöntemdir: `VehicleWriteRules.ValidateIds(branchId, modelId)`.
-  Aynı kodları üretir.
+- `ValidateBranchAsync` boş şube denetimini **kaybetmez**; boş kimlik oraya hiç ulaşmaz ama denetim
+  savunma olarak kalır. *AP-08 (PM onayı, 2026-12-01):* `ValidateReferencesAsync`'te boş model için ayrı bir denetim
+  bugün de yok: boş model kimliği veritabanına sorulur ve bulunamaz; değişmedi. Erken denetim ayrı ve
+  küçük bir statik yöntemdir: `VehicleWriteRules.ValidateIds(branchId, modelId)`. Aynı kodları üretir.
 - *Gerekçe:* `0029` B7/P4 ("bellek içi önce, veritabanı sonra") ve PM'in hedefi (gövde `422`'si
   bulunamadıdan önce). Hedefe bağlı kurallar (şase, kayıtlı model/şube muafiyeti) aracı okumadan
   koşamaz. Bu yüzden onlar `404`'ten sonra gelir. Bu sıra `0030` D6'nın alan ayarındaki sırasıyla aynı
@@ -314,6 +317,10 @@ aynısı yapılır: `Vehicle.HasDuplicateMedia(IReadOnlyList<Guid>)` `internal s
 - *Gerekçe:* C1. İki yolun iki kuralı `0010a` D8'in bilinen tuzağı (3).
 - *Bedel:* kural iki kez koşar: komutta erken, agregatta yazarken. Maliyeti iki tamsayı
   karşılaştırması.
+- *AP-08 (PM onayı, 2026-12-01):* AC-18 (i)'nin tarayıcısı ad tabanlı kirlenmeyi komut dosyası içinde sabit noktaya kadar
+  izler: yerel değişken, atama, ayrıştırma, desen tanımı, `foreach`, aynı dosyadaki yönteme ya da yerel
+  işleve geçen argüman → parametre; ilişkisel desende yönettiği ifade ya da özellik adı; `Math.Clamp/Max/Min`.
+  *Sınır:* akış dosyayı aşmaz; başka tipin alanı ya da özelliği üzerinden geçen değer görülmez.
 
 **D3 — Araç kaydı aynı sıraya geçer.** `CreateVehicleCommand`'da sıra şöyle olur:
 
@@ -350,7 +357,10 @@ Yöntem `0031` AC-68'inkidir (`PanoOzetiZinciriTests.cs:239-252`):
 - **Seçim:** `BaglamaOrtami.Izli` isteğe bir `TraceId` verir. `BaglamaOrtami.IstegeAit` o isteğin
   kayıtlarını seçer.
 - **Komutlar:** seçilen kayıtlardan `Microsoft.EntityFrameworkCore.Database.Command` kategorisinde ve
-  `Executed DbCommand` içerenler alınır.
+  `Executed DbCommand` içerenler alınır. *AP-08 (PM onayı, 2026-12-01):* `Failed executing DbCommand` da sayılır
+  (veritabanında düşen komut veritabanına gitmiştir). Kategorinin komut yürütmeyen bilinen yaşam döngüsü
+  kayıtları (oluşturma, başlatma, yürütülüyor, okuyucunun kapanması) açık bir listeyle sayılmaz; kategoride
+  bunların dışındaki her kayıt **kırmızı** verir.
 - **Sınıflama:** her satır içerdiği şema önekine göre sınıflanır. Önekler `identity.`,
   `vehicle_catalog.`, `vehicle_reference.`, `dealership.` ve `media.`'dır.
 - **Kırmızı:** hiçbir öneki taşımayan ya da birden çok önek taşıyan satır, sayılmadan **kırmızı**
@@ -440,7 +450,7 @@ sıra kuralı ve `0029`'da zaten yazılı. Kapsam (D6, D7) Proje Yöneticisinin 
 
 | Test | Bugün beklediği | Sonra |
 |---|---|---|
-| `frontend/src/features/identity/StaffRowActions.test.tsx:226` (`0008/AC-10`) | sahte `ApiError('identity.staff_not_found', 'role', 404)` → genel mesaj | sahte `ApiError('identity.invalid_role', 'role', 422)` → **aynı** genel mesaj. Beklenti değişmez, sahte sunucunun gerçek yanıtına eşitlenir. |
+| `frontend/src/features/identity/StaffRowActions.test.tsx:226` (`0008/AC-10`) | sahte `ApiError('identity.staff_not_found', 'role', 404)` → genel mesaj | sahte `ApiError('identity.invalid_role', null, 422, 'role')` → **aynı** genel mesaj. Beklenti değişmez, sahte sunucunun gerçek yanıtına eşitlenir. *AP-08 (PM onayı, 2026-12-01):* `not.toContain('404')` satırı `not.toContain('422')` olur (aynı niyet: durum kodu görünmez). |
 
 **Değişmeyen ama dokunulan alanda duran testler** (her biri tek hatalı gövde kullanıyor, D1 sonrası
 aynı sonucu verir):
@@ -555,7 +565,7 @@ Kelime eklendikten sonra çıkan yeni eşleşmeler tek sorunlu gövde kullanıyo
 - **AC-21.** *Var eşi.* Var olmayan personel ve geçerli rol (`content_editor`) `404
   identity.staff_not_found` döner. Var olan bir satış danışmanı (son Yönetici değil) ve geçerli rol bugünkü gibi `204` döner.
 - **AC-22.** Panel: rol değiştirmede `422 identity.invalid_role` genel hata mesajını gösterir ve kod
-  ekranda görünmez (`0008` AC-10). Personel eklemede mesaj anahtarı `staff.add.error.generic`'tir (`messageKeyFor` kataloğu dışındaki kodu genele düşürür) ve `field` hâlâ `role` olduğu için bugünkü yerde basılır. Vitest ile ölçülür.
+  ekranda görünmez (`0008` AC-10). Personel eklemede mesaj anahtarı `staff.add.error.generic`'tir (`messageKeyFor` kataloğu dışındaki kodu genele düşürür). *AP-08 (PM onayı, 2026-12-01):* formda `role` alanının hata yeri yok ve bu hata bugün hiçbir yerde basılmıyordu; artık `add-staff-error` kutusunda basılır (C3 istisnası). Aynı kural dil, şube ve bilinmeyen alan için de geçerlidir; yeri olan alanın (ör. `displayName`) hatası alanında kalır. Vitest ile ölçülür.
 
 **Belge (D8)**
 
@@ -569,7 +579,8 @@ Kelime eklendikten sonra çıkan yeni eşleşmeler tek sorunlu gövde kullanıyo
   isteklerin gövdesi yalnız `type`, `status`, `errorCode`, `field` ve (dil başına alanda) `locale` taşır.
   Bu cümle yalnız bu isteklere aittir. Başka kodlar başka yapısal parametre taşır:
   `media_asset_not_found` → `mediaAssetId`, `incomplete` → `parts`. Ölçülen istekler ve işaretler:
-  - düzenleme, var olmayan araç: tramer `"735291\u0085"` (işaret `735291`);
+  - düzenleme, var olmayan araç: tramer `"735291046\u0085"` (işaret `735291046`; *AP-08 (PM onayı, 2026-12-01):* kısa işaret
+    onaltılık TraceId/SpanId içinde rastlantıyla geçebiliyordu);
   - aynısı renk `"ISARET0035RENK\u0000"` ile;
   - ilan başlığı `"ISARET0035BASLIK\u0001"` ile;
   - var olan araçta şase `"ISARET0035SASE01"` (`vin_immutable`);
@@ -580,7 +591,8 @@ Kelime eklendikten sonra çıkan yeni eşleşmeler tek sorunlu gövde kullanıyo
 - **AC-25.** Aynı isteklerin günlük kayıtlarında (`GizlilikYakalayicisi`, isteğin `TraceId`'siyle
   süzülür; ileti, şablon değerleri ve kapsamlar dahil) işaret **bulunmaz**. *Var eşi:* her istek için
   süzülen kayıt sayısı ≥ 1'dir; yakalayıcı o isteği gerçekten görüyor. İkinci var eşi: işaret istek
-  gövdesinde gerçekten gönderildi; düzenek gönderilen baytları ölçer.
+  gövdesinde gerçekten gönderildi; düzenek gönderilen baytları ölçer. *AP-08 (PM onayı, 2026-12-01):* arama öncesi 16–32
+  haneli onaltılık koşular boşaltılır; maskelenmemiş bir kontrol satırındaki işaret yine bulunur.
 
 **Sayacın var eşi (şart (b))**
 
@@ -641,10 +653,11 @@ Kelime eklendikten sonra çıkan yeni eşleşmeler tek sorunlu gövde kullanıyo
 - **AC-30.** Mimari test: `frontend/src/shared/api/types.ts`'teki `STAFF_ROLES` dizisi ile
   `StaffRoleCode`'un anahtar kümesi eşittir. Ayrışma kırmızı verir. *Var eşi:* test iki listeyi de boş
   olmayan küme olarak okur; okunamazsa kırmızıdır, yeşil değil.
-- **AC-31.** Vitest: `changeStaffRole` `ApiError('identity.invalid_role', 'role', 422)` ile reddedilince
+- **AC-31.** Vitest: `changeStaffRole` `ApiError('identity.invalid_role', null, 422, 'role')` ile reddedilince
   ekran `staff.role.error.generic`'in metnini gösterir ve `identity.` metni görünmez. `addStaff` aynı
   hatayla reddedilince mesaj anahtarı `staff.add.error.generic`'tir. Çeviri anahtarı eklenmez; T6
-  "yok" kalır.
+  "yok" kalır. *AP-08 (PM onayı, 2026-12-01):* `ApiError`'ın imzası `(errorCode, traceId, status, field)`'tır; önceki
+  `ApiError(kod, 'role', 422)` yazımı `role`'ü `traceId`'ye koyuyordu (alan `null`).
 
 ### Sabotaj kataloğu (D5 matrisi + AC-8 sayacı)
 
@@ -666,7 +679,7 @@ sabotaj yanlış yeri bozmuştur.
 | S9 | Kapalılık denetimi birinci geçişe alınır (alan ayarı okumadan önce) | AC-6 (bozuk değer `field_closed` alır), AC-8 |
 | S10 | Şase karşılaştırması aşama 1'e çekilir (araç okunmadan, boş saklananla) | AC-4 / AC-5 (şase satırı `422` alır) |
 | S11 | Referans denetimi aşama 1'e çekilir | AC-5 (bilinmeyen model `422` alır), AC-8 |
-| S12 | Uçta "önce var mı" sorgusu eklenir (`FindAsync` → `404`) | AC-1–AC-3 |
+| S12 | Uçta "önce var mı" sorgusu eklenir (`FindAsync` → `404`) | AC-1, AC-2 (*AP-08 (PM onayı, 2026-12-01):* AC-3 var olan araçla ölçer; ön sorgu onu geçirir, kırmızıya dönemez) |
 | S13 | Bellek içi sonuçlar hesaplanır ama araç okunduktan sonra döndürülür | AC-1, AC-8 |
 | S14 | Kayıtta `ValidateCoreValues` referanslardan sonra | AC-11, AC-12 |
 | S15 | Kayıtta `ValidateIds` şubeden sonra | AC-12 (`dealership` > 0) |
@@ -705,7 +718,7 @@ sabotaj yanlış yeri bozmuştur.
 
 - [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
       Sabotaj kataloğu komutuyla ve sonucuyla yazıldı.
-- [ ] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C3).
+- [ ] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C3). *AP-08 (PM onayı, 2026-12-01):* personel ekleme formunun hata kutusu istisnası (AC-22) vitest ile ölçülür.
 - [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi dahil.
 - [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok.
 - [ ] <!-- DoD:T5 --> Yeni migration **yok**.
