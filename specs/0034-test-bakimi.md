@@ -356,6 +356,12 @@ korunur ve iki parçaya genişler.
   kayıt parametresine `///`). Kapı olarak çok gürültülü.
 - *Bedel:*
   - (B) bir diff tabanı ister ve dosyanın baştan yazıldığı değişikliği görmez.
+  - (B) yalnız `//` ve `///` satır yorumlarını görür: sahibi `/* … */` ya da `/** … */` blok yorumu taşıyan
+    üyenin araya eklemesi işaretlenmez (QA 2 gürültü 1).
+  - Karışık parçada (yorum düzenlenip araya üye eklenince) sahip yeni bir `///` yorumu almışsa değişiklik
+    yeşildir: "yeni üye kendi özetiyle, sahip düzenlenmiş özetiyle" (V7, 4f8edb4) ile "sahibin özeti yeni üyeye
+    geçti, sahip başka bir özet aldı" metinden ayırt edilemez. Kırmızı olan, sahibe yalnız `//` notunun kaldığı
+    biçimdir (QA 2 BULGU-7, K1).
   - Hiçbir parça bir yorumun anlamının üyesine uyup uymadığını ölçmez. Bu yapısal olarak karar
     verilemez (§ Ölçülemeyen).
 
@@ -421,10 +427,14 @@ Mimari karar yok; Karar Defteri değişmez.
   - *AP-08 (PM onayı, 2026-12-01): ölçüm D12 Bedel'ini düzeltti.* 2 adımlı kurulum ekranı koşu başına
     üretilen **gerçek** tohumu, kare kodu ve kurtarma kodlarını gösterir; dört spec (`iki-adimli`,
     `evidence-0008`, `evidence-0013`, `evidence-0023`) kurulumu gerçekten yapar (QA 2 BULGU-1'in sondası).
-    Bu değerler DOM metninde ve pikselde bulunur. Maskeleme üç yolla yapılır: değerle (testin yardımcıları
-    tohumu ve kodları `tmpdir()` altındaki sır birikimine ekler), yapısal kurallarla (`codes`/`recoveryCodes`,
+    Bu değerler DOM metninde ve pikselde bulunur. Maskeleme üç yolla yapılır: değerle, yapısal kurallarla (`codes`/`recoveryCodes`,
     kurtarma kodu biçimi, kare kodun SVG yolu) ve görüntü silmeyle (kurulum ekranını taşıyan izin görüntüleri
-    ve ekran görüntüleri yapıttan çıkar). Tarama üçünü de denetler.
+    ve ekran görüntüleri yapıttan çıkar). Tarama üçünü de denetler. Değer listesinin iki kaynağı vardır:
+    tohumu ve kodları OKUYAN yardımcılar onları `tmpdir()` altındaki, koşu başında sıfırlanan sır birikimine
+    ekler; kurulumu başlatıp tohumu yalnız ekranda gösteren testler (ör. `evidence-0013` AC-10/AC-56) hiçbir
+    yardımcıdan geçmez, bu yüzden maskeleyici `two-factor-manual-secret` öğesinin metnini yapıtın kendisinden de
+    derler: DOM anlık görüntüsü ve aria anlık görüntüsü (`error-context.md`, raporun `data/*.md`'si; QA 2
+    BULGU-6).
   - Video kaydı açılmaz (D7'de yok).
   - Listede olmayan ve yapısal kurala uymayan bir değer (ör. testin kendi açtığı geçici bir hesabın
     parolası) maskelenmez. Bu değerler testin kendi koddaki sabitleridir ve depoda zaten açıktır.

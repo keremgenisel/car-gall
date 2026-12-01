@@ -215,6 +215,13 @@ testlerin verisini de taşır. Üç kural *(spec `0034` D11)*:
   sayfa açılmadan önce kurulması gereken veri için kalabilir: `iletisim.spec`'in özel günü şubenin yerel
   tarihine göre hesaplanıp sayfadan önce yazılmalı; o okuma tarihi verir, sırayı vermez.
 
+*Bilinen sınır (PM kararı, 2026-12-01):* dokuz dosya (`arac-duzenleme`, `arac-medyasi`, `evidence-0012a/b/c`,
+`evidence-0023`, `parca-haritasi`, `toplu-eylem`, `yayin-akisi`) az önce kurduğu aracı tek bir
+`/api/admin/vehicles?…&pageSize=100&sort=recently-added` okumasında şasesiyle arar. Araç saniyeler önce kurulur
+ve kimliği zamana göre sıralı (UUID v7) olduğundan ilk 100'ün dışına düşmesi için arada 100'den fazla araç
+kurulmalıdır; sıralama değişirse test yüksek sesle düşer. Sayfa döngüsü olan yerler sona dek okur ve 200 sayfada
+"sayfalama bitmedi" ile düşer (`0034` D4).
+
 ### Bilinen, ölçülmüş kırılgan testler
 
 Kırılgan bir test yeniden denemeyle, atlamayla ya da karantinayla **gizlenmez**: olduğu gibi kalır ve
