@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla; CLARIFY B1–B9 işlendi) |
+| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla; CLARIFY B1–B9 ve delta N1–N3 işlendi) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `BuildingBlocks` (yeni `ProblemBody`; `TextRule.FieldKey`/`KeyOr` kalkar) · sekiz problem yazıcısı (`Identity`, `Leads`, `Content`, `VehicleReference`, `VehicleCatalog`, `Dealership`, `Notifications`, `Media`) · anahtar yansıtan sekiz site (`VehicleReference`, `Dealership` ×3, `Content` ×2, `VehicleCatalog` ×2, `Media`) · `Host.Tests`, `Architecture.Tests`, modül test projeleri · `docs/conventions.md` § 5 |
@@ -310,13 +310,20 @@ ailesi (marka/model, şube/galeri, içerik) eşleşmeyen alan hatasını sessizc
 **D2 — Kapı: sabit dosya listesi, Roslyn.** *(CLARIFY B2)* Architecture testi `src/` altında `"errorCode"` dize
 sabitini taşıyan **her** `.cs` dosyasını bulur ve sınıflar. Bugün tam 15 dosya; `"about:blank"` seçimi
 `LoginRateLimitPolicy.cs` ve `LeadRateLimitPolicy.cs`'i kaçırıyordu, ikisinde o dize yok.
-- **Yazıcılar** (sabit liste, sekiz dosya; § Context tablosu): `ProblemBody.Create(` çağrısı vardır.
-  *(B3 ii)* `Parameters` üyesine **hiç** erişilmez (yalnız `foreach` değil). Sabit olmayan dizinli öğe ataması
-  yoktur. *(B3 iii)* Bu hem atama biçimini (`body[x] = …`) hem başlatıcı biçimini (`{ [x] = … }`) kapsar.
+- **Yazıcılar** (sabit liste, sekiz dosya; § Context tablosu): dosyada `ProblemBody.Create(` çağrısı vardır
+  (dosya genelinde). *(Delta N1)* Aşağıdaki iki kural **yalnız yazıcının kendi sınıfında** (`XProblems`, ör.
+  `ContentProblems`, `CatalogProblems`) uygulanır; aynı dosyadaki öbür kod (uçlar, kayıtlar) serbesttir:
+  - *(B3 ii)* `Parameters` üyesine **hiç** erişilmez (yalnız `foreach` değil);
+  - *(B3 iii)* sabit olmayan dizinli öğe ataması yoktur, hem atama (`body[x] = …`) hem başlatıcı (`{ [x] = … }`)
+    biçiminde. **"Sabit"** anlamsal modelin sabit değeridir (`SemanticModel.GetConstantValue`: dize sabiti ya da
+    `const` üye), sözdizimi değil.
+  - *Temiz eşler:* `VehicleAdminEndpoints.cs:347` (`satir.Parameters`, toplu eylem satırı) ve `:496` (kayıt
+    özelliği) yazıcı sınıfının dışında, geçer. `ContentEndpoints.cs:131-136`'nın başlatıcısı
+    (`[HomeTextField.IntroTitleKey] = …`, `const` üye dizini) hem sınıf dışında hem sabit, geçer.
 - **Sabit gövdeler** (sabit liste, yedi dosya): `BindingErrorHandler.cs`, `LoginRateLimitPolicy.cs`,
   `PasswordChangeGate.cs`, `TwoFactorSetupGate.cs`, `CrossOriginGuard.cs`, `LeadRateLimitPolicy.cs`,
-  `NewsletterRateLimitPolicy.cs`. Öğe ataması yalnız dize sabiti dizinle yapılır (`body["field"] = field`
-  serbest).
+  `NewsletterRateLimitPolicy.cs`. Öğe ataması yalnız **sabit** dizinle yapılır (aynı anlamsal tanım, iki biçim;
+  `body["field"] = field` ve `{ ["status"] = 429 }` serbest).
 - `ProblemBody.cs`'in kendisi. *(B3 i)* `ProblemBody`'de `about:blank` için genel (`public`/`internal`) bir
   sabit yoktur; değer yöntemin içinde yazılır.
 - *(B3 iv)* `src/Modules` altında `TypedResults.Problem`, `Results.Problem`, `TypedResults.ValidationProblem` ve
@@ -427,8 +434,8 @@ yanıtının alan anahtarı; panelde görünmüyorlar (ölçüldü). PM'in yetki
 | T6 | `Content.Tests/Integration/AnaSayfaMetinleriTests.cs:244` | alan `ar` | `locales` | D3 |
 | T7 | `Media.Tests/Integration/AltMetniUcuTests.cs:66-80` (`0012a` AC-14) | `locale` = gönderilen kod | `locale` parametresi yok | D3 |
 | T8 | `VehicleReference.Tests/MarkaYonetimiTests.cs:239` | `displayNames.de` | `displayNames` | D3 |
-| T10 | `Media.Tests/Integration/IslemeHattiTests.cs:546` | `Parameters["status"]` = `ready` | `Parameters["assetStatus"]` | D9 |
 | T9 | `Dealership.Tests/Domain/MetinKuraliTests.cs:184-192` | `FieldKey`/`KeyOr` | silinir; yerine D1'in `ProblemBody` testi (AC-1) ve AC-5'in satırları | D3 |
+| T10 | `Media.Tests/Integration/IslemeHattiTests.cs:546` | `Parameters["status"]` = `ready` | `Parameters["assetStatus"]` | D9 |
 
 **Değişmeyen (ölçüldü):** `PanelDogrulamaTests.cs:206-227` (`0029` BULGU-4) sonucu aynı (`name`,
 `optionalValues`). `AracKaydiTests.cs:158-183`, `AracDuzenlemeTests.cs:262-276` ve `PanelDogrulamaTests.cs:453-499`
@@ -460,10 +467,19 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
   döner. Gövde: `status` = 422 (tamsayı), `type` = `about:blank`, `errorCode` =
   `content.validation_failed`, `fields` = `locales` (yayınlamada `locale`) ve o anahtar =
   `content.locale_not_enabled`. Gövdenin üyeleri yalnız bu beşidir.
-- **AC-4.** D2 kapısı: listedeki sekiz yazıcıda `ProblemBody.Create(` çağrısı var, `Parameters` üzerinde
-  `foreach` yok. Listedeki yedi sabit gövdede yalnız sabit dizinli öğe ataması. Listede olmayan,
-  `"about:blank"` taşıyan dosya yok. Listedeki her dosya var. *Var eşi:* aynı tarayıcı bugünkü `main`'in
-  sekiz yazıcısında `foreach` bulur (testin kendi kontrol satırı, kaynak metin sabitiyle).
+- **AC-4.** *(Delta N2: D2 ile hizalı.)* Architecture testi, Roslyn + anlamsal model:
+  - **seçici:** `src/` altında `"errorCode"` dize sabitini taşıyan dosyalar tam olarak sekiz yazıcı + yedi sabit
+    gövde + `ProblemBody.cs`'tir. Listede olmayan böyle bir dosya kırmızıdır; listedeki dosya yoksa kırmızıdır;
+  - sekiz yazıcı dosyasının her birinde `ProblemBody.Create(` çağrısı var (dosya genelinde);
+  - (ii) yazıcı sınıfında `Parameters` üyesine erişim yok;
+  - (iii) yazıcı sınıfında ve yedi sabit gövdede sabit olmayan dizinli öğe ataması yok, iki biçimde (atama ve
+    başlatıcı), "sabit" = `GetConstantValue`;
+  - (iv) `src/Modules`'te `TypedResults.Problem`, `Results.Problem`, `TypedResults.ValidationProblem`,
+    `Results.ValidationProblem` çağrısı yok;
+  - (i) `ProblemBody`'de `about:blank` için genel sabit yok.
+  - *Var eşleri:* tarayıcı bugünkü `main`'in yazıcı metninde `foreach (… error.Parameters)` bulur (testin kendi
+    kontrol satırı, kaynak metin sabitiyle). D2'nin temiz eşleri (`VehicleAdminEndpoints.cs:347`, `:496`;
+    `ContentEndpoints.cs:131-136`; sabit gövdelerin iki biçimi; `Program.cs:221`) yeşildir.
 
 **Yansıtma (D3, D5)**
 
@@ -582,7 +598,7 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S11i | *(B3 i)* `ProblemBody`'ye `public const string AboutBlank` eklenir | AC-4 |
 | S11j | *(B5 i)* Ara katmanın okuması `finally` dışına alınır ve uç istisna fırlatır | AC-17'nin istisna satırı: test ucu ayrıca bir istisna yolu taşır, Warning satırı yine beklenir |
 | S11d | *(şart (a))* Olay ayrılmış ad taşımayan hatada da eklenir | AC-1 var eşi, AC-17 var eşi |
-| S12 | Yeni bir modül yazıcısı listeye eklenmeden `"about:blank"` yazar (geçici dosya) | AC-4 |
+| S12 | Yeni bir modül yazıcısı listeye eklenmeden `"errorCode"` dize sabitini yazar (geçici dosya; *delta N2:* seçici bu dizeyle seçer, `"about:blank"` yetmez) | AC-4 (seçici) |
 | S13 | Sabit gövdeli bir kapıya `body[key] = value` (değişken dizin) eklenir | AC-4 |
 | S14 | Content'te dil hatası yeniden çıplak dil koduyla yazılır | AC-3, AC-5 |
 | S15 | `DealershipLocales.Filter` tanınmayan dili yeniden `name.<kod>` yazar | AC-5, AC-9 |
