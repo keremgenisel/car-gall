@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-01 — Proje Yöneticisi kararı, dört ek şartla) |
+| **Durum** | Tamamlandı (2026-12-01) — kararlar ve kriterler #164 → `d11d1ec`, uygulama #165 → `d22ebb9` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | Yalnız testler ve CI: `frontend/e2e/*` (8 dosya), `frontend/playwright.config.ts`, `.github/workflows/ci.yml` (e2e işi), `frontend/scripts/check-doc-comments.mjs`, yeni `frontend/src/test/setup.ts` (vitest kurulumu, B5), yeni `frontend/scripts/e2e-yapit-maskele.mjs` (D12), iki vitest dosyası, `tests/VehicleCatalog.Tests` (ilan adresi kuran testler), `tests/Architecture.Tests/YorumKapisiTests.cs`. Üretim koduna tek dokunuş bir **yorum** satırı (D9). |
@@ -362,6 +362,8 @@ korunur ve iki parçaya genişler.
     yeşildir: "yeni üye kendi özetiyle, sahip düzenlenmiş özetiyle" (V7, 4f8edb4) ile "sahibin özeti yeni üyeye
     geçti, sahip başka bir özet aldı" metinden ayırt edilemez. Kırmızı olan, sahibe yalnız `//` notunun kaldığı
     biçimdir (QA 2 BULGU-7, K1).
+  - Aynı sınırın `//` ikizi: tabanda sahibin yalnız `//` notu varsa ve sahip yeni bir `//` notu alırsa
+    değişiklik yeşildir (K1b, K1e); V9'dan metinden ayırt edilemez (QA 2 son kontrol gürültüsü, PM kapanışta ekledi).
   - Hiçbir parça bir yorumun anlamının üyesine uyup uymadığını ölçmez. Bu yapısal olarak karar
     verilemez (§ Ölçülemeyen).
 
@@ -716,23 +718,23 @@ Biçimler kapının kapsadığı ama projenin derlemediği bir klasöre (A) ya d
 
 ## Definition of Done
 
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test/ölçü eşlemesi PR'da tabloyla
-      gösterildi. Sabotaj ve kirli veri ölçüleri komutuyla ve sonucuyla yazıldı.
-- [ ] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz kriteri yok, `docs/evidence/` değişmez (AC-11).
-- [ ] <!-- DoD:T3 --> Backend testleri yeşil (`docs/testing.md`); D5 ve D9 dahil.
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil; yorum kapısının yeni hâli dahil.
-- [ ] <!-- DoD:T5 --> Yeni migration **yok**.
-- [ ] <!-- DoD:T6 --> Çeviri anahtarı **yok**.
-- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok**.
-- [ ] <!-- DoD:T8 --> Mimari karar **yok**; `docs/testing.md` D11 ile güncellendi.
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil, üç denemede (`docs/git.md` § 4, D10).
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test/ölçü eşlemesi PR'da tabloyla
+      gösterildi. Sabotaj ve kirli veri ölçüleri komutuyla ve sonucuyla yazıldı. — 47/47; kriter → test tablosu #165 gövdesinde. AP-08: D4 genişlemesi (evidence-frontend-001, yayin-akisi, evidence-0021 Fiat/BMW/Mercedes, ortak-ayar ×2, galeri/eksik-bilgi sayfa tavanı), D5 SayanModelAdCozucu, D3 yerel tarih okuması, D6 genişlemesi (ComparePage, FavoritesPage, SocialLinksSlot, Talepler ×2), D12 ek yollar + kurulum ekranı görüntüleri + yapıttan tohum hasadı, D12/D9 Bedel düzeltmeleri.
+- [x] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz kriteri yok, `docs/evidence/` değişmez (AC-11). — `docs/evidence/` değişmedi.
+- [x] <!-- DoD:T3 --> Backend testleri yeşil (`docs/testing.md`); D5 ve D9 dahil. — Backend tam takım yeşil (QA 2 yerelde 717 sn); D5 ölçüsü tam koşuda 0 toyota satırı; 0026 BildirimSinirTests (5e69a5a) düzeltildi.
+- [x] <!-- DoD:T4 --> Mimari testler yeşil; yorum kapısının yeni hâli dahil. — Architecture 281/281; D9 katalog 46/46, AC-45 tarihçe yeniden koşusu 101 commit (yalnız 004c44c, 5e69a5a); kalıcı Gecmis_3d91092 ve Gecmis_4f8edb4 yeşil; kapanış commit'inde yeniden koşuldu.
+- [x] <!-- DoD:T5 --> Yeni migration **yok**. — yok; yalnız iki migration'da `/// <inheritdoc />` satırı silindi (D9 A, AP-08).
+- [x] <!-- DoD:T6 --> Çeviri anahtarı **yok**. — yok.
+- [x] <!-- DoD:T7 --> Yeni domain terimi **yok**. — yok.
+- [x] <!-- DoD:T8 --> Mimari karar **yok**; `docs/testing.md` D11 ile güncellendi. — `docs/testing.md`: kırmızı iz, maskeleme, bilinen ölçülmüş kırılganlar (ComparePage BULGU-5 ~%0,5; Pano AC-11 ve Talepler AC-43 aday), recently-added tek okuma sınırı.
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil, üç denemede (`docs/git.md` § 4, D10). — son head `7e9001c`: CI 46649219963 + Performans 46649220055, deneme 1/2/3 altısı yeşil; tek yapıt backend-test-results. Geçici kırmızı dal koşuları 46601857343 (maskeli, yapıt indirildi-tarandı-silindi) ve 46605652511 (maskesiz → tarama kırmızı, yükleme yok); dal silindi.
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
-      bunun yerine geçmez.
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
-      ve spec `specs/done/` klasörüne taşındı; ardından `tests/Architecture.Tests`in tamamı koşturuldu.
+      bunun yerine geçmez. — QA 2 üç tur: @907de02 5 gerçek (0/1/4) + 8 gürültü; @e5be99b 2 gerçek (0/0/2) + 4 gürültü; @7e9001c 0 gerçek + 1 gürültü.
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. — karşılanmayan kriter yok; bilinen sınırlar D8/D9/D12 Bedel'inde ve testing.md'de. İlk paket ±0 (119515 B).
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-12-01, `d22ebb9`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
+      ve spec `specs/done/` klasörüne taşındı; ardından `tests/Architecture.Tests`in tamamı koşturuldu. — bu kapanış.
 
 ---
 
@@ -740,13 +742,26 @@ Biçimler kapının kapsadığı ama projenin derlemediği bir klasöre (A) ya d
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e d22ebb9^:specs/0034-test-bakimi.md` → var; #164 → `d11d1ec`. |
+| **Kriter sayısı: önce → bugün** | 32 → 47 | Spec PR'ında 32 (D1–D11) → PM şartları (a)–(d) ile 39 (D12) → CLARIFY ile 47; uygulamada sayı değişmedi. |
+| **Spec revizyon sayısı** | 4 | CLARIFY (QA 1, 12 bulgu 0/6/6) + delta N1–N2 (git diff hizalaması) + QA 2 ilk tur sonrası AP-08 (D12 Bedel: kurulum ekranı tohumu gerçek değer) + ikinci tur sonrası AP-08 (D12 tohum kaynakları, D9 Bedel K1 sınırı ve `/* */` sahibi). |
+| **Düzeltme turu sayısı** | 2 | QA 2 ilk tur (BULGU-1…5) + ikinci tur (BULGU-6/7, gürültü 1/3). Son kontrol temiz. |
+| **Dış bulgu (gerçek/gürültü)** | 7 / 13 | İlk tur 5/8 (0/1/4: kendi hesabın TOTP tohumu ve kurtarma kodları maskeden geçiyordu; D9 B karışık parça ve ad değişikliği körlüğü; D8 yanlış pozitifleri; yük altında iki vitest adayı); ikinci tur 2/4 (yardımcısız kurulum ekranı tohumu; K1/K2 karışık parça biçimleri); son kontrol 0/1. |
+| **Uygulama içi bulgu** | 8 | AC-45 tarihçesi gerçek 0026 kusuru buldu (5e69a5a) ve 3d91092 yanlış pozitifi · ikinci sahte çözümleyici varsayılanı (SayanModelAdCozucu) · yardımcı evidence.spec'e düşünce 0030/AC-83 kapısı kırmızı · ilk sayfa bağımlıları (spec listesi dışında 7 test) · galeri 12 sayfa tavanı (kirli DB 299 ilan) · ComparePage'in ikinci kırılganlık mekanizması (useRetryFocus, ürün kartı) · kurulum ekranı görüntüleri (screencast/png) · `--since` saatsiz tarih öğleden sonra 004c44c'yi düşürüyordu. |
+| **Regresyon sayısı** | 0 | Ürün kodu yalnız yorum satırı değişti; ilk paket ±0. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-12-01 (`d22ebb9`). |
 
 **Bu spec'ten çıkarılan ders:**
+
+1. **Sırrı listeden değil yapıttan topla** (BULGU-1, BULGU-6). Yardımcının biriktirdiği değer listesi,
+   yardımcıyı atlayan teste kördür; ekranda görünen sır yapıtın kendisinden (DOM/aria anlık görüntüsü)
+   hasat edilmeli. Metin maskelenince iş bitmez: aynı ekran screencast ve png'de piksel olarak da durur.
+2. **"İlk sayfa" bağımlılığı tek desenle aranmaz.** Tavanlı sayfa döngüsü, `pageSize=100` tek okuması,
+   marka filtresinde `.first()` ve tohum bileşimine güven aynı sınıftır; temiz CI yığını hiçbirini
+   göstermez, yalnız kirli yerel DB'de tam koşu gösterir. Sayfa döngüsü sessiz tavan değil, yüksek sesli
+   emniyetle biter.
+3. **Kural metni ölçümle düzeltilir** (BULGU-7, K1). Yazılı kuralı birebir uygulamak meşru iki biçimi
+   (V7, 4f8edb4) kırmızıya çevirdi; ayırt edilemeyen durum kapıya değil, Bedel'e yazılır. Tarihçe yeniden
+   koşusu her kural değişikliğinde tekrarlanır.
+4. **Saatsiz tarih şimdiki saati alır.** `git log --since=YYYY-MM-DD` günün o anki saatini kullanır;
+   pencere öğleden sonra kayar. Tarihçe kapısında saati `T00:00:00Z` ile sabitle.
