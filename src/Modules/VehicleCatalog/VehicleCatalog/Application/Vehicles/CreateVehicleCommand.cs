@@ -34,6 +34,10 @@ internal sealed record CreateVehicleRequest(
 /// (referans ve şube sorguları), en son yazma. Tersi olsaydı biçimsiz bir istek için altı
 /// referans sorgusu atılırdı.</para>
 ///
+/// <para><b>Hata sırası (`0035` D3, R9):</b> şase → renk → tip kodu biçimi → fiyat → eksi km → yıl aralığı →
+/// boş şube → boş model, hepsi bellek içi; sonra model, tip kodu ve şube aramaları, en son tekil şase
+/// (`409`). Yanıt tek hata taşır; aynı istekte iki hata varsa önce gelen döner.</para>
+///
 /// <para><b>Altı referans alanı AYRI AYRI doğrulanır</b> (AC-5) ve hata hangi alanın
 /// düştüğünü söyler: "bir şey yanlış" diyen bir kod personele hangisini düzelteceğini
 /// söylemez (AC-42).</para>
@@ -99,6 +103,21 @@ internal sealed class CreateVehicleCommand(
             return Result.Failure<Guid>(price.Error);
         }
 
+        // `0035` D2/D3 — yıl/km kuralı agregatın kendisinden, referans ve şube aramalarından önce.
+        Result coreValues = Vehicle.ValidateCoreValues(request.ModelYear, request.MileageKilometers);
+
+        if (coreValues.IsFailure)
+        {
+            return Result.Failure<Guid>(VehicleWriteRules.CoreFailure(coreValues.Error));
+        }
+
+        Result ids = VehicleWriteRules.ValidateIds(request.BranchId, request.VehicleModelId);
+
+        if (ids.IsFailure)
+        {
+            return Result.Failure<Guid>(ids.Error);
+        }
+
         Result references = await rules.ValidateReferencesAsync(
             request.VehicleModelId,
             request.BodyType,
@@ -137,11 +156,7 @@ internal sealed class CreateVehicleCommand(
             // Eşlemeyi burada yapmak AC-42'nin "hatalı alan işaretlenir" sözünü kilometre
             // ve model yılı için de tutturuyor; aksi hâlde form genel hataya düşerdi ve
             // personel hangisini düzelteceğini bilemezdi.
-            return Failure(vehicle.Error.Code, vehicle.Error.Code switch
-            {
-                Vehicle.NegativeMileage => VehicleFieldNames.Mileage,
-                _ => VehicleFieldNames.ModelYear,
-            });
+            return Result.Failure<Guid>(VehicleWriteRules.CoreFailure(vehicle.Error));
         }
 
         context.Vehicles.Add(vehicle.Value);
