@@ -18,6 +18,13 @@ interface Detay {
 
 const onbellek = new Map<string, Promise<readonly Detay[]>>()
 
+/**
+ * `0034` D4 genişlemesi (AP-08) — sayfalama sonuna kadar okunur. Eski sınır 12 sayfaydı (288 ilan): birikmiş
+ * veride tohum ilanı 13. sayfaya düşünce test "tohumda … yok" diye yanlış kırmızı verdi. Sınır yerine yüksek
+ * sesli bir emniyet var: sayfalama hiç bitmezse sessizce kesmez, düşer.
+ */
+const SAYFALAMA_EMNIYETI = 200
+
 /** Vitrindeki bütün ilanların detayı; bir kez okunur. */
 function detaylar(request: APIRequestContext): Promise<readonly Detay[]> {
   const anahtar = 'tumu'
@@ -26,7 +33,10 @@ function detaylar(request: APIRequestContext): Promise<readonly Detay[]> {
       anahtar,
       (async () => {
         const sonuc: Detay[] = []
-        for (let sayfa = 1; sayfa <= 12; sayfa += 1) {
+        for (let sayfa = 1; ; sayfa += 1) {
+          if (sayfa > SAYFALAMA_EMNIYETI) {
+            throw new Error(`sayfalama bitmedi: ${SAYFALAMA_EMNIYETI} sayfa okundu`)
+          }
           const liste = (await (
             await request.get(`/api/catalog/showcase-listings?locale=tr&page=${sayfa}&pageSize=24`)
           ).json()) as { items: { slug: string }[] }

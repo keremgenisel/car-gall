@@ -66,18 +66,23 @@ test('0030/AC-75: harita Zorunlu — panel listesinde haritasız aracın satır�
   ).toHaveCount(0)
 })
 
-/** Aracın panel listesindeki sayfası (varsayılan sıralama ve sayfa boyutu; ekranla aynı uç). */
+/**
+ * Aracın panel listesindeki sayfası (varsayılan sıralama ve sayfa boyutu; ekranla aynı uç). `0034` D4 genişlemesi
+ * (AP-08): eski sınır 20 sayfaydı; sayfalama sonuna kadar okunur, bitmezse emniyet yüksek sesle düşer.
+ */
 async function panelSayfasiAsync(page: Page, vehicleId: string): Promise<number> {
-  for (let sayfa = 1; sayfa <= 20; sayfa++) {
+  for (let sayfa = 1; ; sayfa++) {
+    if (sayfa > 200) {
+      throw new Error('sayfalama bitmedi: 200 sayfa okundu')
+    }
     const govde = (await (
       await page.request.get(`/api/admin/vehicles?locale=tr&page=${sayfa}`)
-    ).json()) as { items: { vehicleId: string }[] }
+    ).json()) as { items: { vehicleId: string }[]; totalPages: number }
     if (govde.items.some((item) => item.vehicleId === vehicleId)) {
       return sayfa
     }
-    if (govde.items.length === 0) {
-      break
+    if (govde.items.length === 0 || sayfa >= govde.totalPages) {
+      throw new Error(`${vehicleId} panel listesinde yok (${sayfa} sayfa okundu)`)
     }
   }
-  throw new Error(`${vehicleId} panel listesinde yok`)
 }
