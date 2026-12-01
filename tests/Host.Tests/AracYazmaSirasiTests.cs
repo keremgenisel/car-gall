@@ -184,10 +184,12 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
 
     // ================================================================ AC-6, AC-10
 
-    [Theory(DisplayName = "0035/AC-6: kapalı tramer + bozuk değer 422 vehicle.invalid_field_value (a); kapalı tramer + geçerli değer 422 vehicle.field_closed (b, var eşi)")]
-    [InlineData("AC-6a", "abc", "vehicle.invalid_field_value")]
-    [InlineData("AC-6b", "1000", "vehicle.field_closed")]
-    public async Task KapaliAlan(string no, string deger, string kod)
+    [Theory(DisplayName = "0035/AC-6: kapalı tramer + bozuk değer 422 vehicle.invalid_field_value (a); kapalı tramer + geçerli değer 422 vehicle.field_closed (b, var eşi); QA 2 BULGU-3: kapalı tramer (geçerli) + bilinmeyen model → reference_not_found (c), + bilinmeyen şube → branch_not_found (d) — kapalılık aşama 3'ün sonunda")]
+    [InlineData("AC-6a", "abc", "", "vehicle.invalid_field_value", Tramer)]
+    [InlineData("AC-6b", "1000", "", "vehicle.field_closed", Tramer)]
+    [InlineData("AC-6c", "1000", "model", "vehicle.reference_not_found", "vehicleModelId")]
+    [InlineData("AC-6d", "1000", "sube", "vehicle.branch_not_found", "branchId")]
+    public async Task KapaliAlan(string no, string deger, string ek, string kod, string alan)
     {
         try
         {
@@ -196,7 +198,13 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
                 Json(new JsonObject { ["formState"] = "closed", ["publicVisibility"] = "hidden", ["version"] = 1 }));
             Assert.True(kapandi.StatusCode == HttpStatusCode.OK, await kapandi.Content.ReadAsStringAsync());
 
-            await BekleAsync(new Satir(no, $"VAR, kapalı tramer {deger}", Put, true, [Opsiyonel(TramerDegeri(deger))], 422, kod, Tramer));
+            Func<JsonObject, JsonObject>[] bozmalar = ek switch
+            {
+                "model" => [ModelBilinmeyen, Opsiyonel(TramerDegeri(deger))],
+                "sube" => [SubeBilinmeyen, Opsiyonel(TramerDegeri(deger))],
+                _ => [Opsiyonel(TramerDegeri(deger))],
+            };
+            await BekleAsync(new Satir(no, $"VAR, kapalı tramer {deger} {ek}", Put, true, bozmalar, 422, kod, alan));
         }
         finally
         {
