@@ -410,7 +410,9 @@ Mimari karar yok; Karar Defteri değişmez.
     paketlenir; gömülü zip yeniden base64'lenip `index.html`'e geri yazılır.
 - **Tarama:** maskelenmiş kopyada liste yeniden aranır. Bulunursa adım kırmızı verir ve yükleme
   yapılmaz. Hata iletisi dosya yolunu ve değerin listedeki sırasını basar, değeri basmaz.
-- Değer listesi job dışına çıkmaz: dosyaya yazılmaz, yalnız adım içinde bellekte tutulur.
+- Değer listesi job dışına çıkmaz. Liste adım içinde bellekte kurulur; **tek istisna** çerez
+  biriktirme dosyasıdır *(QA 1 N1)*. O dosya yapıt dışında, `tmpdir()` altında durur ve yüklenen
+  klasöre kopyalanmaz. AC-46 dosyanın adının da yapıtta olmadığını ölçer.
 - *Gerekçe:* değerler ortam kapanınca işe yaramaz, ama depo public ve bunu kanıtlamak, varsaymaktan
   ucuz. Liste koşudan toplandığı için yeni bir çerez biçimi ya da parola kaynağı eklendiğinde desen
   güncellemesi gerekmez; yalnız yeni bir kaynak türü eklenirse liste genişler.
@@ -601,10 +603,24 @@ yazılır.
   yeni ayarla yeşil verir. Hiç belirmeyen öğe yeni ayarla kırmızı verir.
 - **AC-44.** D9 (B)'nin "var" kümesi yeşildir: kaydırmalı ekleme (yorumlu yeni üye yorumlu eski üyenin
   önüne), bölüm başlığı yorumunun altına üye ekleme ve bir üyenin yorumuyla birlikte taşınması.
+  *(QA 1 N2)* Kaydırma fikstürü kopyala-yapıştır durumudur: yeni üye, eski üyenin birebir aynı
+  özetiyle onun önüne eklenir. Kendi-testi önce `git diff`'in eklenmiş bloğu **kusur biçiminde**
+  (eski yorum ile eski üye arasında) gösterdiğini assert eder, sonra kapının yeşil kaldığını ölçer.
+  - *Ölçüldü (git, 2026-12-01, yerel sonda):* taban `/// <summary>A</summary>` + `public int A;`, head
+    `/// <summary>A</summary>` + `public int B;` + `/// <summary>A</summary>` + `public int A;`.
+    Varsayılan ayarla (indent heuristic açık) myers, histogram ve patience bloğu temiz biçimde,
+    `{` ile eski yorum arasında gösterdi. `--no-indent-heuristic` ile aynı blok kusur biçiminde,
+    `/// <summary>A</summary>` ile `public int A;` arasında göründü.
+  - Yani git'in gösterdiği hizalama ayara bağlı. Fikstür kusur biçimini `--no-indent-heuristic` ile
+    üretir ve assert eder. Kapı iki ayarla da yeşil kalmalıdır.
+  - Farklı metinli çok satırlı özetler fikstür olarak kullanılmaz; git onları kusur biçiminde
+    göstermez ve ölçü bir şey ölçmez.
 - **AC-45.** D9 (B), main'in 2026-10-12'den bu yanaki commit'leri üzerinde ardışık yeniden oynatıldığında
   yalnız bilinen kusur commit'lerini işaretler. İşaretlerin listesi commit ve sınıfıyla PR'a yazılır.
 - **AC-46.** e2e yükleme adımının `path` girdisi yalnız `${{ runner.temp }}/e2e-yapit-maskeli/`'dir.
-  AC-19'un yapıtında özgün (maskelenmemiş) klasör adları bulunmaz ve `host.log` bulunur.
+  AC-19'un yapıtında özgün (maskelenmemiş) klasör adları bulunmaz ve `host.log` bulunur. *(QA 1 N1)*
+  Çerez biriktirme dosyası da yapıtta bulunmaz: ne dosya olarak ne de adı herhangi bir dosyanın
+  içinde.
 - **AC-47.** `arac-kaydi.spec.ts`'in daraltılmış iddiası, önce `vehicle-form`'un görünür olduğunu
   doğrular. `vehicle-form` gizlendiğinde test kırmızı verir; boşuna yeşil geçmez.
 
