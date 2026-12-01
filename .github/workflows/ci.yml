@@ -101,7 +101,11 @@ jobs:
     name: Backend — build, xUnit, mimari testler, migration şema kontrolü
     runs-on: ubuntu-latest
     steps:
+      # 0034 D9 — yorum kapısı geçmişi okur: AC-37/AC-38 geçmiş sürümleri (`git show`), (B) PR'ın
+      # tabanını. Sığ klonda ikisi de KIRMIZI verir (sessiz atlama yok).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -124,6 +128,24 @@ jobs:
         run: >-
           dotnet test --no-build --configuration Release --logger "trx;LogFileName=test-results.trx"
           --blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none
+
+      # 0034 D9 (B) — değişiklik kuralı: PR farkında bir üyenin yorumu ile kendisinin arasına üye
+      # eklenmesi. Yalnız pull_request'te. Taban getirilemezse ya da test koşmazsa adım KIRMIZI.
+      # Git'in hizalama ayarları testin içinde açıkça verilir (`--indent-heuristic
+      # --diff-algorithm=myers`); koşucunun git yapılandırması okunmaz.
+      - name: Yorum ekleme kapısı (D9 B, PR farkı)
+        if: github.event_name == 'pull_request'
+        env:
+          TABAN_DAL: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$TABAN_DAL"
+          git rev-parse --verify "origin/$TABAN_DAL" > /dev/null
+          YORUM_KAPISI_TABAN="origin/$TABAN_DAL" dotnet test tests/Architecture.Tests --no-build \
+            --configuration Release --filter "FullyQualifiedName~YorumEklemeKuraliTests.PrFarki" \
+            --logger "console;verbosity=detailed" | tee "$RUNNER_TEMP/yorum-kapisi.txt"
+          grep -q "YORUM_KAPISI_TABAN=origin/$TABAN_DAL" "$RUNNER_TEMP/yorum-kapisi.txt" \
+            || { echo "D9 (B) testi koşmadı ya da tabanı görmedi." >&2; exit 1; }
 
       # ADR 0008 / K8 — kapı DÜZELTMEZ, BİLDİRİR; bildirdiği yer okunabilir olmak zorunda.
       # Ölçüldü: `ITestOutputHelper` çıktısı GEÇEN testler için konsola basılmaz, yalnız
