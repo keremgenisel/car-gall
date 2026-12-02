@@ -128,14 +128,14 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         new("S04", "U4", Hedef.Var, false, b => Sube(b, telefon: "abc", kisaltma: "A B"), 422, Vf, Alan(("phone", null), ("slug", null)), false),
         new("S05", "U4", Hedef.Var, false, b => Sube(b, telefon: "abc", kapaliDil: true), 422, Vf, null, false, Kisit(1, null, "phone")),
         new("AC-17.S05.yok", "U4", Hedef.Yok, false, b => Sube(b, telefon: "abc", kapaliDil: true), 422, Vf, null, true, Kisit(1, null, "phone")),
-        new("AC-4.kapali", "U4", Hedef.Kapali, false, b => Sube(b, telefon: "abc"), 422, Vf, Alan(("phone", null)), true),
-        new("AC-4.kapaliEski", "U4", Hedef.Kapali, true, b => Sube(b, telefon: "abc"), 422, Vf, Alan(("phone", null)), true),
+        new("AC-4.kapali", "U4", Hedef.Kapali, false, b => Sube(b, telefon: "abc", kisaltma: b.SubeKapaliKisaltma), 422, Vf, Alan(("phone", null)), true),
+        new("AC-4.kapaliEski", "U4", Hedef.Kapali, true, b => Sube(b, telefon: "abc", kisaltma: b.SubeKapaliKisaltma), 422, Vf, Alan(("phone", null)), true),
         new("AC-11.S.eski", "U4", Hedef.Var, true, b => Sube(b), 409, Kayip, null, false),
-        new("AC-11.S.kapali", "U4", Hedef.Kapali, false, b => Sube(b), 409, "branch.closed_read_only", null, false),
+        new("AC-11.S.kapali", "U4", Hedef.Kapali, false, b => Sube(b, kisaltma: b.SubeKapaliKisaltma), 409, "branch.closed_read_only", null, false),
         new("AC-11.S.slug", "U4", Hedef.Var, false, b => Sube(b, kisaltma: b.SubeDigerKisaltma), 422, Vf, Alan(("slug", "branch.slug_taken")), false),
 
         // QA 2 BULGU-1 (PM kararı 2026-12-02) — sürüm hedefe bağlı kuralların ÖNÜNDE: eski sürüm + yalnız hedefe bağlı hata → 409.
-        new("AC-11.S.kapaliEski", "U4", Hedef.Kapali, true, b => Sube(b), 409, Kayip, null, false),
+        new("AC-11.S.kapaliEski", "U4", Hedef.Kapali, true, b => Sube(b, kisaltma: b.SubeKapaliKisaltma), 409, Kayip, null, false),
         new("AC-11.S.eskiSlug", "U4", Hedef.Var, true, b => Sube(b, kisaltma: b.SubeDigerKisaltma), 409, Kayip, null, false),
 
         // ---- U5 galeri (AC-5, AC-11, AC-17); hedef tekil satır
@@ -479,6 +479,7 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         string SubeKisaltma,
         string SubeDigerKisaltma,
         Guid SubeKapaliId,
+        string SubeKapaliKisaltma,
         Guid SayfaId,
         string SayfaKisaltma,
         string SayfaDigerKisaltma,
@@ -501,10 +502,11 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         string subeAd = Benzersiz("Sıra Şubesi");
         string kisaltma = Kisaltma("sira-sube");
         string digerKisaltma = Kisaltma("sira-diger");
-        Baglam taslak = new(marka, markaAd, markaB, markaBAd, model, modelAd, modelDigerAd, Guid.Empty, subeAd, kisaltma, digerKisaltma, Guid.Empty, Guid.Empty, string.Empty, string.Empty, Guid.Empty);
+        string kapaliKisaltma = Kisaltma("sira-kapali");
+        Baglam taslak = new(marka, markaAd, markaB, markaBAd, model, modelAd, modelDigerAd, Guid.Empty, subeAd, kisaltma, digerKisaltma, Guid.Empty, kapaliKisaltma, Guid.Empty, string.Empty, string.Empty, Guid.Empty);
         Guid sube = await OlusturAsync(Subeler, Sube(taslak));
         await OlusturAsync(Subeler, Sube(taslak with { SubeAd = Benzersiz("Sıra Diğer"), SubeKisaltma = digerKisaltma }));
-        Guid kapali = await OlusturAsync(Subeler, Sube(taslak with { SubeAd = Benzersiz("Sıra Kapalı"), SubeKisaltma = Kisaltma("sira-kapali") }));
+        Guid kapali = await OlusturAsync(Subeler, Sube(taslak with { SubeAd = Benzersiz("Sıra Kapalı"), SubeKisaltma = kapaliKisaltma }));
         int kapaliSurum = JsonNode.Parse(await Yonetici.GetStringAsync($"{Subeler}/{kapali}"))!["version"]!.GetValue<int>();
         await BasariliAsync(await Yonetici.PostAsync(new Uri($"{Subeler}/{kapali}/close", UriKind.Relative), Json(new JsonObject { ["version"] = kapaliSurum })));
 
