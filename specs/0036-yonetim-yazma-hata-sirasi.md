@@ -709,7 +709,9 @@ doğrulanır ve ilgili test koşturulup **kırmızı** beklenir (`negatif-kanit-
 (AC-11, AC-14, AC-26'nın var eşi ve AC-20'nin `Gallery.cs` eşi) her sabotajda yeşil kalmalı. Kalmıyorsa
 sabotaj yanlış yeri bozmuştur. *(CLARIFY B2)* **Bilerek istisnalar:** S5 ve S14 AC-11'i kırmızıya çevirir
 (sabotajın hedefi o satır). S13 AC-20'nin `Gallery.cs` (ii) parçasını kırmızıya çevirir. S10c AC-26'nın var
-eşini kırmızıya çevirir.
+eşini kırmızıya çevirir. *AP-08 (PM onayı, 2026-12-02):* S15 AC-11'in P10 satırını kırmızıya çevirir: zorunluluğu aşama 2
+listesine çekmek onu sürümün de önüne alır, P10 (eski sürüm + yayında + başlık boş) `409` yerine `422 field_required`
+alır. P10 tam bu sırayı sabitleyen satırdır; sabotajın yanlış yeri bozması değil, doğrudan sonucudur.
 
 | # | Sabotaj | Kırmızıya döndürmesi gereken |
 |---|---|---|
