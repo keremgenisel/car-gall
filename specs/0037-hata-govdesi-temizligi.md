@@ -348,6 +348,17 @@ sabitini taşıyan **her** `.cs` dosyasını bulur ve sınıflar. Bugün tam 15 
 
 İki listede de olmayan bir dosya `"errorCode"` yazarsa kırmızı ("yeni yazıcı listeye eklenir"). Listedeki
 dosya yoksa kırmızı.
+- *AP-08 (PM onayı, 2026-12-02; Q4):* seçici **alt küme** kuralıdır, tam eşitlik değil. Yazıcı geçişten sonra
+  `"errorCode"` dize sabitini taşımaz (sabit yalnız eski gövde başlatıcısındaydı; `ContentEndpoints.cs` `241eea8`'de
+  taşımıyor), bu yüzden tam eşitlik geçişten sonra kırmızı kalırdı. Kural:
+  - `"errorCode"` taşıyan her dosya {sekiz yazıcı ∪ yedi sabit gövde ∪ `ProblemBody.cs`} içindedir; dışındaki kırmızı;
+  - listedeki 16 dosyanın her biri vardır;
+  - listedeki her yazıcı `ProblemBody.Create(` çağırır (yazıcılığı bu kural ölçer).
+  - Alt küme anonim nesneyle kurulan gövdeyi açar (`new { type = "about:blank", errorCode = … }` dize sabiti
+    taşımaz). Seçici bu yüzden ayrıca adı `errorCode` olan **anonim nesne üyelerini** seçer: açık ad
+    (`errorCode = …`) ve addan türeyen üye (`new { errorCode }`, `new { x.errorCode }`). *Temiz eşler:*
+    `VehicleAdminEndpoints.cs:495`'in kayıt özelliği `ErrorCode` (anonim değil) ve `errorCode` üyesi olmayan
+    anonim nesne seçilmez.
 - *Gerekçe:* yeni bir modül yazıcısı kopyalayarak doğar; kapı onu doğduğu anda yakalar.
 - *Bedel (bilinen sınırlar):* `"errorCode"`'u sabitten okuyan, parçalayarak (`"error" + "Code"`) ya da enterpolasyonla
   kuran yazıcı görülmez; `"about:" + "blank"` aynı. Gövdeyi `ProblemDetails` dışında başka bir tiple kuran
@@ -489,6 +500,9 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
 - **AC-4.** *(Delta N2: D2 ile hizalı.)* Architecture testi, Roslyn + anlamsal model:
   - **seçici:** `src/` altında `"errorCode"` dize sabitini taşıyan dosyalar tam olarak sekiz yazıcı + yedi sabit
     gövde + `ProblemBody.cs`'tir. Listede olmayan böyle bir dosya kırmızıdır; listedeki dosya yoksa kırmızıdır;
+    *AP-08 (PM onayı, 2026-12-02; Q4):* "tam olarak" yerine **alt küme** (D2): seçilen her dosya bu 16 dosyadan
+    biridir, 16 dosyanın her biri vardır, her yazıcı `ProblemBody.Create(` çağırır; seçici adı `errorCode` olan
+    anonim nesne üyelerini de seçer (temiz eşler D2'de);
   - sekiz yazıcı dosyasının her birinde `ProblemBody.Create(` çağrısı var (dosya genelinde);
   - (ii) yazıcı sınıfında `Parameters` üyesine erişim yok;
   - (iii) yazıcı sınıfında ve yedi sabit gövdede sabit olmayan dizinli öğe ataması yok, iki biçimde (atama ve
@@ -624,6 +638,7 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S11j | *(B5 i)* Ara katmanın okuması `finally` dışına alınır ve uç istisna fırlatır | AC-17'nin istisna satırı: test ucu ayrıca bir istisna yolu taşır, Warning satırı yine beklenir |
 | S11d | *(şart (a))* Olay ayrılmış ad taşımayan hatada da eklenir | AC-1 var eşi, AC-17 var eşi |
 | S12 | Yeni bir modül yazıcısı listeye eklenmeden `"errorCode"` dize sabitini yazar (geçici dosya; *delta N2:* seçici bu dizeyle seçer, `"about:blank"` yetmez) | AC-4 (seçici) |
+| S12b | *AP-08 (PM onayı, 2026-12-02; Q4):* Listede olmayan yeni bir dosya gövdeyi anonim nesneyle kurar (`new { type = "about:blank", status = 422, errorCode = kod }`; `"errorCode"` dize sabiti yok) | AC-4 (seçici). *Temiz eşler:* `VehicleAdminEndpoints.cs:495` kayıt özelliği `ErrorCode` ve `errorCode` üyesiz anonim nesne yeşil |
 | S13 | Sabit gövdeli bir kapıya `body[key] = value` (değişken dizin) eklenir | AC-4 |
 | S14 | Content'te dil hatası yeniden çıplak dil koduyla yazılır | AC-3, AC-5 |
 | S15 | `DealershipLocales.Filter` tanınmayan dili yeniden `name.<kod>` yazar | AC-5, AC-9 |
