@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla; CLARIFY B1–B9 ve delta N1–N3 işlendi) |
+| **Durum** | Tamamlandı (2026-12-02) — kararlar ve kriterler #171 → `003b703` + AP-08 #173 → `de49d15`, uygulama #176 → `55babc1` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `BuildingBlocks` (yeni `ProblemBody`; `TextRule.FieldKey`/`KeyOr` kalkar) · sekiz problem yazıcısı (`Identity`, `Leads`, `Content`, `VehicleReference`, `VehicleCatalog`, `Dealership`, `Notifications`, `Media`) · anahtar yansıtan sekiz site (`VehicleReference`, `Dealership` ×3, `Content` ×2, `VehicleCatalog` ×2, `Media`) · `Host.Tests`, `Architecture.Tests`, modül test projeleri · `docs/conventions.md` § 5 |
@@ -367,6 +367,10 @@ dosya yoksa kırmızı.
   kuran yazıcı görülmez; `"about:" + "blank"` aynı. Gövdeyi `ProblemDetails` dışında başka bir tiple kuran
   yazıcı da görülmez. **B3 tek genişletme turuydu (PM, 2026-12-02);** bundan sonra kaçırılan biçim burada. **Sayılan liste bitmez (PM kuralı):** CLARIFY'da bir
   genişletme turu. Sonra kaçırılan biçim bu Bedel'e yazılır, yalnız yanlış kırmızı düzeltilir.
+  *QA 2 BULGU-1 (#176, PM kararı 2026-12-02 → Bedel):* kapı şunları da görmez: (ii) aynı dosyadaki yardımcı
+  sınıfın `Parameters` okuması ve konumsal kayıt ayrıştırması (`var (kod, pars) = error;`); (iii) yazıcıda ya da
+  sabit gövdede `Add`/`TryAdd` ve `{ { k, v } }` başlatıcısı; seçicide `"errorCode"u8` literali. Risk düşük:
+  `ProblemBody.Create`'ten sonra yinelenen ayrılmış anahtara `Add` fırlatır (500, AC-2 kırmızı), `TryAdd` ezemez.
 
 **D3 — Yansıtma: tanınan kümenin üyesi değilse hiç yansıtma (sınırlama değil).** R2.
 - Her site kendi kümesini kullanır:
@@ -678,23 +682,23 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 
 ## Definition of Done
 
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
-      Sabotaj kataloğu komutuyla ve sonucuyla yazıldı.
-- [ ] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C2, AC-15).
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi ve D6'nın sekiz testi dahil.
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; AC-4 kapısı dahil.
-- [ ] <!-- DoD:T5 --> Yeni migration **yok** (C5).
-- [ ] <!-- DoD:T6 --> Çeviri anahtarı **yok**: hata kodları değişmiyor (C1).
-- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok**.
-- [ ] <!-- DoD:T8 --> Mimari karar **yok**; `docs/conventions.md` § 5 D7 ile güncellendi.
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
+      Sabotaj kataloğu komutuyla ve sonucuyla yazıldı. — 19/19; kriter → test tablosu #176 gövdesinde. Sabotaj kataloğu 40/40 (spec'in 38'i + S29/S30 var eşleri), aynı trx'lerden; eski kod kontrolü 152 kırmızı, hepsi amaçlanan nedenle (K10 renk satırları `B\u0000` ile düzeltildikten sonra).
+- [x] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C2, AC-15). — `frontend/` farkı boş; `docs/evidence/` değişmedi.
+- [x] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi ve D6'nın sekiz testi dahil. — Host 1371 (YansitmaMatrisiTests 107, DusmeGunluguTests 4), Content 176, Leads 172, Media 120, Identity 213, Notifications 180, VehicleReference 73, VehicleCatalog 600, Dealership 302; sekiz yazıcı testi sekiz projede.
+- [x] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; AC-4 kapısı dahil. — Architecture 415 (AC-4 `ProblemYazicisiKapisi`); kapanış commit'inde yeniden koşuldu.
+- [x] <!-- DoD:T5 --> Yeni migration **yok** (C5). — yok.
+- [x] <!-- DoD:T6 --> Çeviri anahtarı **yok**: hata kodları değişmiyor (C1). — yok.
+- [x] <!-- DoD:T7 --> Yeni domain terimi **yok**. — yok.
+- [x] <!-- DoD:T8 --> Mimari karar **yok**; `docs/conventions.md` § 5 D7 ile güncellendi. — `docs/conventions.md` § 5: ayrılmış üye, istemci anahtarı (D7, AC-13).
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). — head `c21caad`: CI 46867632885 deneme 1/2/3 yeşil (Backend, E2E; Frontend farksız atlandı) + Performans 46867632840 yeşil.
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
-      bunun yerine geçmez.
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
-      ve spec `specs/done/` klasörüne taşındı.
+      bunun yerine geçmez. — QA 2 tek tur @c21caad: 1 gerçek (BULGU-1 D2 kapısının görmediği yedi biçim → Bedel, düzeltme yok), 0 gürültü; bağımsız ayrıştırıcıyla trx yeniden okuması ve ağaç kimliği kanıtı doğrulandı.
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. — karşılanmayan kriter yok. Ölçülemeyen: D2 Bedel'indeki biçimler (QA 2 BULGU-1 dahil). AC-14: .cs yalnız T1–T11; dokuz `.csproj` PR'da ayrı (AP-08).
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-12-02, `55babc1`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
+      ve spec `specs/done/` klasörüne taşındı. — bu kapanış.
 
 ---
 
@@ -702,13 +706,26 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | izleniyor | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e 55babc1^:specs/0037-hata-govdesi-temizligi.md` → var; #171 → `003b703`, #173 → `de49d15`. |
+| **Kriter sayısı: önce → bugün** | 16 → 19 | Spec PR'ında 16 → PM şartları (a)–(d) ve CLARIFY ile 19; uygulamada yeni kriter yok, AP-08 mevcut kriterleri netleştirdi. |
+| **Spec revizyon sayısı** | 4 | CLARIFY (QA 1, B1–B9) + delta (N1–N3) + AP-08 #173 (`fields` özeti, K12) + uygulamada AP-08 turu (K10 `B\u0000`, C1 istisnası, AC-14 .cs/dokuz csproj, sabotaj yakalayanları AP-1…6, AC-11 iki yolu gözler). |
+| **Düzeltme turu sayısı** | 0 | QA 2 bulgusu Bedel'e gitti; #176'ya düzeltme commit'i girmedi. |
+| **Dış bulgu (gerçek/gürültü)** | 1 / 0 | BULGU-1: D2 kapısı yedi biçimi görmüyor (yardımcı sınıf/ayrıştırma ile `Parameters`, `Add`/`TryAdd`, `{ {k,v} }`, `u8` literali) → D2 Bedel'i. Prettier md uyarısı main'de de var, sayılmadı. |
+| **Uygulama içi bulgu** | 4 | K10 renk satırları temiz değer gönderdiği için eski kodda yeşildi (`B\u0000`) · AC-11 kod eşitliğini tablo sabitine karşı ölçüyordu, renk yolu hiç gözlenmiyordu (S20 yeşil kaldı) · AC-4 pozitif kontrol/temiz eş tüm dosyayı boş istiyordu, yazıcı sabotajı onları da kırmızıya çekiyordu · koşucu eşleyicisi xunit'in kısalttığı theory parametresinde dosya adını göremedi (11 sahte BEKLENMEDİK). |
+| **Regresyon sayısı** | 0 | Bilerek değişen eski testler spec'te listeli (T1–T11); öbürleri değişmedi; `frontend/` farkı boş. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-12-02 (`55babc1`). |
 
 **Bu spec'ten çıkarılan ders:**
+
+1. **Karşılaştırma, karşılaştırılan iki tarafı da ölçmeli.** AC-11 "renk ile başlık aynı kodu döner" iddiasını
+   başlığı gözleyip tablo sabitiyle karşılaştırarak ölçüyordu; renk yolunu bozan sabotaj (S20) yeşil kaldı.
+   Tablo sabiti bir tarafın yerine geçemez (0036 BULGU-1'in akrabası).
+2. **Eski kodda yeşil satır, ölçünün kör olduğunu gösterebilir.** K10 renk satırları temiz değer gönderdiği için
+   hatanın yoluna hiç girmiyordu; eski kod kontrolü bunu yakaladı. Her satır, iddia ettiği hatayı tetikleyen
+   girdiyi taşımalı.
+3. **Var eşi, dar ölçülmeli.** Bütün dosyayı "temiz" isteyen pozitif kontrol, aynı dosyadaki başka sabotajla da
+   kırmızıya döner ve kendi hedefini görüp görmediği belirsizleşir. Var eşi yalnız kendi ifadesine bakmalı;
+   dosya geneli iddia ayrı testte durur.
+4. **Sabotaj koşucusu da ölçü aletidir.** Eşleyici kısaltılmış test adlarını göremeyince 11 sahte "beklenmedik"
+   verdi; fazla kırmızıyı denetlemiyordu (QA 2 notu). Koşucu düzeltmesi aynı trx'lerin yeniden okunmasıyla ve
+   bağımsız bir ayrıştırıcıyla doğrulanır.
