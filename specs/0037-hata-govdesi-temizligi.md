@@ -585,8 +585,9 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
   serbest. Ölçü: `git diff --name-status origin/main...HEAD -- tests/`, `M` satırları T listesinin
   dosyalarıyla karşılaştırılır.
   *AP-08 (PM onayı, 2026-12-02; Q5):* sayım yalnız test kaynaklarıdır (`.cs`). Değişen `.csproj`'lar PR'da ayrı
-  listelenir, her biri tam farkıyla: yedisi `tests/Shared/ProblemYazicisiDenetimi.cs` bağı, biri
-  `Architecture.Tests` → `BuildingBlocks` proje başvurusu. Başka bir `.csproj` değişikliği incelemede kırmızıdır.
+  listelenir, her biri tam farkıyla: sekizi `tests/Shared/ProblemYazicisiDenetimi.cs` bağı (sekiz yazıcının test
+  projeleri), biri `Architecture.Tests` → `BuildingBlocks` proje başvurusu; toplam dokuz. Başka bir `.csproj`
+  değişikliği incelemede kırmızıdır.
 - **AC-15.** `frontend/` değişmez (`git diff --quiet origin/main...HEAD -- frontend/`). Panelin vitest
   takımı yeşil.
 - **AC-16.** `0036`'nın Host testleri (AC-10'un gövde eşi dahil) yeşil kalır (sıralama şartı AC-18'de).
