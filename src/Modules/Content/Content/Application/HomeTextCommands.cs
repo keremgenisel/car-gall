@@ -26,18 +26,19 @@ internal sealed class HomeTextCommands(ContentDbContext context, ContentLocaleOp
         IReadOnlyList<HomeTextInput> texts,
         CancellationToken cancellationToken)
     {
-        HomeTexts kayit = await context.HomeTexts.FirstAsync(item => item.Id == HomeTexts.SingletonId, cancellationToken);
-
-        if (kayit.Version != version)
-        {
-            return Result.Failure<int>(new Error(ConcurrencyErrors.Lost));
-        }
-
+        // `0036` D1/D2 — dil ve altı alanın kuralları tamamen bellek içi: tekil satır okunmadan önce (H1).
         FieldErrors errors = Validate(texts);
 
         if (errors.Any)
         {
             return Result.Failure<int>(errors.ToError());
+        }
+
+        HomeTexts kayit = await context.HomeTexts.FirstAsync(item => item.Id == HomeTexts.SingletonId, cancellationToken);
+
+        if (kayit.Version != version)
+        {
+            return Result.Failure<int>(new Error(ConcurrencyErrors.Lost));
         }
 
         foreach (HomeTextInput input in texts)
