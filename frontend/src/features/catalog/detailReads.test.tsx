@@ -210,6 +210,12 @@ describe.each(KIPLER)('0038 useRetryFocus (%s)', (_ad, strict) => {
       act(() => vi.runAllTimers())
       expect(odakHref()).toBeNull()
 
+      // QA 2 BULGU-2: sahte sonuçtan sonra `results`'ı değiştiren bir commit (etki yeniden koşar). Silahsız bekleyen
+      // yine tüketilmez; "error dışındaki herhangi sonuçta silahlan" biçimi burada odağı `a`'ya taşırdı (S24).
+      act(() => s().sonuc({ b: 'error' }))
+      act(() => vi.runAllTimers())
+      expect(odakHref()).toBeNull()
+
       // Gerçek deneme BAŞKA bir slug'da: sahte denemeden kalan `a` onunla birleşseydi çözülen ilk öğe `a` olurdu.
       dugme('b').focus()
       act(() => {
@@ -273,6 +279,19 @@ describe.each(KIPLER)('0038 useRetryFocus (%s)', (_ad, strict) => {
       expect(odaktaki()).toBe(dugme('b'))
 
       act(() => s().sonuc({ b: DETAY }))
+      expect(odakHref()).toBe('/tr/cars/a')
+    })
+
+    // QA 2 BULGU-1: ayna sıra. Tüketme koşulu yalnız son slug'a bakarsa (S23) `b` çözülünce erken tüketir.
+    it("0038/AC-6: iki slug ayna — b önce çözülür, a hâlâ retrying → taşınmaz; a sonuçlanınca odak a'nın bağlantısında", () => {
+      const { s, dugme } = kur({ a: 'error', b: 'error' })
+      dugme('a').focus()
+
+      dene(s, ['a', 'b'])
+      act(() => s().sonuc({ b: DETAY }))
+      expect(odaktaki()).toBe(dugme('a'))
+
+      act(() => s().sonuc({ a: DETAY }))
       expect(odakHref()).toBe('/tr/cars/a')
     })
   })
