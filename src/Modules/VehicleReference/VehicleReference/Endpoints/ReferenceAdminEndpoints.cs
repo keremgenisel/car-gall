@@ -1,5 +1,6 @@
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
+using CarGallery.BuildingBlocks.Errors;
 using CarGallery.Modules.Identity.Contracts;
 using CarGallery.Modules.VehicleReference.Application;
 using Microsoft.AspNetCore.Builder;
@@ -118,18 +119,7 @@ internal static class ReferenceProblems
             _ => StatusCodes.Status422UnprocessableEntity,
         };
 
-        Dictionary<string, object?> body = new(StringComparer.Ordinal)
-        {
-            ["type"] = "about:blank",
-            ["status"] = status,
-            ["errorCode"] = error.Code,
-        };
-
-        foreach (KeyValuePair<string, string> parameter in error.Parameters ?? new Dictionary<string, string>())
-        {
-            body[parameter.Key] = parameter.Value;
-        }
-
-        return TypedResults.Json(body, contentType: "application/problem+json", statusCode: status);
+        // `0037` D1 — gövde tek kurucudan: ayrılmış üyeler parametreye ezdirilmez.
+        return TypedResults.Json(ProblemBody.Create(status, error), contentType: "application/problem+json", statusCode: status);
     }
 }
