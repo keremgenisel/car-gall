@@ -267,6 +267,10 @@ WebApplication app = builder.Build();
 
 app.UseExceptionHandler();
 
+// `0037` D1a — ProblemBody'nin düşürdüğü ayrılmış adlı parametre için Warning (ad, değer asla). UseExceptionHandler'ın
+// HEMEN arkası: okuma `next()` sonrası `finally`'de, aşağıda fırlayan istisnada da yazılır (CLARIFY B5).
+app.UseMiddleware<CarGallery.Host.Errors.ProblemParameterDropLogging>();
+
 // KURULUM ADIMI. Migration'ı çalışan uygulama değil, bu tek seferlik koşu uygular
 // (docs/decisions/0002). Süreç uygular ve biter; sunucu hiç açılmaz.
 if (args.Contains(ModuleSchemaOperations.MigrateArgument, StringComparer.Ordinal))
