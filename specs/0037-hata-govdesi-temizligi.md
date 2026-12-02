@@ -232,6 +232,11 @@ sınıfındadır.
 - `MediaOptions.cs:248` (yapılandırma doğrulaması, istek değil);
 - *AP-08 (PM onayı, 2026-12-02):* `ListingErrors.cs:64` `reasons` (yayın reddinin sunucu kodları);
 - `BindingErrorHandler.cs:54` (gövde tipinden yürünen yol; sözlük anahtarı yazılmaz, `0029` D9);
+- *AP-08 (PM onayı, 2026-12-02; R2'nin açıklaması):* **kayıtlı veriden gelen** dil anahtarı, `KeepDisabled` ile korunan
+  etkin olmayan dil dahil. `BranchDraft.cs:150`, `:154` ve `Gallery.cs:147`, `:153` (`5519656`; `19ce47c`'de `:183`, `:189`)
+  birleşik sözlüğü doğrular; anahtar istemciden değil kayıttan gelir ve `Locale` ile doğrulanmıştır. R2'nin "tanınan
+  küme" şartı istemci anahtarına uygulanır, bu siteler **değişmez**. Eşi: `Dealership.Tests/Integration/IkinciGecisTests.cs:63`
+  (`name.de`) ve `:117` (`displayName.de`) bugünkü gibi yeşil kalır.
 - sorgu dizesi `locale`'ü (`ReferenceEndpoints.cs:56-82`, `VehicleAdminEndpoints.cs:167`, `:201`,
   `ShowcaseEndpoints.cs:127`, `BranchEndpoints.cs:38`, `PublicGalleryEndpoints.cs:31`): okuma uçları,
   `ResolveOrDefault` ile çözülüyor, hiçbir `Error`'a girmiyor.
@@ -310,6 +315,9 @@ ailesi (marka/model, şube/galeri, içerik) eşleşmeyen alan hatasını sessizc
     o anda bir **alt** `Activity` içindeyse (ör. bir `ActivitySource.StartActivity` kapsamı) olay alt
     etkinlikte kalır ve günlük satırı yazılmaz. Bugün uç kodunda alt etkinlik yok; ara katman kök ve
     çocuklarını aramaz (basitlik).
+- *Bedel (AP-08, PM onayı, 2026-12-02):* sıra (ayrılmış üyeler en son) `Reserved` süzgecinin yanında **gereksiz ikinci
+  savunma hattıdır**: süzgeç ayrılmış adı zaten yazmadığı için yalnız sırayı tersine çeviren bir değişiklik davranışça
+  eşdeğerdir ve hiçbir test onu göremez (yeşil beklenir). S1 bu yüzden süzgecin yazmayı engellemesini sabote eder.
 - *Bedel:* ayrılmış adlı parametre yanıttan düşer ama sessiz değildir (D1a). D3'ten sonra istemci anahtarı parametre adına giremez;
   bir gün kod kendisi böyle bir parametre üretirse düşer, `500` olmaz. Bilerek seçildi: istemci girdisiyle
   tetiklenebilecek bir yolu `500`'e çevirmek, kırığı başka bir kırığa çevirirdi. AC-1 düşmeyi ölçer.
@@ -446,6 +454,7 @@ yanıtının alan anahtarı; panelde görünmüyorlar (ölçüldü). PM'in yetki
 | T8 | `VehicleReference.Tests/MarkaYonetimiTests.cs:239` | `displayNames.de` | `displayNames` | D3 |
 | T9 | `Dealership.Tests/Domain/MetinKuraliTests.cs:184-192` | `FieldKey`/`KeyOr` | silinir; yerine D1'in `ProblemBody` testi (AC-1) ve AC-5'in satırları | D3 |
 | T10 | `Media.Tests/Integration/IslemeHattiTests.cs:546` | `Parameters["status"]` = `ready` | `Parameters["assetStatus"]` | D9 |
+| T11 | *AP-08 (PM onayı, 2026-12-02):* `Dealership.Tests/Domain/GaleriProfilDogrulamaTests.cs:24` (`0036` AC-19, "bilinmeyen sosyal platform" satırı) | `socialLinks.myspace` | `socialLinks` | D3 (K3) |
 
 **Değişmeyen (ölçüldü):** `PanelDogrulamaTests.cs:206-227` (`0029` BULGU-4) sonucu aynı (`name`,
 `optionalValues`). `AracKaydiTests.cs:158-183`, `AracDuzenlemeTests.cs:262-276` ve `PanelDogrulamaTests.cs:453-499`
@@ -550,7 +559,7 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
 **Belge ve sınır**
 
 - **AC-13.** `docs/conventions.md` § 5'te iki yeni madde vardır (D7). QA 2 okur.
-- **AC-14.** Uygulama PR'ında `tests/` altında değişen eski testler yalnız T1–T10 dosyalarıdır; yeni dosyalar
+- **AC-14.** Uygulama PR'ında `tests/` altında değişen eski testler yalnız T1–T11 dosyalarıdır (*AP-08, PM onayı, 2026-12-02:* T11 eklendi); yeni dosyalar
   serbest. Ölçü: `git diff --name-status origin/main...HEAD -- tests/`, `M` satırları T listesinin
   dosyalarıyla karşılaştırılır.
 - **AC-15.** `frontend/` değişmez (`git diff --quiet origin/main...HEAD -- frontend/`). Panelin vitest
@@ -594,7 +603,7 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 
 | # | Sabotaj | Kırmızıya döndürmesi gereken |
 |---|---|---|
-| S1 | `ProblemBody.Create` ayrılmış üyeleri önce, parametreleri sonra yazar | AC-1, AC-3 |
+| S1 | *AP-08 (PM onayı, 2026-12-02):* `ProblemBody.Create` ayrılmış üyeleri önce, parametreleri sonra yazar **ve** `Reserved` süzgeci yalnız olayı ekler, yazmayı engellemez (yalnız sırayı çeviren biçim eşdeğerdir, D1 Bedel'i) | AC-1, AC-3 |
 | S2 | `Reserved` kümesinden `traceId` çıkar | AC-1, AC-3 (`traceId` satırı) |
 | S3 | `Reserved` büyük/küçük harf duyarsız yapılır ve `Status` parametresi düşer | AC-1 (ayrılmış olmayan `Status` yazılmalı) |
 | S4 | *(şart (d))* `IdentityProblems.From` `ProblemBody`'yi atlar, eski satır içi `foreach` | **yalnız** Identity.Tests'in AC-2 testi ve AC-4; öbür yedi yazıcı testi yeşil |
