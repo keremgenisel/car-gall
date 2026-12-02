@@ -543,7 +543,8 @@ public sealed class IslemeHattiTests(MedyaOrtami ortam)
 
         Assert.True(sonuc.IsFailure);
         Assert.Equal(MediaErrors.NotRetryable, sonuc.Error.Code);
-        Assert.Equal("ready", sonuc.Error.Parameters!["status"]);
+        // `0037` T10 (D9) — parametre `assetStatus`; `status` problem gövdesinin ayrılmış üyesi.
+        Assert.Equal("ready", sonuc.Error.Parameters!["assetStatus"]);
     }
 
     /// <summary>

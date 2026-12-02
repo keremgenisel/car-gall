@@ -181,9 +181,30 @@ Domain → (hiçbir şey; yalnızca BuildingBlocks primitive'leri)
   alanda yalnız kenarda (kırpılır). Yalnız boşluk/biçim karakteri (ve Hangul doldurucusu, Braille
   boşluğu) olan değer **boştur**. Kural uzunluk ve zorunluluktan **önce**, veritabanından önce koşar;
   biçimli alanda (telefon, e-posta) önce alanın kendi ayrıştırıcısı. Hata, modülün bugünkü alan
-  biçimiyle döner (yanıtta karakter, konum ya da sayı yok). Sunucu temizlemez, reddeder; panel
+  biçimiyle döner (yanıtta karakter, konum ya da sayı yok; istemci anahtarının alan anahtarına girmesi `0037`
+  ile değişti, aşağıdaki "İstemci anahtarı" maddesi). Sunucu temizlemez, reddeder; panel
   yapıştırılan ve yüklenen metni temizler (`shared/lib/cleanText`). Parola kural dışıdır.
   *(Spec `0029` / D1–D7, D11.)*
+
+- **Ayrılmış üyeler.** Problem gövdesinin `type`, `title`, `status`, `detail`, `instance`, `errorCode` ve
+  `traceId` üyeleri yalnız yazıcının kendi değerini taşır; bu adlardan birini taşıyan hata parametresi
+  gövdeye **yazılmaz** (büyük/küçük harf duyarlı: `Status` ayrılmış değil). Modüllerin problem yazıcıları
+  gövdeyi tek kurucudan alır (`BuildingBlocks/Errors/ProblemBody.Create`): önce parametreler, ayrılmış üyeler
+  en son. Düşen parametre sessiz değildir: Host isteğin `TraceId`'siyle bir `Warning` yazar
+  (`CarGallery.Host.Errors.ProblemParameterDrop`, hata kodu ve parametrenin **adı**; değer asla). Satır bir kod
+  kusuru işaretidir: hiçbir site ayrılmış adlı parametre üretmez (Media'nın durumu `assetStatus`). Yeni bir modül
+  yazıcısı `ProblemBody`'yi kullanır ve mimari kapının listesine eklenir (`ProblemYazicisiKapisi`).
+  *(Spec `0037` / D1, D1a, D2, D9.)*
+- **İstemci anahtarı.** Hata yanıtı (`field`, `fields` listesi, alan başına anahtar, `locale` parametresi)
+  istemciden gelen bir anahtarı (dil kodu, gün, sosyal platform, opsiyonel alan anahtarı) **yalnız sunucunun
+  tanıdığı kümenin üyesiyse** taşır: etkin diller, yedi gün, bilinen platformlar, alan defteri. Kümede olmayan
+  anahtar yerine alanın **temel adı** yazılır (`displayNames`, `name`, `address`, `displayName`, `socialLinks`,
+  `openingHours`, `locales`/`locale`, `optionalValues`); `locale` parametresi o zaman hiç yazılmaz, hata kodu
+  değişmez. Aynı temel ada düşen birden çok tanınmayan anahtar listede **tek** girdidir (ilk hatanın kodu).
+  Sınırlama ya da biçim denetimi bunun yerine geçmez: istemcinin seçtiği bir ad yanıta girmez. Kayıtlı veriden
+  gelen anahtar (ör. korunan etkin olmayan dilin kayıtlı adı) istemci anahtarı değildir. Yeni bir site bu kuralı
+  kendi kümesiyle uygular ve yansıtma matrisine (`YansitmaMatrisiTests`) bir satır ekler (yazarın işi; yapısal
+  kapı yok). *(Spec `0037` / D3, R2, R3.)*
 
 - **Alan ayarı: `field_setting.*`.** Panelin "Araç alanları" yazma ucu (`0030` D6):
   `field_setting.not_found` (`404`, defterde olmayan anahtar; çekirdek alanlar dahil),

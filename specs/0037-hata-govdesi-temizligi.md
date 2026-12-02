@@ -95,6 +95,9 @@ denetlenir. Panelin bugün gösterdiği hiçbir şey değişmez; ölçüldü.
 ### Uyulması zorunlu
 
 - **C1.** Hata kodları ve HTTP durumları değişmez. Değişen yalnız R2'nin alan anahtarı ve R4'ün sırası.
+  *AP-08 (PM onayı, 2026-12-02):* bilinen istisna R4'ün kendisidir: AC-5/AC-6 matrisinin K10 (renk) satırları
+  `text.invalid_characters` yerine `vehicle.locale_not_enabled` döner (dil artık metin kuralından önce); AC-10'un
+  1. ve 4. satırlarıyla aynı değişiklik.
 - **C2.** Panel değişmez (`frontend/` diff boş). Ölçüldü: panel tanınmayan anahtarı hiçbir yerde
   kullanmıyor (§ Context).
 - **C3.** Tanınan anahtarın yanıtı değişmez. `displayNames.en`, `name.tr`, `socialLinks.instagram`,
@@ -232,6 +235,11 @@ sınıfındadır.
 - `MediaOptions.cs:248` (yapılandırma doğrulaması, istek değil);
 - *AP-08 (PM onayı, 2026-12-02):* `ListingErrors.cs:64` `reasons` (yayın reddinin sunucu kodları);
 - `BindingErrorHandler.cs:54` (gövde tipinden yürünen yol; sözlük anahtarı yazılmaz, `0029` D9);
+- *AP-08 (PM onayı, 2026-12-02; R2'nin açıklaması):* **kayıtlı veriden gelen** dil anahtarı, `KeepDisabled` ile korunan
+  etkin olmayan dil dahil. `BranchDraft.cs:150`, `:154` ve `Gallery.cs:147`, `:153` (`5519656`; `19ce47c`'de `:183`, `:189`)
+  birleşik sözlüğü doğrular; anahtar istemciden değil kayıttan gelir ve `Locale` ile doğrulanmıştır. R2'nin "tanınan
+  küme" şartı istemci anahtarına uygulanır, bu siteler **değişmez**. Eşi: `Dealership.Tests/Integration/IkinciGecisTests.cs:63`
+  (`name.de`) ve `:117` (`displayName.de`) bugünkü gibi yeşil kalır.
 - sorgu dizesi `locale`'ü (`ReferenceEndpoints.cs:56-82`, `VehicleAdminEndpoints.cs:167`, `:201`,
   `ShowcaseEndpoints.cs:127`, `BranchEndpoints.cs:38`, `PublicGalleryEndpoints.cs:31`): okuma uçları,
   `ResolveOrDefault` ile çözülüyor, hiçbir `Error`'a girmiyor.
@@ -310,6 +318,9 @@ ailesi (marka/model, şube/galeri, içerik) eşleşmeyen alan hatasını sessizc
     o anda bir **alt** `Activity` içindeyse (ör. bir `ActivitySource.StartActivity` kapsamı) olay alt
     etkinlikte kalır ve günlük satırı yazılmaz. Bugün uç kodunda alt etkinlik yok; ara katman kök ve
     çocuklarını aramaz (basitlik).
+- *Bedel (AP-08, PM onayı, 2026-12-02):* sıra (ayrılmış üyeler en son) `Reserved` süzgecinin yanında **gereksiz ikinci
+  savunma hattıdır**: süzgeç ayrılmış adı zaten yazmadığı için yalnız sırayı tersine çeviren bir değişiklik davranışça
+  eşdeğerdir ve hiçbir test onu göremez (yeşil beklenir). S1 bu yüzden süzgecin yazmayı engellemesini sabote eder.
 - *Bedel:* ayrılmış adlı parametre yanıttan düşer ama sessiz değildir (D1a). D3'ten sonra istemci anahtarı parametre adına giremez;
   bir gün kod kendisi böyle bir parametre üretirse düşer, `500` olmaz. Bilerek seçildi: istemci girdisiyle
   tetiklenebilecek bir yolu `500`'e çevirmek, kırığı başka bir kırığa çevirirdi. AC-1 düşmeyi ölçer.
@@ -340,6 +351,17 @@ sabitini taşıyan **her** `.cs` dosyasını bulur ve sınıflar. Bugün tam 15 
 
 İki listede de olmayan bir dosya `"errorCode"` yazarsa kırmızı ("yeni yazıcı listeye eklenir"). Listedeki
 dosya yoksa kırmızı.
+- *AP-08 (PM onayı, 2026-12-02; Q4):* seçici **alt küme** kuralıdır, tam eşitlik değil. Yazıcı geçişten sonra
+  `"errorCode"` dize sabitini taşımaz (sabit yalnız eski gövde başlatıcısındaydı; `ContentEndpoints.cs` `241eea8`'de
+  taşımıyor), bu yüzden tam eşitlik geçişten sonra kırmızı kalırdı. Kural:
+  - `"errorCode"` taşıyan her dosya {sekiz yazıcı ∪ yedi sabit gövde ∪ `ProblemBody.cs`} içindedir; dışındaki kırmızı;
+  - listedeki 16 dosyanın her biri vardır;
+  - listedeki her yazıcı `ProblemBody.Create(` çağırır (yazıcılığı bu kural ölçer).
+  - Alt küme anonim nesneyle kurulan gövdeyi açar (`new { type = "about:blank", errorCode = … }` dize sabiti
+    taşımaz). Seçici bu yüzden ayrıca adı `errorCode` olan **anonim nesne üyelerini** seçer: açık ad
+    (`errorCode = …`) ve addan türeyen üye (`new { errorCode }`, `new { x.errorCode }`). *Temiz eşler:*
+    `VehicleAdminEndpoints.cs:495`'in kayıt özelliği `ErrorCode` (anonim değil) ve `errorCode` üyesi olmayan
+    anonim nesne seçilmez.
 - *Gerekçe:* yeni bir modül yazıcısı kopyalayarak doğar; kapı onu doğduğu anda yakalar.
 - *Bedel (bilinen sınırlar):* `"errorCode"`'u sabitten okuyan, parçalayarak (`"error" + "Code"`) ya da enterpolasyonla
   kuran yazıcı görülmez; `"about:" + "blank"` aynı. Gövdeyi `ProblemDetails` dışında başka bir tiple kuran
@@ -446,6 +468,7 @@ yanıtının alan anahtarı; panelde görünmüyorlar (ölçüldü). PM'in yetki
 | T8 | `VehicleReference.Tests/MarkaYonetimiTests.cs:239` | `displayNames.de` | `displayNames` | D3 |
 | T9 | `Dealership.Tests/Domain/MetinKuraliTests.cs:184-192` | `FieldKey`/`KeyOr` | silinir; yerine D1'in `ProblemBody` testi (AC-1) ve AC-5'in satırları | D3 |
 | T10 | `Media.Tests/Integration/IslemeHattiTests.cs:546` | `Parameters["status"]` = `ready` | `Parameters["assetStatus"]` | D9 |
+| T11 | *AP-08 (PM onayı, 2026-12-02):* `Dealership.Tests/Domain/GaleriProfilDogrulamaTests.cs:24` (`0036` AC-19, "bilinmeyen sosyal platform" satırı) | `socialLinks.myspace` | `socialLinks` | D3 (K3) |
 
 **Değişmeyen (ölçüldü):** `PanelDogrulamaTests.cs:206-227` (`0029` BULGU-4) sonucu aynı (`name`,
 `optionalValues`). `AracKaydiTests.cs:158-183`, `AracDuzenlemeTests.cs:262-276` ve `PanelDogrulamaTests.cs:453-499`
@@ -480,6 +503,9 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
 - **AC-4.** *(Delta N2: D2 ile hizalı.)* Architecture testi, Roslyn + anlamsal model:
   - **seçici:** `src/` altında `"errorCode"` dize sabitini taşıyan dosyalar tam olarak sekiz yazıcı + yedi sabit
     gövde + `ProblemBody.cs`'tir. Listede olmayan böyle bir dosya kırmızıdır; listedeki dosya yoksa kırmızıdır;
+    *AP-08 (PM onayı, 2026-12-02; Q4):* "tam olarak" yerine **alt küme** (D2): seçilen her dosya bu 16 dosyadan
+    biridir, 16 dosyanın her biri vardır, her yazıcı `ProblemBody.Create(` çağırır; seçici adı `errorCode` olan
+    anonim nesne üyelerini de seçer (temiz eşler D2'de);
   - sekiz yazıcı dosyasının her birinde `ProblemBody.Create(` çağrısı var (dosya genelinde);
   - (ii) yazıcı sınıfında `Parameters` üyesine erişim yok;
   - (iii) yazıcı sınıfında ve yedi sabit gövdede sabit olmayan dizinli öğe ataması yok, iki biçimde (atama ve
@@ -504,6 +530,9 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
     `ContentCommands.cs:351`, `:373`);
   - araç düzenleme opsiyonel anahtar → `field=optionalValues`;
   - araç düzenleme ve kayıt rengi → `vehicle.locale_not_enabled` `field=color`, `locale` yok;
+    *AP-08 (PM onayı, 2026-12-02):* K10 satırları değer olarak `"B\u0000"` gönderir: temiz bir değer eski kodda
+    metin kuralını geçip ham dil anahtarını yansıtan yola ulaşmıyordu (eski kod denetiminde K10 satırları yeşil
+    kaldı); denetim karakterli değer sızan yolu (`LocalizedError(…, code)`) çalıştırır.
   - medya alt metni → `media.locale_not_enabled`, `locale` yok.
   - dil kümesi olan her sitede (marka/model, şube, galeri görünen ad, içerik, renk, medya) işarete ek
     olarak biçimi geçerli ama etkin olmayan `de` da gönderilir; sonuç aynı (temel ad, `de` gövdede yok).
@@ -544,15 +573,21 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
 - **AC-11.** AC-10'un ilk dört gövdesi ilan başlığında: `vehicle.locale_not_enabled` `listingTitle`;
   `vehicle.text_too_long` `listingTitle` `locale=en`; `text.invalid_characters` `listingTitle` `locale=tr`;
   `vehicle.locale_not_enabled` `listingTitle` (bugünkü gibi). AC-10 ile AC-11'in kodları satır satır aynıdır.
+  *AP-08 (PM onayı, 2026-12-02):* eşitlik gözlenir: her satırın gövdesi renkte de gönderilir ve gözlenen kod
+  başlığınkiyle karşılaştırılır (tablo sabiti bir tarafın yerine geçmez).
 - **AC-12.** `0035`'in `AracYazmaSirasiTests`'i T1 dışında değişmeden yeşil kalır (renk satırı 10 ve 20.10:
   `{tr: "\u0000"}` bugünkü gibi `text.invalid_characters` `color`).
 
 **Belge ve sınır**
 
 - **AC-13.** `docs/conventions.md` § 5'te iki yeni madde vardır (D7). QA 2 okur.
-- **AC-14.** Uygulama PR'ında `tests/` altında değişen eski testler yalnız T1–T10 dosyalarıdır; yeni dosyalar
+- **AC-14.** Uygulama PR'ında `tests/` altında değişen eski testler yalnız T1–T11 dosyalarıdır (*AP-08, PM onayı, 2026-12-02:* T11 eklendi); yeni dosyalar
   serbest. Ölçü: `git diff --name-status origin/main...HEAD -- tests/`, `M` satırları T listesinin
   dosyalarıyla karşılaştırılır.
+  *AP-08 (PM onayı, 2026-12-02; Q5):* sayım yalnız test kaynaklarıdır (`.cs`). Değişen `.csproj`'lar PR'da ayrı
+  listelenir, her biri tam farkıyla: sekizi `tests/Shared/ProblemYazicisiDenetimi.cs` bağı (sekiz yazıcının test
+  projeleri), biri `Architecture.Tests` → `BuildingBlocks` proje başvurusu; toplam dokuz. Başka bir `.csproj`
+  değişikliği incelemede kırmızıdır.
 - **AC-15.** `frontend/` değişmez (`git diff --quiet origin/main...HEAD -- frontend/`). Panelin vitest
   takımı yeşil.
 - **AC-16.** `0036`'nın Host testleri (AC-10'un gövde eşi dahil) yeşil kalır (sıralama şartı AC-18'de).
@@ -594,8 +629,8 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 
 | # | Sabotaj | Kırmızıya döndürmesi gereken |
 |---|---|---|
-| S1 | `ProblemBody.Create` ayrılmış üyeleri önce, parametreleri sonra yazar | AC-1, AC-3 |
-| S2 | `Reserved` kümesinden `traceId` çıkar | AC-1, AC-3 (`traceId` satırı) |
+| S1 | *AP-08 (PM onayı, 2026-12-02):* `ProblemBody.Create` ayrılmış üyeleri önce, parametreleri sonra yazar **ve** `Reserved` süzgeci yalnız olayı ekler, yazmayı engellemez (yalnız sırayı çeviren biçim eşdeğerdir, D1 Bedel'i) | AC-1, AC-3. *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-1, AC-2, AC-17; AC-3 değil (süzgeç düşürdüğü için sonuç aynı; Q1, D1 Bedel'i) |
+| S2 | `Reserved` kümesinden `traceId` çıkar | AC-1, AC-3 (`traceId` satırı). *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-1'in `traceId` satırı |
 | S3 | `Reserved` büyük/küçük harf duyarsız yapılır ve `Status` parametresi düşer | AC-1 (ayrılmış olmayan `Status` yazılmalı) |
 | S4 | *(şart (d))* `IdentityProblems.From` `ProblemBody`'yi atlar, eski satır içi `foreach` | **yalnız** Identity.Tests'in AC-2 testi ve AC-4; öbür yedi yazıcı testi yeşil |
 | S5 | `LeadProblems.From` aynı | yalnız Leads.Tests AC-2 + AC-4 |
@@ -606,15 +641,16 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S10 | `NewsletterProblems.From` aynı | yalnız Notifications.Tests AC-2 + AC-4 |
 | S11 | `MediaProblems.From` aynı | yalnız Media.Tests AC-2 + AC-4. *(B9)* AC-19 bu sabotajda **yeşil kalır**: D9'dan sonra Media çakışan ad üretmiyor, eski `foreach` de `status`'u ezemez. AC-19'u kırmızıya çeviren S11e'dir |
 | S11b | *(şart (a))* `ProblemBody` parametreyi düşürür ama olay eklemez | AC-1 (olay), AC-17 (Warning satırı yok) |
-| S11c | *(şart (a))* Ara katman iletiye parametrenin değerini de yazar | AC-17 (`ISARET0037DEGER` günlükte) |
+| S11c | *(şart (a))* Ara katman iletiye parametrenin değerini de yazar | AC-17 (`ISARET0037DEGER` günlükte). *AP-08 (PM onayı, 2026-12-02):* AC-1 de yakalar |
 | S11e | *(B1)* Beş Media yerinden biri `status` adıyla kalır (`RetryMediaAssetCommand.cs:38`) | AC-19 (Warning satırı çıkar), T10 testi |
 | S11f | *(B3 ii)* Bir yazıcı `error.Parameters!.Count` okur (döngüsüz erişim) | AC-4 |
 | S11g | *(B3 iii)* Bir yazıcı gövdeyi başlatıcıda değişken dizinle kurar (`{ [anahtar] = deger }`) | AC-4. *Temiz eş:* sabit gövdelerin `{ ["status"] = 429 }` ve `body["field"] = field` biçimleri yeşil |
 | S11h | *(B3 iv)* Bir modül ucu `TypedResults.Problem(…)` döner | AC-4. *Temiz eş:* `Program.cs:221` `AddProblemDetails()` yeşil |
 | S11i | *(B3 i)* `ProblemBody`'ye `public const string AboutBlank` eklenir | AC-4 |
 | S11j | *(B5 i)* Ara katmanın okuması `finally` dışına alınır ve uç istisna fırlatır | AC-17'nin istisna satırı: test ucu ayrıca bir istisna yolu taşır, Warning satırı yine beklenir |
-| S11d | *(şart (a))* Olay ayrılmış ad taşımayan hatada da eklenir | AC-1 var eşi, AC-17 var eşi |
+| S11d | *(şart (a))* Olay ayrılmış ad taşımayan hatada da eklenir | AC-1 var eşi, AC-17 var eşi. *AP-08 (PM onayı, 2026-12-02):* AC-19 da yakalar (düşme satırı yok maddesi) |
 | S12 | Yeni bir modül yazıcısı listeye eklenmeden `"errorCode"` dize sabitini yazar (geçici dosya; *delta N2:* seçici bu dizeyle seçer, `"about:blank"` yetmez) | AC-4 (seçici) |
+| S12b | *AP-08 (PM onayı, 2026-12-02; Q4):* Listede olmayan yeni bir dosya gövdeyi anonim nesneyle kurar (`new { type = "about:blank", status = 422, errorCode = kod }`; `"errorCode"` dize sabiti yok) | AC-4 (seçici). *Temiz eşler:* `VehicleAdminEndpoints.cs:495` kayıt özelliği `ErrorCode` ve `errorCode` üyesiz anonim nesne yeşil |
 | S13 | Sabit gövdeli bir kapıya `body[key] = value` (değişken dizin) eklenir | AC-4 |
 | S14 | Content'te dil hatası yeniden çıplak dil koduyla yazılır | AC-3, AC-5 |
 | S15 | `DealershipLocales.Filter` tanınmayan dili yeniden `name.<kod>` yazar | AC-5, AC-9 |
@@ -622,7 +658,7 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S17 | `Gallery` tanınmayan platformu yeniden `socialLinks.<kod>` yazar | AC-5, AC-9 |
 | S18 | Opsiyonel alan tanınmayan anahtarı yeniden `field`'a yazar | AC-5, T1 satırı |
 | S19 | Renkte dil denetimi yeniden metin kuralından sonra | AC-10 (ilk satır), AC-5 (renk `locale`), AC-6 (`\u0001` ham) |
-| S20 | Renk bütün değerlere önce uzunluk bakar | AC-10 (ikinci/üçüncü satır), AC-11 karşılaştırması |
+| S20 | Renk bütün değerlere önce uzunluk bakar | AC-10 (ikinci/üçüncü satır), AC-11 karşılaştırması. *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-10 (tr NUL + en uzun) ve AC-11. AC-11 "kodlar satır satır aynı" iddiasını artık iki yolda da gözler (aynı gövde renkte de gönderilir); tablo sabitiyle karşılaştırma yok. Eski kodda AC-11 3/4 kırmızı; satır 3 yeşil, çünkü o satırda sıra zaten doğruydu (gerileme bekçisi) |
 | S21 | Medya tanınmayan dilde `locale` parametresini yazmayı sürdürür | AC-5 (medya satırı) |
 | S22 | Tanınan küme "etkin diller" yerine "biçimi geçerli dil" (`Locale.Create`) olur | AC-5'in `de` satırları (marka, içerik, medya): biçimi geçerli ama etkin olmayan dil yansır |
 | S23 | Temel ad yerine boş dize | AC-5, AC-9 |
@@ -630,7 +666,7 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S25 | Var eşini kıran aşırı düzeltme: tanınan dil de temel ada düşer | AC-7 (S25 var eşlerini kırmızıya çevirmeli; bu satır yanlış düzeltmeyi yakalar) |
 | S26 | İşaret araması gövde yerine yalnız `field` üyesine bakar | AC-5'in kontrol satırı: işaret `fields` listesinde ya da alan anahtarında da aranır, testin kendi pozitif kontrolü (işaretli sabit metin) |
 | S27 | *AP-08 (PM onayı, 2026-12-02):* `FieldErrors.ToError` özeti ham istemci anahtarlarından kurar: alan başına üyeler temel ada düşer, özet düşmez (ayrı bir ham anahtar listesi tutulur) | AC-5'in küme eşitliği ve eleman başına işaret araması; gövde geneli işaret araması. *Temiz eş:* AC-7'nin özet maddesi yeşil |
-| S28 | *AP-08 (PM onayı, 2026-12-02):* Özet tekilleştirmez: iki tanınmayan dil → `fields=name,name` | AC-5 küme eşitliği (aynı ad iki kez), AC-9. *Temiz eş:* AC-7'nin özet maddesi yeşil |
+| S28 | *AP-08 (PM onayı, 2026-12-02):* Özet tekilleştirmez: iki tanınmayan dil → `fields=name,name` | AC-5 küme eşitliği (aynı ad iki kez), AC-9. *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-9 (tekilleştirmenin kendi kriteri; AC-5 matrisi tek anahtar gönderir). *Temiz eş:* AC-7'nin özet maddesi yeşil |
 
 ### Ölçülemeyen (bilerek)
 

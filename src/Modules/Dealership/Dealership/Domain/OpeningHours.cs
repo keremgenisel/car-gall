@@ -71,7 +71,8 @@ internal sealed class OpeningHours
 
         foreach (string code in input.Keys.Where(code => !Days.Contains(code, StringComparer.Ordinal)))
         {
-            errors.Add(TextRule.FieldKey("openingHours", code), UnknownDay);
+            // `0037` D3 (K4) — bilinmeyen gün yanıta yansımaz: temel ad (R3: tek girdi, ilk kod).
+            errors.Add("openingHours", UnknownDay);
             hata = true;
         }
 

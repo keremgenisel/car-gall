@@ -116,7 +116,9 @@ public sealed class SosyalHesapTests
     {
         Result sonuc = Kaydet(Galeri(), new() { ["myspace"] = "https://myspace.com/otogaleri" });
 
-        Assert.Equal(SocialLink.PlatformUnknown, sonuc.Error.Parameters!["socialLinks.myspace"]);
+        // `0037` T4 (D3, K3) — bilinmeyen platform yanıta yansımaz: temel ad.
+        Assert.Equal(SocialLink.PlatformUnknown, sonuc.Error.Parameters!["socialLinks"]);
+        Assert.DoesNotContain(sonuc.Error.Parameters!.Keys, anahtar => anahtar.Contains("myspace", StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "0024/AC-17, AC-18: Hatalı adresli kaydetmede hiçbir alan değişmez; iki hatalı platformun ikisi de yanıtta.")]

@@ -47,8 +47,8 @@ internal sealed class SetAltTextCommand(MediaDbContext context, MediaOptions opt
             // ayrı kod üretmek uca iki ayrı çeviri borcu yüklerdi.
             if (locale.IsFailure || !options.EnabledLocales.Contains(locale.Value.Code))
             {
-                return Result.Failure(Error.With(
-                    MediaErrors.LocaleNotEnabled, "locale", TextRule.KeyOr(kod, string.Empty)));
+                // `0037` D3 (K11) — tanınmayan dil yanıta yansımaz: `locale` parametresi yazılmaz.
+                return Result.Failure(new Error(MediaErrors.LocaleNotEnabled));
             }
 
             // `0029` D5 — alt metin tek satırlı: kural önce ve alanın tek hatası; dil `locale` ile (AC-25).

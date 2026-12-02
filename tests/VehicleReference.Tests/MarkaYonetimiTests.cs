@@ -237,7 +237,8 @@ public sealed class MarkaYonetimiTests(ReferenceDatabase database)
             CancellationToken.None);
 
         Assert.Equal(ReferenceErrors.LocaleNotEnabled, sonuc.Error.Code);
-        Assert.Equal("displayNames.de", sonuc.Error.Parameters!["field"]);
+        // `0037` T8 (D3, K1) — etkin olmayan dil yanıta yansımaz: temel ad.
+        Assert.Equal("displayNames", sonuc.Error.Parameters!["field"]);
     }
 
     internal static readonly Guid Corolla = Guid.Parse("0192c000-0000-7000-8000-00000000000a");

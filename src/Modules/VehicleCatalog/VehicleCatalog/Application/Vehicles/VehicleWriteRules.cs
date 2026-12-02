@@ -35,32 +35,25 @@ internal sealed class VehicleWriteRules(
     internal IReadOnlyList<Locale> EnabledLocales => locales.Enabled;
 
     /// <summary>
-    /// Renk: uzunluk, etkin locale ve "en az bir dilde dolu" (R2, AC-6).
+    /// Renk: etkin locale, dil başına metin kuralı ve uzunluk, sonra "en az bir dilde dolu" (R2, AC-6).
     /// Etkin olmayan locale SESSİZCE elenmez — personelin girdiği değeri hiçbir uyarı
     /// vermeden atmak bu depoda tekrar eden ders.
+    ///
+    /// <para>`0037` **D4** (R4) — ilan metniyle TEK doğrulayıcı (<see cref="ValidateLocalizedText"/>): önce bütün
+    /// anahtarların dili, sonra gövde sırasıyla girdi başına kural → uzunluk. Ham anahtar <c>locale</c>'e ulaşamaz
+    /// (K10): parametreye yalnız etkin dil yazılır. Uzunluk hatası bugünkü gibi <c>locale</c>'siz (X1).</para>
     /// </summary>
     internal Result ValidateColor(IReadOnlyDictionary<string, string> color)
     {
-        // `0029` D5 · D10 — renk dil başına tek satırlı metin: kural uzunluktan önce, hata `locale`'i taşır.
-        foreach ((string code, string value) in color)
+        Result<List<KeyValuePair<Locale, string>>> metin =
+            ValidateLocalizedText(color, VehicleFieldNames.Color, TextKind.SingleLine, MaximumColorLength, uzunlukDilli: false);
+
+        if (metin.IsFailure)
         {
-            if (TextRule.Check(value, TextKind.SingleLine).Error is string invalid)
-            {
-                return Result.Failure(LocalizedError(invalid, VehicleFieldNames.Color, code));
-            }
+            return Result.Failure(metin.Error);
         }
 
-        if (color.Values.Any(value => TextRule.Check(value, TextKind.SingleLine).Trimmed.Length > MaximumColorLength))
-        {
-            return Failure(VehicleErrors.TextTooLong, VehicleFieldNames.Color);
-        }
-
-        if (color.Keys.Any(code => !locales.IsEnabled(code)))
-        {
-            return Failure(VehicleErrors.LocaleNotEnabled, VehicleFieldNames.Color);
-        }
-
-        return color.Values.Any(value => !TextRule.Check(value, TextKind.SingleLine).IsEmpty)
+        return metin.Value.Count > 0
             ? Result.Success()
             : Failure(VehicleErrors.CoreFieldMissing, VehicleFieldNames.Color);
     }
@@ -261,9 +254,32 @@ internal sealed class VehicleWriteRules(
         TextKind kind = TextKind.SingleLine,
         int? maximumLength = null)
     {
+        Result<List<KeyValuePair<Locale, string>>> metin = ValidateLocalizedText(values, field, kind, maximumLength, uzunlukDilli: true);
+
+        return metin.IsFailure
+            ? Result.Failure<LocalizedText>(metin.Error)
+            : Result.Success(LocalizedText.From(metin.Value));
+    }
+
+    /// <summary>
+    /// `0037` **D4** — yerelleştirilmiş metnin TEK doğrulayıcısı (renk ve ilan metni; düzenleme ve kayıt ortak):
+    /// <list type="number">
+    /// <item>önce BÜTÜN anahtarlar: dil etkin değil → <c>vehicle.locale_not_enabled</c>, <c>field</c>, <c>locale</c> yok;</item>
+    /// <item>sonra girdi başına, gövde sırasıyla: metin kuralı → <c>field</c> + <c>locale</c>;</item>
+    /// <item>uzunluk → <paramref name="uzunlukDilli"/> ise <c>locale</c>'li (ilan metni), değilse yalnız <c>field</c> (renk, X1).</item>
+    /// </list>
+    /// Boş olmayan değerler kırpılmış olarak döner.
+    /// </summary>
+    private Result<List<KeyValuePair<Locale, string>>> ValidateLocalizedText(
+        IReadOnlyDictionary<string, string> values,
+        string field,
+        TextKind kind,
+        int? maximumLength,
+        bool uzunlukDilli)
+    {
         if (values.Keys.Any(code => !locales.IsEnabled(code)))
         {
-            return Result.Failure<LocalizedText>(Error.With(VehicleErrors.LocaleNotEnabled, "field", field));
+            return Result.Failure<List<KeyValuePair<Locale, string>>>(Error.With(VehicleErrors.LocaleNotEnabled, "field", field));
         }
 
         List<KeyValuePair<Locale, string>> kept = [];
@@ -274,12 +290,14 @@ internal sealed class VehicleWriteRules(
 
             if (!check.IsValid)
             {
-                return Result.Failure<LocalizedText>(LocalizedError(check.Error!, field, code));
+                return Result.Failure<List<KeyValuePair<Locale, string>>>(LocalizedError(check.Error!, field, code));
             }
 
             if (maximumLength is int limit && check.Trimmed.Length > limit)
             {
-                return Result.Failure<LocalizedText>(LocalizedError(VehicleErrors.TextTooLong, field, code));
+                return Result.Failure<List<KeyValuePair<Locale, string>>>(uzunlukDilli
+                    ? LocalizedError(VehicleErrors.TextTooLong, field, code)
+                    : Error.With(VehicleErrors.TextTooLong, "field", field));
             }
 
             if (!check.IsEmpty)
@@ -288,7 +306,7 @@ internal sealed class VehicleWriteRules(
             }
         }
 
-        return Result.Success(LocalizedText.From(kept));
+        return Result.Success(kept);
     }
 
     /// <summary>`0029` D10 — dil başına alanın hatası: <c>field</c> bugünkü gibi, ek olarak <c>locale</c>.</summary>

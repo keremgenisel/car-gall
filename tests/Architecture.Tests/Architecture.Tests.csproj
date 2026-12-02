@@ -22,4 +22,10 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- `0037` AC-1 (DEV seçimi, PR'da): ProblemBody birim testleri; AC-4 anlamsal modeli için CarGallery.BuildingBlocks
+         derlemesi. Yalnız BuildingBlocks: modül derlemeleri kapının kaynak taramasına kalır. -->
+    <ProjectReference Include="..\..\src\BuildingBlocks\BuildingBlocks.csproj" />
+  </ItemGroup>
+
 </Project>

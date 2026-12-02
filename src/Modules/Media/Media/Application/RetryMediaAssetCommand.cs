@@ -33,9 +33,10 @@ internal sealed class RetryMediaAssetCommand(MediaDbContext context, IClock cloc
         {
             // Durum geçişi reddedildi (ör. varlık `hazır` ya da halen `işleniyor`).
             // Domain'in kodu yerine ucun okuyabileceği daha dar bir kod dönüyor: çağıran
-            // "bu varlık tekrar denenemez" bilgisini istiyor, geçişin adını değil.
+            // "bu varlık tekrar denenemez" bilgisini istiyor, geçişin adını değil. `0037` D9 — parametre
+            // `assetStatus`: `status` problem gövdesinin ayrılmış üyesidir (sayısal HTTP durumu).
             return Result.Failure(Error.With(
-                MediaErrors.NotRetryable, "status", asset.Status.ToString().ToLowerInvariant()));
+                MediaErrors.NotRetryable, "assetStatus", asset.Status.ToString().ToLowerInvariant()));
         }
 
         await context.SaveChangesAsync(cancellationToken);

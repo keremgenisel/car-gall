@@ -241,7 +241,8 @@ public sealed class AnaSayfaMetinleriTests(ContentDatabase database) : IAsyncLif
             panel.Version,
             [Girdi("ar", ("introTitle", "x"))],
             CancellationToken.None));
-        Assert.Equal("content.locale_not_enabled", Icerik.Alanlar(yazma.Error)["ar"]);
+        // `0037` T6 (D3, K8) — tanınmayan dil yanıta yansımaz: temel ad `locales`.
+        Assert.Equal("content.locale_not_enabled", Icerik.Alanlar(yazma.Error)["locales"]);
     }
 
     private static HomeTextInput Girdi(string locale, params (string Alan, string Deger)[] degerler) =>

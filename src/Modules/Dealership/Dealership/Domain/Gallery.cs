@@ -227,14 +227,16 @@ internal sealed class Gallery : Entity<Guid>
 
         foreach ((string code, string? value) in input)
         {
-            string field = TextRule.FieldKey("socialLinks", code);
             SocialPlatform? platform = SocialPlatform.Find(code);
 
+            // `0037` D3 (K3) — bilinmeyen platform yanıta yansımaz: temel ad. Bilinen platform bugünkü gibi.
             if (platform is null)
             {
-                errors.Add(field, SocialLink.PlatformUnknown);
+                errors.Add("socialLinks", SocialLink.PlatformUnknown);
                 continue;
             }
+
+            string field = $"socialLinks.{code}";
 
             string trimmed = (value ?? string.Empty).Trim();
 

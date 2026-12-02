@@ -303,6 +303,7 @@ internal sealed class UpdateVehicleCommand(
     /// içinde sıra: defter → biçim (harita/tip) → ayrıştırma → metin kuralı. Veritabanına gitmez; kapalılık
     /// <see cref="EnsureOptionalFieldsOpenAsync"/>'te, araç okunduktan sonra.
     /// </summary>
+    /// <remarks>`0037` D3 — <c>TryGet</c>'ten SONRAKİ hatalarda anahtar defterde (sıradan karşılaştırma): doğrudan yazılır.</remarks>
     private Result<IReadOnlyList<(string FieldKey, OptionalFieldValue? Value)>> ResolveOptionalValues(
         IReadOnlyList<OptionalFieldInput> inputs)
     {
@@ -313,7 +314,8 @@ internal sealed class UpdateVehicleCommand(
             if (!VehicleFieldDefinitions.TryGet(input.FieldKey, out VehicleFieldDefinition definition))
             {
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
-                    Error.With(VehicleErrors.FieldNotDeclared, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
+                    // `0037` D3 (K9) — defterde olmayan anahtar yanıta yansımaz: temel ad.
+                    Error.With(VehicleErrors.FieldNotDeclared, "field", "optionalValues"));
             }
 
             if (definition.Kind is FieldValueKind.PartMap)
@@ -337,7 +339,7 @@ internal sealed class UpdateVehicleCommand(
                 return Result.Failure<IReadOnlyList<(string, OptionalFieldValue?)>>(
                     value.Error.Code == TextRule.InvalidCharacters
                         ? value.Error
-                        : Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
+                        : Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
             }
 
             resolved.Add((input.FieldKey, value.Value));
@@ -371,7 +373,7 @@ internal sealed class UpdateVehicleCommand(
         {
             if (!settings.TryGetValue(fieldKey, out FieldFormState state) || state is FieldFormState.Closed)
             {
-                return Result.Failure(Error.With(VehicleErrors.FieldClosed, "field", TextRule.KeyOr(fieldKey, "optionalValues")));
+                return Result.Failure(Error.With(VehicleErrors.FieldClosed, "field", fieldKey));
             }
         }
 
@@ -387,7 +389,7 @@ internal sealed class UpdateVehicleCommand(
     {
         if (input.PartMap is null || input.Value is not null || input.Values is not null)
         {
-            return Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
+            return Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
         }
 
         if (input.PartMap.Count == 0)
@@ -407,10 +409,10 @@ internal sealed class UpdateVehicleCommand(
                 PaintChangeMap.Incomplete,
                 new Dictionary<string, string>
                 {
-                    ["field"] = TextRule.KeyOr(input.FieldKey, "optionalValues"),
+                    ["field"] = input.FieldKey,
                     ["parts"] = map.Error.Parameters!["parts"],
                 }))
-            : Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")));
+            : Result.Failure<OptionalFieldValue?>(Error.With(VehicleErrors.InvalidFieldValue, "field", input.FieldKey));
     }
 
     private Result<OptionalFieldValue> Resolve(VehicleFieldDefinition definition, OptionalFieldInput input)
@@ -444,7 +446,7 @@ internal sealed class UpdateVehicleCommand(
         Result<OptionalFieldValue> parsed = OptionalFieldValue.Parse(definition.Kind, input.Value, rules.Currency);
 
         return parsed.IsSuccess && TextRule.Check(input.Value, TextKind.SingleLine).Error is string invalid
-            ? Result.Failure<OptionalFieldValue>(Error.With(invalid, "field", TextRule.KeyOr(input.FieldKey, "optionalValues")))
+            ? Result.Failure<OptionalFieldValue>(Error.With(invalid, "field", input.FieldKey))
             : parsed;
     }
 }

@@ -57,7 +57,7 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
         new("01", "YOK, geçerli", Put, false, [], 404, "vehicle.not_found", "vehicleId"),
         new("02", "YOK, tramer NEL", Put, false, [Opsiyonel(TramerDegeri("1000\u0085"))], 422, "text.invalid_characters", Tramer),
         new("03", "YOK, tramer abc", Put, false, [Opsiyonel(TramerDegeri("abc"))], 422, "vehicle.invalid_field_value", Tramer),
-        new("04", "YOK, tanımsız anahtar", Put, false, [Opsiyonel(new JsonObject { ["fieldKey"] = "yok_alan", ["value"] = "1" })], 422, "vehicle.field_not_declared", "yok_alan"),
+        new("04", "YOK, tanımsız anahtar", Put, false, [Opsiyonel(new JsonObject { ["fieldKey"] = "yok_alan", ["value"] = "1" })], 422, "vehicle.field_not_declared", "optionalValues"), // `0037` T1 (D3, K9): temel ad
         new("05", "YOK, harita null", Put, false, [Opsiyonel(HaritaNull())], 422, "vehicle.invalid_field_value", Harita),
         new("06", "YOK, şube boş", Put, false, [SubeBos], 422, "vehicle.branch_required", "branchId"),
         new("07", "YOK, model boş", Put, false, [ModelBos], 422, "vehicle.reference_not_found", "vehicleModelId"),
@@ -75,7 +75,7 @@ public sealed partial class AracYazmaSirasiTests(BaglamaOrtami ortam) : IClassFi
         new("19", "VAR, geçerli", Put, true, [], 204, null, null),
         new("20.02", "VAR, tramer NEL", Put, true, [Opsiyonel(TramerDegeri("1000\u0085"))], 422, "text.invalid_characters", Tramer),
         new("20.03", "VAR, tramer abc", Put, true, [Opsiyonel(TramerDegeri("abc"))], 422, "vehicle.invalid_field_value", Tramer),
-        new("20.04", "VAR, tanımsız anahtar", Put, true, [Opsiyonel(new JsonObject { ["fieldKey"] = "yok_alan", ["value"] = "1" })], 422, "vehicle.field_not_declared", "yok_alan"),
+        new("20.04", "VAR, tanımsız anahtar", Put, true, [Opsiyonel(new JsonObject { ["fieldKey"] = "yok_alan", ["value"] = "1" })], 422, "vehicle.field_not_declared", "optionalValues"), // `0037` T1 (D3, K9): temel ad
         new("20.05", "VAR, harita null", Put, true, [Opsiyonel(HaritaNull())], 422, "vehicle.invalid_field_value", Harita),
         new("20.06", "VAR, şube boş", Put, true, [SubeBos], 422, "vehicle.branch_required", "branchId"),
         new("20.07", "VAR, model boş", Put, true, [ModelBos], 422, "vehicle.reference_not_found", "vehicleModelId"),

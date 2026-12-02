@@ -1,5 +1,6 @@
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
+using CarGallery.BuildingBlocks.Errors;
 using CarGallery.Modules.Content.Application;
 using CarGallery.Modules.Content.Contracts.Pages;
 using CarGallery.Modules.Content.Domain;
@@ -186,7 +187,7 @@ internal sealed record CreatedBody(Guid Id, int Version);
 
 /// <summary>
 /// `Result`'ın hatasını RFC 7807 gövdesine çevirir: kararlı <c>errorCode</c> ve alan
-/// parametreleri; çevrilmiş metin yok (C5, AC-120).
+/// parametreleri; çevrilmiş metin yok (C5, AC-120). Gövde `0037` D1 <see cref="ProblemBody"/>'den.
 /// </summary>
 internal static class ContentProblems
 {
@@ -200,18 +201,6 @@ internal static class ContentProblems
             _ => StatusCodes.Status422UnprocessableEntity,
         };
 
-        Dictionary<string, object?> body = new(StringComparer.Ordinal)
-        {
-            ["type"] = "about:blank",
-            ["status"] = status,
-            ["errorCode"] = error.Code,
-        };
-
-        foreach (KeyValuePair<string, string> parameter in error.Parameters ?? new Dictionary<string, string>())
-        {
-            body[parameter.Key] = parameter.Value;
-        }
-
-        return TypedResults.Json(body, contentType: "application/problem+json", statusCode: status);
+        return TypedResults.Json(ProblemBody.Create(status, error), contentType: "application/problem+json", statusCode: status);
     }
 }
