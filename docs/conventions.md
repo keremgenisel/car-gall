@@ -195,19 +195,16 @@ Domain → (hiçbir şey; yalnızca BuildingBlocks primitive'leri)
 
 - **Yazma ucunda hata sırası.** Bir yazma ucu hataları şu sırayla verir: (1) bağlama
   (`request.invalid_body`); (2) gövdenin **yalnız kendisine bakarak** verilebilen hatalar (metin kuralı,
-  biçim, aralık, boş kimlik); (3) hedefin varlığı (`404`); (4) hedefe ya da veritabanına bağlı hatalar
-  (`409`/`422`: değişmez alan, referansın varlığı, kapalılık). Yanıt **tek** hata taşır; aynı istekte iki
-  hata varsa önce gelen döner, bellek içi hatalar arasındaki sıra komutun yorumunda yazılıdır. Sıra komut
-  katmanında kurulur, uca "önce var mı" sorgusu eklenmez. Yeni bir yazma ucu ya da yeni bir kural bu sırayı
-  iki hatalı bir gövdeyle ölçen teste eklenir (yazarın işi; mimari kapı yok). Alan ayarı bu kuralın
-  örneğidir.
-  - **Bilinen istisnalar** (`0035`'te ölçülen bugünkü sıra; hepsi **`0036`'da kapanır**): `PUT
-    /reference/brands/{id}` 404 → 409 → 422; `PUT /reference/models/{id}` 404 → 422 `brandId` → 409 →
-    422; `POST /reference/brands/{id}/models` 404 → 422; `PUT /branches/{id}` 404 → 409 → 409 kapalı →
-    422; `PUT /gallery` 404 → 409 → 422; `PUT /content/pages/{id}` ve `PUT /content/faq/{id}` 404 → 409
-    → 422. Gövde ↔ sürüm (`409 concurrency.lost`) sırası `0036`'ya kadar uca özgüdür; alan ayarı gövdeyi
-    öne alır (`0030` D6).
-  *(Spec `0035` / D1–D4, D7, D8.)*
+  biçim, aralık, boş kimlik, dilin etkinliği); (3) hedefin varlığı (`404`), ardından sürüm (`409
+  concurrency.lost`); (4) hedefe ya da veritabanına bağlı hatalar (`409`/`422`: değişmez alan, referansın
+  varlığı, kapalılık, yayındaki dilde zorunlu alan, tekillik); sürüm bunların önündedir. Tek hata döndüren
+  uçta yanıt **tek** hata taşır; aynı istekte iki hata varsa önce gelen döner, bellek içi hatalar arasındaki
+  sıra komutun yorumunda yazılıdır. Liste döndüren uçta (`fields`) bir aşamanın hataları birlikte döner;
+  sonraki aşamanın hataları yalnız önceki aşamalar boşsa hesaplanır, aşama içindeki alt adımlar komutun
+  yorumunda yazılıdır. Sıra komut katmanında kurulur, uca "önce var mı" sorgusu eklenmez. Yeni bir yazma
+  ucu ya da yeni bir kural bu sırayı iki hatalı bir gövdeyle ölçen teste eklenir (yazarın işi; mimari kapı
+  yok). Alan ayarı bu kuralın örneğidir.
+  *(Spec `0035` / D1–D4, D7, D8; `0036` / D1–D3.)*
 
 **`errorCode` adlandırması:** `<alan>.<durum>[.<ayrıntı>]`, hepsi snake_case, nokta ayraçlı.
 Kod bir kez yayınlandıktan sonra **anlamı değişmez**; gerekirse yeni kod eklenir.

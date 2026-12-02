@@ -25,11 +25,19 @@ namespace CarGallery.Host.Tests;
 /// ile veriye dokunmayan işlem denetimi (`SAVEPOINT`, `RELEASE`, `ROLLBACK TO`). Bellek içi red iki katmanda da 0,
 /// veritabanına bağlı red iki katmanda da &gt; 0 olmalıdır.</para>
 /// </summary>
-internal static partial class SemaSayaci
+internal static class SemaSayaci
 {
     internal const string Kategori = "Microsoft.EntityFrameworkCore.Database.Command";
 
-    internal static readonly string[] Semalar = ["identity", "vehicle_catalog", "vehicle_reference", "dealership", "media"];
+    internal static readonly string[] Semalar = ["identity", "vehicle_catalog", "vehicle_reference", "dealership", "media", "content"];
+
+    /// <summary>
+    /// `0036` **D6** (CLARIFY B4) — şema öneki deseni <see cref="Semalar"/>'dan kurulur: şema adları tek yerde yaşar,
+    /// listeye eklenen şema kendiliğinden sınıflanır.
+    /// </summary>
+    private static readonly Regex OnekDeseni = new(
+        $$"""(?<![\w"])"?(?<sema>{{string.Join("|", Semalar.Select(Regex.Escape))}})"?\.""",
+        RegexOptions.CultureInvariant);
 
     private static readonly string[] Sayilan = ["Executed DbCommand", "Failed executing DbCommand"];
 
@@ -101,7 +109,7 @@ internal static partial class SemaSayaci
         return sayilar;
     }
 
-    /// <summary>İsteğin (<paramref name="iz"/>) komutlarının şema başına sayısı; beş şemanın her biri anahtar olarak var.</summary>
+    /// <summary>İsteğin (<paramref name="iz"/>) komutlarının şema başına sayısı; <see cref="Semalar"/>'ın her biri anahtar olarak var.</summary>
     internal static IReadOnlyDictionary<string, int> Say(IEnumerable<string> kayitlar, string iz)
     {
         Dictionary<string, int> sayilar = Semalar.ToDictionary(sema => sema, _ => 0, StringComparer.Ordinal);
@@ -146,6 +154,5 @@ internal static partial class SemaSayaci
         return parcalar.Length == 3 && parcalar[1] == kategori ? parcalar[2] : null;
     }
 
-    [GeneratedRegex("""(?<![\w"])"?(?<sema>identity|vehicle_catalog|vehicle_reference|dealership|media)"?\.""")]
-    private static partial Regex Onek();
+    private static Regex Onek() => OnekDeseni;
 }

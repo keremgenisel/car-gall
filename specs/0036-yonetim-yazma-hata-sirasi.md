@@ -440,6 +440,8 @@ doğrulaması `internal static Gallery.ValidateProfile(...)` olarak ayrılır.
   birleştirdiği etkin olmayan diller birinci çağrıda yoktur, ikincide vardır. Kayıtlı değerler bir kez
   geçerli kaydedildiklerinden ikinci çağrı yeni hata üretemez. Ürettiği gözlenirse (kaydedilmiş geçersiz
   veri) bu bugünkü davranışla aynı `422`'dir ve aşama 4'te döner.
+- *AP-08 (PM onayı, 2026-12-02):* `KeepDisabled` şubede ve galeride süzülmüş haritanın **kopyasına** uygulanır; birinci geçişin girdisi
+  değişmez (bugün harita yerinde değişiyordu). İç davranış değişikliği, yanıt aynı.
 
 **D5 — Ölçü: `0035` matrisinin deseniyle yeni bir Host testi.** Yeni dosya
 `tests/Host.Tests/YonetimYazmaSirasiTests.cs` olur ve `BaglamaOrtami`'yı kullanır. `0035`'in `Satir`
@@ -504,6 +506,10 @@ deseni (`InvocationExpression` varlığı, Roslyn) bu kartın tek yeni paylaşı
   değil (`0035` N4). Başka bir dosyaya taşınmış kopya görülmez. Dize biçimi B3 ile taranıyor; kodu dizeyi
   parçalayarak (`"gallery" + ".…"`) ya da başka bir sabitten okuyarak yazan kopya görülmez. **Bu tur tek
   genişletme turuydu (PM, 2026-12-02);** bundan sonra `0035` kuralı geçerli.
+- *AP-08 (PM onayı, 2026-12-02):* QA 2'nin iki sınırı, düzeltilmez: (iv) ara değerli dizeyi (`$"commercialName"`) görmez; `"gallery.` önek
+  yasağı ilgisiz bir dizeyi (ör. günlük iletisi) de işaretler. QA 2'nin yanlış kırmızısı (takma adla
+  `G.ValidateProfile(`, `using static` ile niteliksiz çağrı) düzeltildi: (i) dosyanın using'lerini çözer; aynı adlı
+  yerel bildirim yine kırmızıdır.
 
 **D8 — `docs/conventions.md` § 5.** "Yazma ucunda hata sırası" maddesi şöyle güncellenir:
 - (3) "hedefin varlığı (`404`), ardından sürüm (`409 concurrency.lost`)";
@@ -595,6 +601,10 @@ hedefte, doğru sürümle aldığı yanıt.
   brand.name_taken`. Var olan şube + doğru sürüm + başka şubenin slug'ı `422 vf{slug}`
   `branch.slug_taken`. Kayıtlı başlığı boş olan etkin dili doğru sürümle yayına alma (U8) `422`
   `<dil>.title=content.field_required`.
+  *AP-08 (PM onayı, 2026-12-02):* (QA 2 BULGU-1) sürüm hedefe bağlı kuralların önündedir; eski sürüm + yalnız hedefe bağlı hata
+  `409 concurrency.lost` döner: kapatılmış şube + geçerli gövde; var olan şube + başka şubenin slug'ı; U6 geçerli
+  başlık + başka sayfanın slug'ı; U7 yayında + boş soru; U8 ve U10 kayıtlı satırı boş dil (`en`). Eski kodda altısı da
+  aynı yanıtı veriyordu (ölçüldü).
 - **AC-12.** **Reddedilen istek hedefe dokunmaz.** AC-1–AC-9'un var olan hedefe giden her `422` ve
   `409` satırından sonra hedefin ayrıntı ucunun yanıtı (marka, model, şube, galeri, sayfa, SSS listesi,
   ana sayfa) ve sürümü istekten öncekiyle aynıdır.
@@ -630,7 +640,10 @@ hedefte, doğru sürümle aldığı yanıt.
   Gövde sırası, iki yönü de ölçülür.
 - **AC-17.** U4 ve U5'te var olmayan şube ya da eski sürümlü galeriyle kapalı dil + bozuk alan yalnız
   dil alanını döner (S05, G03 deseni). U6'da var olmayan sayfayla kapalı dil + `tr` başlık NUL iki alanı
-  birlikte döner (P06 deseni).
+  birlikte döner (P06 deseni). *AP-08 (PM onayı, 2026-12-02):* yansıtmadan bağımsız ölçü (PM şartı 1): bu üç çiftte alan **sayısı**
+  ve yansıtma taşımayan alanlar sınanır (S05/G03'te `phone`/`commercialName` yok, P06'da `tr.title`), yansıtılan
+  anahtarın kendisi değil. Başka satırlarda yalnız durum + `errorCode` + VAR eşi. `0037` bu çiftlerin alan sayısını
+  değiştirirse onun "Bilerek değişecek" listesine girerler.
 - **AC-18.** U6 ve U7'de aşama 2 ↔ aşama 4 iki yönde ölçülür:
   - yayındaki dilde başlık boş + gövde NUL → yalnız `tr.body` (AC-6);
   - aynı istek gövde düzeltilerek → yalnız `tr.title=content.field_required`;
@@ -693,6 +706,8 @@ hedefte, doğru sürümle aldığı yanıt.
   - *Var eşi:* `de` 120 karakter (geçerli) → doğru sürümle `200`, `de` adı korunur (AC-25 ile aynı ölçü).
     S10b ve S28'de bu satır yeşil kalır, yalnız (i)/(ii) kırmızıya döner. S10c (birleştirme düşer) eşi
     kırmızıya çevirir (AC-25).
+  - *AP-08 (PM onayı, 2026-12-02):* AC-25 ve AC-26 Dealership.Tests entegrasyon testidir; gerçek komuttan geçer (sürüm, `404`, kapalılık,
+    iki geçiş; `Parse` doğrudan çağrılmaz) ve S10b/S10c/S28 onu kırmızıya çevirir (ölçüldü).
 - **AC-27.** *(Şart (a).)* C4 tablosunun dayandığı vitest dosyaları uygulama PR'ında değişmez ve yeşildir:
   `referenceForm.test.ts`, `MarkaPaneli.test.tsx`, `GaleriPaneli.test.tsx`, `SubeFormuDogrulama.test.tsx`,
   `IcerikPaneli.test.tsx` ve `AnaSayfaMetinleriPaneli.test.tsx`. AC-24'ün `frontend/` diff ölçüsü bunu
@@ -709,7 +724,9 @@ doğrulanır ve ilgili test koşturulup **kırmızı** beklenir (`negatif-kanit-
 (AC-11, AC-14, AC-26'nın var eşi ve AC-20'nin `Gallery.cs` eşi) her sabotajda yeşil kalmalı. Kalmıyorsa
 sabotaj yanlış yeri bozmuştur. *(CLARIFY B2)* **Bilerek istisnalar:** S5 ve S14 AC-11'i kırmızıya çevirir
 (sabotajın hedefi o satır). S13 AC-20'nin `Gallery.cs` (ii) parçasını kırmızıya çevirir. S10c AC-26'nın var
-eşini kırmızıya çevirir.
+eşini kırmızıya çevirir. *AP-08 (PM onayı, 2026-12-02):* S15 AC-11'in P10 satırını kırmızıya çevirir: zorunluluğu aşama 2
+listesine çekmek onu sürümün de önüne alır, P10 (eski sürüm + yayında + başlık boş) `409` yerine `422 field_required`
+alır. P10 tam bu sırayı sabitleyen satırdır; sabotajın yanlış yeri bozması değil, doğrudan sonucudur.
 
 | # | Sabotaj | Kırmızıya döndürmesi gereken |
 |---|---|---|
@@ -752,6 +769,17 @@ eşini kırmızıya çevirir.
 | Q3 | *(B3)* Tam nitelikli `CarGallery.Modules.Dealership.Domain.Gallery.CommercialNameRequired` | AC-20 (iii) |
 | Q4 | *(B3)* `GalleryCommands.cs`'te yerel `ValidateProfile` işlevi (kopya kural) ve niteliksiz çağrısı | AC-20 (i) |
 | Q5 | *(B3)* Kodu dize sabitiyle kopyalama: `errors.Add("commercialName", "gallery.commercial_name_required")` | AC-20 (iv) |
+| O1 | *AP-08 (PM onayı, 2026-12-02):* *(QA 2)* U4'te kapalılık denetimi `Precheck`'in önüne | AC-11 (kapalı + eski + geçerli → `closed_read_only`) |
+| O2b | *AP-08 (PM onayı, 2026-12-02):* *(QA 2)* U6'da slug tekilliği sürümün önüne (zorunluluk temizken) | AC-11 (eski + başka sayfanın slug'ı) |
+| O3 | *AP-08 (PM onayı, 2026-12-02):* *(QA 2)* U7'de yayındaki dilde zorunluluk sürümün önüne | AC-11 (eski + yayında boş soru) |
+| O4b | *AP-08 (PM onayı, 2026-12-02):* *(QA 2)* U8'de kayıtlı satırın zorunlu alanları `Precheck`'in önüne | AC-11 (U8 eski + `en`) |
+| O5 | *AP-08 (PM onayı, 2026-12-02):* U4'te kısaltma tekilliği `Precheck`'in önüne (O2b'nin şube eşi) | AC-11 (eski + başka şubenin slug'ı) |
+| O6 | *AP-08 (PM onayı, 2026-12-02):* U10'da kayıtlı satırın zorunlu alanları `Precheck`'in önüne (O4b'nin SSS eşi) | AC-11 (U10 eski + `en`) |
+
+*AP-08 (PM onayı, 2026-12-02):* S3 eşdeğer yönde uygulanır: kısa mesafeli blok taşımasında `git diff` taşınanı ters gösterir ve koşucunun
+işaret denetimi biçimi UYGULANMADI diye durdurur. Biçim "okuma ve `404` doğrulamanın önüne" diye yazılır; sonuç sırası
+aynıdır (doğrulama okumanın ve `404`'ün arkasında, sürümün önünde). Koşucu her biçimi testten önce gerçek `git diff`'e
+karşı da uygular (`--yalniz-uygula`).
 
 ### Ölçülemeyen (bilerek)
 

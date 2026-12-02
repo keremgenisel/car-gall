@@ -86,6 +86,48 @@ internal sealed class Gallery : Entity<Guid>
         Locale defaultLocale,
         IReadOnlyDictionary<string, string?>? socialLinkInput = null)
     {
+        // `0036` D4 — alan kuralları tek yerde (ValidateProfile); komut onu okumadan önce de çağırır (birinci geçiş),
+        // burada birleştirilmiş adlarla yeniden koşar (ikinci geçiş).
+        (FieldErrors errors, ProfileValues? degerler) = ValidateProfile(
+            commercialName,
+            taxNumber,
+            tradeRegistryNumber,
+            displayNames,
+            defaultLocale,
+            socialLinkInput);
+
+        if (errors.Any)
+        {
+            return Result.Failure(errors.ToError());
+        }
+
+        if (degerler!.SocialLinks is not null)
+        {
+            ReplaceSocialLinks(degerler.SocialLinks);
+        }
+
+        CommercialName = degerler.CommercialName;
+        TaxNumber = degerler.TaxNumber;
+        TradeRegistryNumber = degerler.TradeRegistryNumber;
+        DisplayNames = LocalizedText.From(degerler.DisplayNames);
+        Version++;
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// `0036` **D4** — profilin alan doğrulaması (metin, uzunluk, zorunlu unvan, varsayılan dilde görünen ad, sosyal
+    /// hesaplar); kayıtlı değere bakmaz, örnek durumu değiştirmez. Hata kodları ve alan adları <see cref="UpdateProfile"/>'ın
+    /// bugünküleriyle aynıdır. Hata yoksa ayrıştırılmış değerler döner.
+    /// </summary>
+    internal static (FieldErrors Errors, ProfileValues? Values) ValidateProfile(
+        string? commercialName,
+        string? taxNumber,
+        string? tradeRegistryNumber,
+        IReadOnlyDictionary<Locale, string?> displayNames,
+        Locale defaultLocale,
+        IReadOnlyDictionary<string, string?>? socialLinkInput)
+    {
         FieldErrors errors = new();
 
         // `0029` D2–D6 — dört metin de tek satırlı; kural uzunluktan önce, görünmez değer boş.
@@ -115,24 +157,18 @@ internal sealed class Gallery : Entity<Guid>
 
         List<SocialLink>? hesaplar = socialLinkInput is null ? null : ValidateSocialLinks(socialLinkInput, errors);
 
-        if (errors.Any)
-        {
-            return Result.Failure(errors.ToError());
-        }
-
-        if (hesaplar is not null)
-        {
-            ReplaceSocialLinks(hesaplar);
-        }
-
-        CommercialName = unvan!;
-        TaxNumber = vergi;
-        TradeRegistryNumber = sicil;
-        DisplayNames = LocalizedText.From(adlar);
-        Version++;
-
-        return Result.Success();
+        return errors.Any
+            ? (errors, null)
+            : (errors, new ProfileValues(unvan!, vergi, sicil, adlar, hesaplar));
     }
+
+    /// <summary>`0036` D4 — <see cref="ValidateProfile"/>'ın ayrıştırdığı, yazılmaya hazır değerler.</summary>
+    internal sealed record ProfileValues(
+        string CommercialName,
+        string? TaxNumber,
+        string? TradeRegistryNumber,
+        IReadOnlyList<KeyValuePair<Locale, string>> DisplayNames,
+        IReadOnlyList<SocialLink>? SocialLinks);
 
     /// <summary>
     /// `0029` **D5** — tek satırlı metin: yasak karakter → <c>text.invalid_characters</c>, boş → <c>null</c>,

@@ -47,7 +47,11 @@ internal sealed class BranchCommands(
         BranchFormInput input,
         CancellationToken cancellationToken)
     {
-        Result<BranchDraft> draft = await ParseAsync(input, null, cancellationToken);
+        // X4 — açmada hedef yok: bellek içi geçiş ve kısaltma tekilliği, bugünkü sırayla (yanıt değişmez).
+        Result<GovdeTaslagi> govde = ParseBody(input, Simdi());
+        Result<BranchDraft> draft = govde.IsFailure
+            ? Result.Failure<BranchDraft>(govde.Error)
+            : await SlugCheckedAsync(govde.Value.Taslak, null, cancellationToken);
 
         if (draft.IsFailure)
         {
@@ -77,6 +81,18 @@ internal sealed class BranchCommands(
         BranchFormInput input,
         CancellationToken cancellationToken)
     {
+        // `0036` D4 (CLARIFY B8) — özel günlerin "bugün"ü BİR KEZ okunur; iki geçiş aynı değerle karar verir.
+        DateTimeOffset simdi = Simdi();
+
+        // `0036` D1/D2 — aşama 2, hedef okunmadan: dil süzgeci ve BranchDraft.Parse'ın birinci geçişi.
+        Result<GovdeTaslagi> govde = ParseBody(input, simdi);
+
+        if (govde.IsFailure)
+        {
+            return Result.Failure<int>(govde.Error);
+        }
+
+        // Aşama 3 — varlık, sürüm.
         Branch? branch = await FindAsync(branchId, cancellationToken);
         Error? hata = Precheck(branch, version);
 
@@ -85,6 +101,7 @@ internal sealed class BranchCommands(
             return Result.Failure<int>(hata);
         }
 
+        // Aşama 4 — hedefe bağlı, sırayla: kapalılık, birleştirilmiş haritada ikinci geçiş, kısaltma tekilliği.
         if (branch!.Status is BranchStatus.Closed)
         {
             // Kapatılmış şube salt okunurdur (D21); alan hatası göstermek, düzeltilebilir bir
@@ -92,7 +109,7 @@ internal sealed class BranchCommands(
             return Result.Failure<int>(new Error(Branch.ClosedReadOnly));
         }
 
-        Result<BranchDraft> draft = await ParseAsync(input, branch, cancellationToken);
+        Result<BranchDraft> draft = await ParseMergedAsync(govde.Value, input, branch, simdi, cancellationToken);
 
         if (draft.IsFailure)
         {
@@ -215,15 +232,16 @@ internal sealed class BranchCommands(
         return branch.Version == version ? null : new Error(ConcurrencyErrors.Lost);
     }
 
+    private DateTimeOffset Simdi() => (clock ?? new SystemClock()).UtcNow;
+
+    /// <summary>`0036` D4 — birinci geçişin çıktısı: süzülmüş ad/adres haritaları ve onlardan ayrıştırılmış taslak.</summary>
+    private sealed record GovdeTaslagi(Dictionary<Locale, string?> Adlar, Dictionary<Locale, string?> Adresler, BranchDraft Taslak);
+
     /// <summary>
-    /// Dil süzgeci, alan kuralları ve kısaltma tekilliği. Tekillik kaydetmeden ÖNCE
-    /// sorulur; yarışta kaydetme anındaki indeks ihlali de aynı alan koduna çevrilir
-    /// (<see cref="SaveAsync"/>).
+    /// `0036` **D4** birinci geçiş — yalnız gövdeye ve yapılandırmaya bakar (hedef yok, veritabanı yok): dil süzgeci
+    /// (hata verirse yalnız onun hataları döner, R4), sonra süzülmüş haritalarla <see cref="BranchDraft.Parse"/>.
     /// </summary>
-    private async Task<Result<BranchDraft>> ParseAsync(
-        BranchFormInput input,
-        Branch? self,
-        CancellationToken cancellationToken)
+    private Result<GovdeTaslagi> ParseBody(BranchFormInput input, DateTimeOffset simdi)
     {
         FieldErrors dilHatalari = new();
         Dictionary<Locale, string?> adlar = locales.Filter(input.Names, "name", dilHatalari);
@@ -231,16 +249,45 @@ internal sealed class BranchCommands(
 
         if (dilHatalari.Any)
         {
-            return Result.Failure<BranchDraft>(dilHatalari.ToError());
+            return Result.Failure<GovdeTaslagi>(dilHatalari.ToError());
         }
 
-        if (self is not null)
-        {
-            locales.KeepDisabled(adlar, self.Names);
-            locales.KeepDisabled(adresler, self.Addresses);
-        }
+        Result<BranchDraft> draft = Parse(input, adlar, adresler, simdi);
 
-        Result<BranchDraft> draft = BranchDraft.Parse(
+        return draft.IsFailure
+            ? Result.Failure<GovdeTaslagi>(draft.Error)
+            : Result.Success(new GovdeTaslagi(adlar, adresler, draft.Value));
+    }
+
+    /// <summary>
+    /// `0036` **D4** ikinci geçiş (aşama 4, sürümden sonra) — etkin olmayan dillerin kayıtlı değerleri süzülmüş
+    /// haritaların KOPYASINA birleştirilir (<see cref="DealershipLocales.KeepDisabled"/>; birinci geçişin girdisi
+    /// değişmez) ve <see cref="BranchDraft.Parse"/> birleştirilmiş haritalarla yeniden koşar; kaydedilecek taslak
+    /// budur. Kayıtlı geçersiz değer (AC-26) burada döner. Ardından kısaltma tekilliği.
+    /// </summary>
+    private async Task<Result<BranchDraft>> ParseMergedAsync(
+        GovdeTaslagi govde,
+        BranchFormInput input,
+        Branch self,
+        DateTimeOffset simdi,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<Locale, string?> adlar = new(govde.Adlar);
+        Dictionary<Locale, string?> adresler = new(govde.Adresler);
+        locales.KeepDisabled(adlar, self.Names);
+        locales.KeepDisabled(adresler, self.Addresses);
+
+        Result<BranchDraft> draft = Parse(input, adlar, adresler, simdi);
+
+        return draft.IsFailure ? draft : await SlugCheckedAsync(draft.Value, self, cancellationToken);
+    }
+
+    private Result<BranchDraft> Parse(
+        BranchFormInput input,
+        Dictionary<Locale, string?> adlar,
+        Dictionary<Locale, string?> adresler,
+        DateTimeOffset simdi) =>
+        BranchDraft.Parse(
             new BranchInput(
                 adlar,
                 adresler,
@@ -255,14 +302,15 @@ internal sealed class BranchCommands(
                 input.SpecialHours),
             locales.Default,
             // `0027` P3 — özel günlerin "bugün"ü gövdedeki saat diliminde, saat soyutlamasından.
-            (clock ?? new SystemClock()).UtcNow);
+            simdi);
 
-        if (draft.IsFailure)
-        {
-            return draft;
-        }
-
-        BranchSlug slug = draft.Value.Slug;
+    /// <summary>
+    /// Kısaltma tekilliği (veritabanı). Kaydetmeden ÖNCE sorulur; yarışta kaydetme anındaki indeks ihlali de aynı
+    /// alan koduna çevrilir (<see cref="SaveAsync"/>).
+    /// </summary>
+    private async Task<Result<BranchDraft>> SlugCheckedAsync(BranchDraft draft, Branch? self, CancellationToken cancellationToken)
+    {
+        BranchSlug slug = draft.Slug;
         IQueryable<Branch> ayniKisaltma = context.Branches.AsNoTracking().Where(item => item.Slug == slug);
 
         if (self is not null)
@@ -276,7 +324,7 @@ internal sealed class BranchCommands(
 
         return alinmis
             ? Result.Failure<BranchDraft>(FieldErrors.Single("slug", SlugTaken))
-            : draft;
+            : Result.Success(draft);
     }
 
     private async Task<Result> SaveAsync(CancellationToken cancellationToken)

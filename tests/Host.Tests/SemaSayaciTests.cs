@@ -21,6 +21,7 @@ public sealed class SemaSayaciTests
             Kayit("Executed DbCommand (2ms) [Parameters=[@p0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']\nSELECT v.id FROM vehicle_catalog.vehicles AS v WHERE v.id = @p0"),
             Kayit("Failed executing DbCommand (5ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\nSELECT b.id FROM dealership.branches AS b"),
             Kayit("Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\nSELECT a.id FROM \"media\".\"assets\" AS a"),
+            Kayit("Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\nSELECT p.id FROM content.pages AS p"),
             Kayit("Executing DbCommand [Parameters=[], CommandType='Text', CommandTimeout='30']\nSELECT v.id FROM vehicle_catalog.vehicles AS v"),
             Kayit("Creating DbCommand for 'ExecuteReader'."),
             Kayit("Closing data reader to 'cargallery' on server 'tcp://localhost:5432'."),
@@ -33,8 +34,33 @@ public sealed class SemaSayaciTests
         Assert.Equal(1, sayi["vehicle_catalog"]);
         Assert.Equal(1, sayi["dealership"]);
         Assert.Equal(1, sayi["media"]);
+        Assert.Equal(1, sayi["content"]);
         Assert.Equal(0, sayi["vehicle_reference"]);
         Assert.Equal(0, sayi["identity"]);
+    }
+
+    public static TheoryData<string> SemaAdlari => new(SemaSayaci.Semalar);
+
+    [Theory(DisplayName = "0036/AC-15 (CLARIFY B4): Semalar'daki her ad iki katmanda kendi şemasına sınıflanır (liste ile desen ayrı yaşamaz; content dahil)")]
+    [MemberData(nameof(SemaAdlari))]
+    public void Semalar_Siniflanir(string sema)
+    {
+        IReadOnlyDictionary<string, int> ef = SemaSayaci.Say(
+            [Kayit($"Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\nSELECT x.id FROM {sema}.tablo AS x")],
+            Iz);
+        IReadOnlyDictionary<string, int> npgsql = SemaSayaci.SayNpgsql([NpgsqlKaydi($"Executing command: SELECT x.id FROM \"{sema}\".\"tablo\" AS x")], Iz);
+
+        Assert.Equal(1, ef[sema]);
+        Assert.Equal(1, npgsql[sema]);
+        Assert.Equal(1, ef.Values.Sum());
+        Assert.Equal(1, npgsql.Values.Sum());
+    }
+
+    [Fact(DisplayName = "0036/AC-15: content şeması sayılır (> 0); hiçbir şemaya uymayan satır bugünkü gibi kırmızı")]
+    public void Content_SayilirBilinmeyenKirmizi()
+    {
+        Assert.True(SemaSayaci.Say([Kayit("Executed DbCommand (1ms) [Parameters=[]]\nSELECT f.id FROM content.faq_entries AS f")], Iz)["content"] > 0);
+        Assert.Throws<InvalidOperationException>(() => SemaSayaci.Say([Kayit("Executed DbCommand (1ms) [Parameters=[]]\nSELECT x FROM reporting.daily")], Iz));
     }
 
     public static TheoryData<string, string> Kirmizilar => new()
