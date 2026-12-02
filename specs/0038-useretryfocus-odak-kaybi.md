@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-02 — PM kararı, iki ek şartla; CLARIFY B1–B8 işlendi) |
+| **Durum** | Onaylandı (2026-12-02 — PM kararı, iki ek şartla; CLARIFY B1–B8 ve delta N1–N3 işlendi) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `frontend/src/features/catalog/detailReads.tsx` (`useRetryFocus`) · `ComparePage.tsx`, `FavoritesPage.tsx` (çağıranlar) · vitest · Playwright (`frontend/e2e/favoriler.spec.ts`) · `docs/testing.md` kırılganlar tablosu |
@@ -33,6 +33,8 @@
 > - B3: AC-11 kanıtı AC-2/AC-3 iddia hatası, aynı koşuda AC-1 yeşil; ayrı worktree, kopyalanan test.
 > - B4–B6: S3 → AC-6, AC-1 iki kapsamlı satır, S19 → AC-13 (iptal edilen okuma).
 > - B7: S12 katalogdan çıktı, D4 Bedel'i. B8: çağıranlar değişmez; D4 kancanın içinde.
+> - *Delta (QA 1 @`e92e4f8`, 0/1/2; PM kararı):* N1 D4 `useEffectEvent`, render'da ref yazımı yok, lint sıfır uyarı;
+>   N2 S3 çıktı (S18 kapsıyor); N3 S22 Chromium'da yeşil beklenir, zorunlu kontrol AC-12 `replaceWith` eşi.
 >
 > **Ön ölçüm (bu taslak, `003b703`, geçici vitest sondası, commit edilmedi):** birinci aday **kodda gerçek
 > bir yol**. Ayrıntı § Context'te. Tarayıcıda hangisinin oluştuğu ölçülmedi: Host'u ve yığını analist
@@ -197,9 +199,11 @@ eski bir commit'in etkisi görürse hiçbir şey yapmaz.
 - *Bedel:* test kancanın iç sırasını (`act` sınırları) kurar. React'in etki boşaltma zamanlaması
   değişirse testin modeli eskiyebilir. Gerçek tarayıcı ölçüsü (D1) bu yüzden PR'da kalır.
 
-**D4 — `scope` ve `fallback` kancanın içinde kararlı olur.** *(CLARIFY B8)* Kanca onları "son değer" ref'lerinde tutar
-(her render'da güncellenir) ve etkinin bağımlılıklarından çıkarır. Çağıranlar değişmez; `useCallback` ile
-çağıranda çözme seçeneği kaldırıldı.
+**D4 — `scope` ve `fallback` kancanın içinde kararlı olur.** *(CLARIFY B8, delta N1)* Kanca onları React 19.2'nin
+`useEffectEvent`'iyle okur (`frontend/package.json`: `react` `^19.2.8`). Etki olay işlevini çağırır, `scope`/`fallback`
+bağımlılık dizisinde yoktur. **Render sırasında ref yazılmaz.** `eslint-plugin-react-hooks` 7.1.1 `recommended-latest`
+`react-hooks/refs` kuralını hata düzeyinde taşıyor ve yapılandırma uyarı kabul etmiyor; lint (sıfır uyarı) geçer.
+Çağıranlar değişmez; `useCallback` ile çağıranda çözme seçeneği kaldırıldı.
 - *Gerekçe:* etkinin her commit'te koşması mekanizma 1'in penceresini büyütüyor ve R3'ün "bir kez"ini
   kırılgan yapıyor. Tek başına düzeltme değildir; D2 ile birlikte.
 - *Bedel (B7):* D4 bir **hijyen** adımıdır ve ayrıca ölçülmez. D2 tek başına AC-1–AC-6'yı yeşile çevirir; D4'ü geri
@@ -273,7 +277,7 @@ Yok (C3).
   için iz kaydıyla söyler: `focusin`'de tutulan referansın `isConnected`'ı ve `activeElement`. Görüldüyse PR
   açılmaz, kart X3'e göre PM'e döner. *(B2) Var eşi:* ayırt edici bir sentetik yeniden bağlanmayı yakalar. Ölçüm
   sayfasında bağlantı odaklanır, sonra `replaceWith(klon)` ile değiştirilir → ayırt edici "mekanizma 2" der.
-  Bu kontrol ölçüm koşusunun başında bir kez koşar ve PR'a yazılır.
+  Bu kontrol ölçüm koşusunun başında bir kez, **Chromium'da** (zorunlu; delta N3) koşar ve PR'a yazılır.
 
 - **AC-13.** *(B6)* İptal edilen okuma sonuç yazmaz (C2): `DetailRead` bağlanır, okuma bitmeden anahtarı değişir
   (yeniden deneme) ya da kaldırılır; sahte `fetchListingDetail` iptalde `AbortError` ile reddeder → eski okuma
@@ -292,7 +296,6 @@ sabotajda yeşil kalmalı; kalmıyorsa sabotaj yanlış yeri bozmuştur. İstisn
 |---|---|---|
 | S1 | D2 geri alınır (bugünkü kanca) | AC-2, AC-3 |
 | S2 | Silahlanma "`retrying` gördüm" yerine "`pending` dolu" ile yapılır | AC-2 |
-| S3 | Silahlanma yalnız ilk slug'a bakar (`bekleyen[0]`) | AC-6'nın iki slug'lı satırı (`b`'nin `retrying`'i görülmeden tüketilir) |
 | S4 | Tüketildikten sonra `pending` boşaltılmaz | AC-4 (`focus` iki kez) |
 | S5 | Etki `pending`'i hiçbiri `retrying` değilken değil, ilk sonuçta tüketir | AC-6 (yine hata dalı) |
 | S6 | `gone` dalı `fallback` yerine `scope`'u kullanır | AC-6 (`gone`) |
@@ -310,7 +313,7 @@ sabotajda yeşil kalmalı; kalmıyorsa sabotaj yanlış yeri bozmuştur. İstisn
 | S19 | `DetailRead` iptal edilen okumada `'error'` yazar | AC-13 |
 | S20 | Kanca bağlantıyı `scope` dışından arar (`document.querySelector`) | AC-1'in iki kapsamlı biçimi (aynı slug iki kapsamda) |
 | S21 | *(B6)* `DetailRead` yeni okumanın sonucunu iki kez bildirir (ör. `finally`'de ikinci `onResult`) | AC-13 (`onResult` bir kez) |
-| S22 | *(B2)* Ayırt edici `focusin` referansı yerine yalnız `focusout` olayına bakar | AC-12 var eşi: `replaceWith` sonrası olay gelmeyen tarayıcıda "mekanizma 2" denmez. Ölçüm sayfasının kendi kontrolü; kırmızı PR'a yazılır |
+| S22 | *(B2)* Ayırt edici `focusin` referansı yerine yalnız `focusout` olayına bakar | *(Delta N3)* e2e tarayıcımız Chromium. Chromium kaldırmada `focusout` ateşliyorsa S22 orada **yeşil kalır ve bu hata sayılmaz**. Firefox/WebKit yerelde kuruluysa DEV kontrolü bir kez orada koşar ve raporlar (zorunlu değil). Zorunlu kontrol AC-12'nin `replaceWith` var eşidir |
 
 ### Ölçülemeyen (bilerek)
 
