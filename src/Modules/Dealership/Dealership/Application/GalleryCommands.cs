@@ -30,6 +30,30 @@ internal sealed class GalleryCommands(DealershipDbContext context, DealershipLoc
         GalleryProfileInput input,
         CancellationToken cancellationToken)
     {
+        // `0036` D1/D2 — aşama 2, hedef okunmadan: dil süzgeci (hata verirse yalnız onun hataları, R4), sonra profilin alan
+        // kuralları (D4 birinci geçiş; kural Gallery'de yaşar, burada kopyalanmaz).
+        FieldErrors dilHatalari = new();
+        Dictionary<Locale, string?> adlar = locales.Filter(input.DisplayNames, "displayName", dilHatalari);
+
+        if (dilHatalari.Any)
+        {
+            return Result.Failure<int>(dilHatalari.ToError());
+        }
+
+        (FieldErrors profilHatalari, _) = Gallery.ValidateProfile(
+            input.CommercialName,
+            input.TaxNumber,
+            input.TradeRegistryNumber,
+            adlar,
+            locales.Default,
+            input.SocialLinks);
+
+        if (profilHatalari.Any)
+        {
+            return Result.Failure<int>(profilHatalari.ToError());
+        }
+
+        // Aşama 3 — varlık, sürüm.
         Gallery? gallery = await context.Galleries.SingleOrDefaultAsync(cancellationToken);
 
         if (gallery is null)
@@ -42,21 +66,16 @@ internal sealed class GalleryCommands(DealershipDbContext context, DealershipLoc
             return Result.Failure<int>(new Error(ConcurrencyErrors.Lost));
         }
 
-        FieldErrors dilHatalari = new();
-        Dictionary<Locale, string?> adlar = locales.Filter(input.DisplayNames, "displayName", dilHatalari);
-
-        if (dilHatalari.Any)
-        {
-            return Result.Failure<int>(dilHatalari.ToError());
-        }
-
-        locales.KeepDisabled(adlar, gallery.DisplayNames);
+        // Aşama 4 — etkin olmayan dillerin kayıtlı adları birleştirilir (süzülmüş haritanın KOPYASINA) ve UpdateProfile
+        // birleştirilmiş adları yeniden doğrular (D4 ikinci geçiş; kayıtlı geçersiz değer burada, sürümden sonra döner).
+        Dictionary<Locale, string?> birlesik = new(adlar);
+        locales.KeepDisabled(birlesik, gallery.DisplayNames);
 
         Result sonuc = gallery.UpdateProfile(
             input.CommercialName,
             input.TaxNumber,
             input.TradeRegistryNumber,
-            adlar,
+            birlesik,
             locales.Default,
             input.SocialLinks);
 
