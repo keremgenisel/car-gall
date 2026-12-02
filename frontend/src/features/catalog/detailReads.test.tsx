@@ -196,26 +196,33 @@ describe.each(KIPLER)('0038 useRetryFocus (%s)', (_ad, strict) => {
     expect(casus).toHaveBeenCalledTimes(1)
   })
 
-  it('0038/AC-5: D2 sözleşmesi — retrying görülmeden gelen sonuç odağı taşımaz; sonraki gerçek deneme AC-1 gibi çalışır', () => {
-    const { s, dugme } = kur({ a: DETAY, b: 'error' })
-    dugme('b').focus()
+  it('0038/AC-5: D2 sözleşmesi — retrying görülmeden gelen sonuç odağı taşımaz (zamanlayıcılar boşaltılsa da); kalan bekleyen sonraki gerçek denemeyi bozmaz', () => {
+    vi.useFakeTimers()
+    try {
+      const { s, dugme } = kur({ a: 'error', b: 'error' })
+      dugme('a').focus()
 
-    // Sahte `retry`: `b` hiç `retrying` olmadan sonuçlanır.
-    act(() => {
-      s().odakla(['b'])
-      s().sonuc({ b: DETAY })
-    })
-    expect(odakHref()).toBeNull()
+      // Sahte `retry`: `a` hiç `retrying` olmadan sonuçlanır. Bekleyen zamanlayıcı da odağı taşımaz.
+      act(() => {
+        s().odakla(['a'])
+        s().sonuc({ a: DETAY })
+      })
+      act(() => vi.runAllTimers())
+      expect(odakHref()).toBeNull()
 
-    act(() => s().sonuc({ b: 'error' }))
-    dugme('b').focus()
-    act(() => {
-      s().odakla(['b'])
-      s().sonuc({ b: 'retrying' })
-    })
-    act(() => s().sonuc({ b: DETAY }))
+      // Gerçek deneme BAŞKA bir slug'da: sahte denemeden kalan `a` onunla birleşseydi çözülen ilk öğe `a` olurdu.
+      dugme('b').focus()
+      act(() => {
+        s().odakla(['b'])
+        s().sonuc({ b: 'retrying' })
+      })
+      act(() => s().sonuc({ b: DETAY }))
+      act(() => vi.runAllTimers())
 
-    expect(odakHref()).toBe('/tr/cars/b')
+      expect(odakHref()).toBe('/tr/cars/b')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   describe.each([
