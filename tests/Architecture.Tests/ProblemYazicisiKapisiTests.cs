@@ -83,14 +83,18 @@ public sealed class ProblemYazicisiKapisiTests
         Assert.Contains(ihlaller, ihlal => ihlal.StartsWith("(iii) sabit olmayan dizin (atama) [parameter.Key]", StringComparison.Ordinal));
     }
 
-    [Fact(DisplayName = "0037/AC-4 temiz eş: VehicleAdminEndpoints'te Parameters yazıcı sınıfının DIŞINDA görülür ve serbesttir (:347, :496)")]
+    [Fact(DisplayName = "0037/AC-4 temiz eş: VehicleAdminEndpoints'te Parameters yazıcı sınıfının DIŞINDA görülür ve serbesttir (satir.Parameters, kayıt üyesi)")]
     public void TemizEs_SinifDisiParameters()
     {
         const string Dosya = "src/Modules/VehicleCatalog/VehicleCatalog/Endpoints/VehicleAdminEndpoints.cs";
         string metin = Oku(Dosya);
 
-        Assert.Contains("satir.Parameters", metin, StringComparison.Ordinal);
-        Assert.Empty(ProblemYazicisiKapisi.SinifIhlalleri(metin, "CatalogProblems", ProblemYazicisiKapisi.KapsamDizini(Dosya), Dosya));
+        // Yalnız sınıf dışı satırlar sorulur: aynı dosyadaki yazıcı sabotajı (S8) bu eşi kırmızıya çekmesin.
+        string[] satirlar = metin.Split('\n');
+        int[] disSatirlar = [.. Enumerable.Range(1, satirlar.Length).Where(no => satirlar[no - 1].Contains("satir.Parameters", StringComparison.Ordinal) || satirlar[no - 1].Contains("? Parameters,", StringComparison.Ordinal))];
+        Assert.Equal(2, disSatirlar.Length);
+        IReadOnlyList<string> ihlaller = ProblemYazicisiKapisi.SinifIhlalleri(metin, "CatalogProblems", ProblemYazicisiKapisi.KapsamDizini(Dosya), Dosya);
+        Assert.DoesNotContain(ihlaller, ihlal => disSatirlar.Any(no => ihlal.EndsWith($": satır {no}", StringComparison.Ordinal)));
     }
 
     [Fact(DisplayName = "0037/AC-4 pozitif kontrol: anlamsal model const üye dizinini sabit görür (ContentEndpoints [HomeTextField.IntroTitleKey])")]
@@ -100,7 +104,11 @@ public sealed class ProblemYazicisiKapisiTests
         string metin = Oku(Dosya);
 
         Assert.True(ProblemYazicisiKapisi.SabitMi(metin, "HomeTextField.IntroTitleKey", ProblemYazicisiKapisi.KapsamDizini(Dosya), Dosya));
-        Assert.Empty(ProblemYazicisiKapisi.DosyaDizinIhlalleri(metin, ProblemYazicisiKapisi.KapsamDizini(Dosya), Dosya));
+        // Yalnız const üye dizini sorulur: aynı dosyadaki yazıcı sabotajı (S6, S11g) bu kontrolü kırmızıya çekmesin.
+        Assert.Contains("[HomeTextField.IntroTitleKey]", metin, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            ProblemYazicisiKapisi.DosyaDizinIhlalleri(metin, ProblemYazicisiKapisi.KapsamDizini(Dosya), Dosya),
+            ihlal => ihlal.Contains("[HomeTextField.", StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "0037/AC-4 temiz eş: Program.cs'te AddProblemDetails() var ama tarama yalnız src/Modules")]
