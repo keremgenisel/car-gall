@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CarGallery.Modules.Identity.Contracts;
+using Npgsql;
 
 namespace CarGallery.Host.Tests;
 
@@ -52,6 +53,51 @@ public sealed class HataGovdesiTests(BaglamaOrtami ortam) : IClassFixture<Baglam
         Assert.Equal(
             new[] { "errorCode", "fields", "status", "type", temelAd }.Order(StringComparer.Ordinal),
             kok.EnumerateObject().Select(uye => uye.Name).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>`0037` D1a'nın günlük kategorisi (ara katman Host'ta).</summary>
+    private const string DusmeKategorisi = "CarGallery.Host.Errors.ProblemParameterDrop";
+
+    [Fact(DisplayName = "0037/AC-19: hazır varlığı yeniden denemek 409, status sayı, assetStatus=ready, errorCode media.not_retryable; status dizesi yok, düşme satırı yok")]
+    public async Task HazirVarlik_AssetStatus()
+    {
+        Guid varlik = await HazirVarlikAsync();
+        (HttpRequestMessage istek, string iz) = BaglamaOrtami.Izli(HttpMethod.Post, $"{AdminSurface.RoutePrefix}/media/assets/{varlik}/retry");
+
+        HttpResponseMessage yanit = await Yonetici.SendAsync(istek);
+        string metin = await yanit.Content.ReadAsStringAsync();
+
+        Assert.True(yanit.StatusCode == HttpStatusCode.Conflict, $"{(int)yanit.StatusCode} {metin}");
+        JsonElement kok = JsonDocument.Parse(metin).RootElement;
+        Assert.Equal(JsonValueKind.Number, kok.GetProperty("status").ValueKind);
+        Assert.Equal(409, kok.GetProperty("status").GetInt32());
+        Assert.Equal("ready", kok.GetProperty("assetStatus").GetString());
+        Assert.Equal("media.not_retryable", kok.GetProperty("errorCode").GetString());
+        Assert.DoesNotContain("\"ready\"", kok.GetProperty("status").GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(new[] { "assetStatus", "errorCode", "status", "type" }, kok.EnumerateObject().Select(uye => uye.Name).Order(StringComparer.Ordinal));
+
+        string[] kayitlar = [.. ortam.Gunlugu("Production").Kuyruk.Where(kayit => BaglamaOrtami.IstegeAit(kayit, iz))];
+        Assert.NotEmpty(kayitlar);
+        Assert.DoesNotContain(kayitlar, kayit => kayit.Contains(DusmeKategorisi, StringComparison.Ordinal));
+    }
+
+    /// <summary>Hazır (3) bir medya varlığı, SQL ile (`GaleriLogosuZinciriTests` deseni); yeniden deneme depoya gitmeden reddedilir.</summary>
+    private async Task<Guid> HazirVarlikAsync()
+    {
+        Guid varlik = Guid.CreateVersion7();
+        await using NpgsqlConnection baglanti = new(ortam.Baglanti);
+        await baglanti.OpenAsync();
+        await using NpgsqlCommand komut = baglanti.CreateCommand();
+        komut.CommandText = """
+            INSERT INTO media.assets (
+                id, status, content_type, byte_size, source_width, source_height,
+                original_object_key, alt_text, attempt_count, uploaded_at, updated_at, kind)
+            VALUES (@id, 3, 'image/png', 1024, 2000, 500, @key, '{}'::jsonb, 1, now(), now(), 1);
+            """;
+        komut.Parameters.AddWithValue("id", varlik);
+        komut.Parameters.AddWithValue("key", $"private/originals/{varlik:N}.png");
+        await komut.ExecuteNonQueryAsync();
+        return varlik;
     }
 
     private async Task<(HttpMethod Metot, string Adres, JsonObject Govde, string TemelAd)> AyrilmisIstekAsync(string uc, string dil)

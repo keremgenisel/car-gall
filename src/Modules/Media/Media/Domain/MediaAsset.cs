@@ -106,7 +106,7 @@ internal sealed class MediaAsset : AggregateRoot<Guid>
         if (Status != MediaProcessingStatus.Uploaded)
         {
             return Result.Failure(Error.With(
-                MediaErrors.InvalidStatusTransition, "status", Status.ToString()));
+                MediaErrors.InvalidStatusTransition, "assetStatus", Status.ToString()));
         }
 
         Status = MediaProcessingStatus.Processing;
@@ -123,7 +123,7 @@ internal sealed class MediaAsset : AggregateRoot<Guid>
         if (Status != MediaProcessingStatus.Processing)
         {
             return Result.Failure(Error.With(
-                MediaErrors.InvalidStatusTransition, "status", Status.ToString()));
+                MediaErrors.InvalidStatusTransition, "assetStatus", Status.ToString()));
         }
 
         derivatives.Clear();
@@ -151,7 +151,7 @@ internal sealed class MediaAsset : AggregateRoot<Guid>
         if (Status != MediaProcessingStatus.Processing)
         {
             return Result.Failure(Error.With(
-                MediaErrors.InvalidStatusTransition, "status", Status.ToString()));
+                MediaErrors.InvalidStatusTransition, "assetStatus", Status.ToString()));
         }
 
         Status = MediaProcessingStatus.Failed;
@@ -174,7 +174,7 @@ internal sealed class MediaAsset : AggregateRoot<Guid>
         if (Status != MediaProcessingStatus.Failed)
         {
             return Result.Failure(Error.With(
-                MediaErrors.InvalidStatusTransition, "status", Status.ToString()));
+                MediaErrors.InvalidStatusTransition, "assetStatus", Status.ToString()));
         }
 
         Status = MediaProcessingStatus.Uploaded;
