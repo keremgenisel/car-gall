@@ -248,7 +248,12 @@ public sealed partial class YansitmaMatrisiTests(BaglamaOrtami ortam) : IClassFi
         JsonElement hata = await Hata422Async(HttpMethod.Put, $"{Araclar}/{Guid.CreateVersion7()}", Ata(Duzenleme(), "listingTitle", JsonNode.Parse(baslik)));
         Assert.Equal((kod, "listingTitle"), (hata.GetProperty("errorCode").GetString(), hata.GetProperty("field").GetString()));
         Assert.Equal(locale, hata.TryGetProperty("locale", out JsonElement dil) ? dil.GetString() : null);
-        Assert.Equal(RenkSatirlari.Single(satir => (string)satir[0] == durum)[2], kod);
+        _ = durum;
+
+        // "Kodlar satır satır aynı" GÖZLENİR: aynı gövde renkte de gönderilir (tablo sabitiyle karşılaştırma renk
+        // yolunun sırasını görmüyordu; S20 bu yüzden AC-11'de yeşil kalıyordu).
+        JsonElement renk = await Hata422Async(HttpMethod.Put, $"{Araclar}/{Guid.CreateVersion7()}", Ata(Duzenleme(), "color", JsonNode.Parse(baslik)));
+        Assert.Equal((kod, "color"), (renk.GetProperty("errorCode").GetString(), renk.GetProperty("field").GetString()));
     }
 
     // ================================================================ ölçü

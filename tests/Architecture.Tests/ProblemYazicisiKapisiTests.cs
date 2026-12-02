@@ -105,10 +105,10 @@ public sealed class ProblemYazicisiKapisiTests
 
         Assert.True(ProblemYazicisiKapisi.SabitMi(metin, "HomeTextField.IntroTitleKey", ProblemYazicisiKapisi.KapsamDizini(Dosya), Dosya));
         // Yalnız const üye dizini sorulur: aynı dosyadaki yazıcı sabotajı (S6, S11g) bu kontrolü kırmızıya çekmesin.
-        Assert.Contains("[HomeTextField.IntroTitleKey]", metin, StringComparison.Ordinal);
         Assert.DoesNotContain(
             ProblemYazicisiKapisi.DosyaDizinIhlalleri(metin, ProblemYazicisiKapisi.KapsamDizini(Dosya), Dosya),
             ihlal => ihlal.Contains("[HomeTextField.", StringComparison.Ordinal));
+        Assert.Contains("[HomeTextField.IntroTitleKey]", metin, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "0037/AC-4 temiz eş: Program.cs'te AddProblemDetails() var ama tarama yalnız src/Modules")]
