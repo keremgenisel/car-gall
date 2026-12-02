@@ -414,7 +414,8 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
         }
 
         FieldErrors errors = new();
-        errors.Add(TextRule.KeyOr(locale, "locale"), ContentErrors.LocaleNotEnabled);
+        // `0037` D3 (K5) — tanınmayan dil yanıta yansımaz: temel ad.
+        errors.Add("locale", ContentErrors.LocaleNotEnabled);
         return errors.ToError();
     }
 
@@ -434,7 +435,8 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
         {
             if (!locales.IsEnabled(input.Locale))
             {
-                errors.Add(TextRule.KeyOr(input.Locale, "locales"), ContentErrors.LocaleNotEnabled);
+                // `0037` D3 (K6, K7) — tanınmayan dil yanıta yansımaz: temel ad.
+                errors.Add("locales", ContentErrors.LocaleNotEnabled);
                 continue;
             }
 
@@ -549,7 +551,8 @@ internal sealed class ContentCommands(ContentDbContext context, ContentLocaleOpt
         {
             if (!locales.IsEnabled(input.Locale))
             {
-                errors.Add(TextRule.KeyOr(input.Locale, "locales"), ContentErrors.LocaleNotEnabled);
+                // `0037` D3 (K6, K7) — tanınmayan dil yanıta yansımaz: temel ad.
+                errors.Add("locales", ContentErrors.LocaleNotEnabled);
                 continue;
             }
 

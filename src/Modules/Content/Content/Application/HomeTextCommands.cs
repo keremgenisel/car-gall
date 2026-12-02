@@ -1,4 +1,3 @@
-using CarGallery.BuildingBlocks.Text;
 using CarGallery.BuildingBlocks;
 using CarGallery.BuildingBlocks.Concurrency;
 using CarGallery.Modules.Content.Domain;
@@ -80,7 +79,8 @@ internal sealed class HomeTextCommands(ContentDbContext context, ContentLocaleOp
         {
             if (!locales.IsEnabled(input.Locale))
             {
-                errors.Add(TextRule.KeyOr(input.Locale, "locales"), ContentErrors.LocaleNotEnabled);
+                // `0037` D3 (K8) — tanınmayan dil yanıta yansımaz: temel ad.
+                errors.Add("locales", ContentErrors.LocaleNotEnabled);
                 continue;
             }
 

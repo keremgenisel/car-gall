@@ -24,4 +24,9 @@
     <ProjectReference Include="..\..\src\Modules\Content\Content\Content.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- `0037` D6 — sekiz yazıcı testinin ortak ölçüsü (aynı kod, kopya değil). -->
+    <Compile Include="..\Shared\ProblemYazicisiDenetimi.cs" Link="Shared\ProblemYazicisiDenetimi.cs" />
+  </ItemGroup>
+
 </Project>
