@@ -210,7 +210,9 @@ public sealed class SosyalHesapZinciriTests : IAsyncLifetime
     {
         JsonElement hata = await ProblemAsync(await KaydetAsync(new() { ["myspace"] = "https://myspace.com/x" }), HttpStatusCode.UnprocessableEntity);
 
-        Assert.Equal("gallery.social_platform_unknown", hata.GetProperty("socialLinks.myspace").GetString());
+        // `0037` T5 (D3, K3) — bilinmeyen platform yanıta yansımaz: temel ad.
+        Assert.Equal("gallery.social_platform_unknown", hata.GetProperty("socialLinks").GetString());
+        Assert.DoesNotContain("myspace", hata.GetRawText(), StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "0024/AC-17, AC-18: Hatalı adresli kaydetmede hiçbir alan değişmez — görünen ad ve başka platformun geçerli adresi de; iki hatalı alanın ikisi de yanıtta.")]

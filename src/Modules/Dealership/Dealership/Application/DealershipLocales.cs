@@ -30,7 +30,8 @@ internal sealed record DealershipLocales(Locale Default, IReadOnlyList<Locale> E
 
             if (locale is null)
             {
-                errors.Add(TextRule.FieldKey(field, code), LocaleNotEnabled);
+                // `0037` D3 (K2) — tanınmayan dil yanıta yansımaz: temel ad (R3: aynı ada düşen ikinci hata tek girdi).
+                errors.Add(field, LocaleNotEnabled);
                 continue;
             }
 

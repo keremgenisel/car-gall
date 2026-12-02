@@ -76,7 +76,8 @@ public sealed class AltMetniUcuTests(MedyaOrtami ortam)
 
         Assert.True(sonuc.IsFailure, $"'{kod}' kabul edildi.");
         Assert.Equal(MediaErrors.LocaleNotEnabled, sonuc.Error.Code);
-        Assert.Equal(kod, sonuc.Error.Parameters!["locale"]);
+        // `0037` T7 (D3, K11) — tanınmayan dil yanıta yansımaz: `locale` parametresi yok.
+        Assert.False(sonuc.Error.Parameters?.ContainsKey("locale") ?? false);
     }
 
     /// <summary>

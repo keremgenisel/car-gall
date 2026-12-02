@@ -74,8 +74,9 @@ public sealed class CalismaProgramiTests
         Assert.Null(OpeningHours.Parse(program, hatalar));
 
         IReadOnlyDictionary<string, string> alanlar = hatalar.ToError().Parameters!;
-        Assert.Equal(OpeningHours.UnknownDay, alanlar["openingHours.funday"]);
-        Assert.Equal(OpeningHours.UnknownDay, alanlar["openingHours.Monday"]);
+        // `0037` T2 (D3, K4; R3) — bilinmeyen gün yanıta yansımaz: iki kod tek `openingHours` girdisi.
+        Assert.Equal(OpeningHours.UnknownDay, alanlar["openingHours"]);
+        Assert.DoesNotContain(alanlar.Keys, anahtar => anahtar.Contains("funday", StringComparison.Ordinal) || anahtar.Contains("Monday", StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "0025/AC-68, AC-69: Eksik gün kendi alanında `opening_hours.missing_day`; boş nesne yedi günün hepsi için.")]

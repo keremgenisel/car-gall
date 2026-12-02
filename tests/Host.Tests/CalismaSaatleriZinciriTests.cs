@@ -177,8 +177,10 @@ public sealed class CalismaSaatleriZinciriTests : IAsyncLifetime
 
         JsonElement hata = await ProblemAsync(await KaydetAsync(sube, program), HttpStatusCode.UnprocessableEntity);
 
-        Assert.Equal("opening_hours.unknown_day", hata.GetProperty("openingHours.funday").GetString());
-        Assert.Equal("opening_hours.unknown_day", hata.GetProperty("openingHours.Monday").GetString());
+        // `0037` T3 (D3, K4; R3) — bilinmeyen gün yanıta yansımaz: iki kod tek `openingHours` girdisi.
+        Assert.Equal("opening_hours.unknown_day", hata.GetProperty("openingHours").GetString());
+        Assert.DoesNotContain("funday", hata.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Monday", hata.GetRawText(), StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "0025/AC-20, AC-21: Hatalı programlı kaydetmede şubenin hiçbir alanı değişmez (geçerli adres değişikliği de); Pazartesi ve Çarşamba'nın hataları birlikte gelir.")]

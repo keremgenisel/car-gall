@@ -44,12 +44,13 @@ internal static class ReferenceErrors
 
         foreach ((string code, string? value) in raw ?? new Dictionary<string, string?>())
         {
-            string field = TextRule.FieldKey("displayNames", code);
-
+            // `0037` D3 (K1) — tanınmayan dil yanıta yansımaz: temel ad. Tanınan dil bugünkü gibi `displayNames.<dil>`.
             if (!locales.IsEnabled(code))
             {
-                return Result.Failure<Dictionary<string, string?>>(Field(LocaleNotEnabled, field));
+                return Result.Failure<Dictionary<string, string?>>(Field(LocaleNotEnabled, "displayNames"));
             }
+
+            string field = $"displayNames.{code}";
 
             // `0029` D5 — görünen ad tek satırlı; kural önce, görünmez değer boş (D4).
             TextCheck check = TextRule.Check(value, TextKind.SingleLine);

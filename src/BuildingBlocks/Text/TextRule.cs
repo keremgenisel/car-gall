@@ -191,19 +191,5 @@ public static class TextRule
             _ => CharUnicodeInfo.GetUnicodeCategory(codePoint) != UnicodeCategory.Format,
         };
 
-    /// <summary>
-    /// `0029` QA 2 BULGU-4 — istemciden gelen bir ANAHTAR (dil kodu, gün, alan anahtarı) yanıtın alan anahtarına
-    /// yalnız temizse girer: boş değil, kuralı geçiyor ve kenarında kırpılacak karakter yok. Değilse yanıt genel
-    /// alanı gösterir; yasak karakter kendi hata yanıtıyla geri dönmez.
-    /// </summary>
-    public static bool IsCleanKey(string? key) =>
-        key is { Length: > 0 } && Check(key, TextKind.SingleLine) is { IsValid: true } check && check.Trimmed.Length == key.Length;
-
-    /// <summary><c>names</c> + <c>tr</c> → <c>names.tr</c>; temiz olmayan anahtarda yalnız <paramref name="field"/>.</summary>
-    public static string FieldKey(string field, string? key) => IsCleanKey(key) ? $"{field}.{key}" : field;
-
-    /// <summary>Anahtarın kendisi alan adıysa: temizse anahtar, değilse <paramref name="fallback"/>.</summary>
-    public static string KeyOr(string? key, string fallback) => IsCleanKey(key) ? key! : fallback;
-
     private static TextCheck Invalid() => new(string.Empty, string.Empty, false, InvalidCharacters);
 }

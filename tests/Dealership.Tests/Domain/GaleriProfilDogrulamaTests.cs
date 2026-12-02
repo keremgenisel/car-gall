@@ -21,7 +21,7 @@ public sealed class GaleriProfilDogrulamaTests
         { "sicil uzun", "Oto Galeri", null, new string('2', DealershipLimits.RegistryNumber + 1), "Oto", null, "tradeRegistryNumber", Gallery.TradeRegistryNumberTooLong },
         { "görünen ad uzun", "Oto Galeri", null, null, new string('a', DealershipLimits.DisplayName + 1), null, "displayName.tr", Gallery.DisplayNameTooLong },
         { "varsayılan dilde ad yok", "Oto Galeri", null, null, "", null, "displayName.tr", Gallery.DefaultLocaleDisplayNameRequired },
-        { "bilinmeyen sosyal platform", "Oto Galeri", null, null, "Oto", "myspace", "socialLinks.myspace", SocialLink.PlatformUnknown },
+        { "bilinmeyen sosyal platform", "Oto Galeri", null, null, "Oto", "myspace", "socialLinks", SocialLink.PlatformUnknown }, // `0037` T11 (D3, K3)
     };
 
     [Theory(DisplayName = "0036/AC-19: Gallery.ValidateProfile bugünkü UpdateProfile kod/alan çiftlerinin her birini verir ve UpdateProfile aynı girdide aynı hatayı döner")]
