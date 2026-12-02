@@ -61,6 +61,9 @@ public sealed class GaleriTekKaynakKuraliTests
         { "Q5 kodu dize sabitiyle kopyalama", "", "errors.Add(\"commercialName\", \"gallery.commercial_name_required\");", "iv" },
         { "S12 kural komuta kopyalanır", "", "if (string.IsNullOrWhiteSpace(input)) { errors.Add(\"commercialName\", Gallery.CommercialNameRequired); }", "iii" },
         { "temiz: nitelikli çağrı", "", "var r = Gallery.ValidateProfile(a, b, c, d, e, f);", "yok" },
+        { "temiz: takma adla çağrı (QA 2 BULGU-2)", "using G = CarGallery.Modules.Dealership.Domain.Gallery;", "var r = G.ValidateProfile(a, b, c, d, e, f);", "yok" },
+        { "temiz: using static ile niteliksiz çağrı (QA 2 BULGU-2)", "using static CarGallery.Modules.Dealership.Domain.Gallery;", "var r = ValidateProfile(a, b, c, d, e, f);", "yok" },
+        { "kırmızı: using static varken aynı adlı yerel işlev", "using static CarGallery.Modules.Dealership.Domain.Gallery;", "static bool ValidateProfile(string? u) => u is null; if (ValidateProfile(input)) { }", "i" },
         { "temiz: ilgisiz sabit ve dize", "", "errors.Add(\"displayName\", Gallery.NotFound);", "yok" },
     };
 
@@ -86,7 +89,7 @@ public sealed class GaleriTekKaynakKuraliTests
         switch (beklenen)
         {
             case "i":
-                Assert.True(GaleriTekKaynakKurali.AyniAdliBildirimVar(metin) && !GaleriTekKaynakKurali.NitelikliCagriVar(metin), no);
+                Assert.True(i, no);
                 break;
             case "iii":
                 Assert.True(iii, no);
@@ -97,7 +100,7 @@ public sealed class GaleriTekKaynakKuraliTests
             default:
                 Assert.False(iii || iv, $"{no}: yanlış alarm");
                 Assert.False(GaleriTekKaynakKurali.AyniAdliBildirimVar(metin), $"{no}: yanlış alarm");
-                Assert.True(i == !govde.Contains("Gallery.ValidateProfile(", StringComparison.Ordinal), no);
+                Assert.True(i == !govde.Contains("ValidateProfile(", StringComparison.Ordinal), no);
                 break;
         }
     }

@@ -10,7 +10,9 @@ namespace CarGallery.Architecture.Tests;
 ///
 /// <para><b>Bilinen sınırlar (D7 Bedel, baştan):</b> (i)/(ii) çağrının VARLIĞINI ölçer, sonucunun kullanıldığını değil
 /// (`0035` N4). Başka dosyaya taşınmış kopya görülmez. Dize taraması yalnız tam sabitleri görür: dizeyi parçalayan
-/// (<c>"gallery" + ".…"</c>) ya da başka bir sabitten okuyan kopya görülmez. Bu tek genişletme turuydu; bundan sonra
+/// (<c>"gallery" + ".…"</c>) ya da başka bir sabitten okuyan kopya görülmez; ara değerli dize (<c>$"commercialName"</c>)
+/// görülmez; <c>"gallery.</c> önek yasağı ilgisiz bir dizeyi (ör. günlük iletisi) de işaretler (QA 2, PM kararı
+/// 2026-12-02: ikisi de düzeltilmez). Bu tek genişletme turuydu; bundan sonra
 /// kaçan biçim bilinen sınırdır, yalnız yanlış kırmızı düzeltilir (PM, 2026-12-02).</para>
 /// </summary>
 internal static class GaleriTekKaynakKurali
@@ -33,12 +35,41 @@ internal static class GaleriTekKaynakKurali
 
     private const string KodOneki = "gallery.";
 
-    /// <summary>(i) <c>Gallery</c>'ye nitelikli <c>ValidateProfile(</c> çağrısı var (<c>Gallery.</c> ya da tam nitelikli <c>….Domain.Gallery.</c>).</summary>
-    internal static bool NitelikliCagriVar(string metin) =>
-        Kok(metin).DescendantNodes().OfType<InvocationExpressionSyntax>().Any(cagri =>
-            cagri.Expression is MemberAccessExpressionSyntax erisim
-            && erisim.Name.Identifier.Text == Yontem
-            && SonAd(erisim.Expression) == "Gallery");
+    /// <summary>
+    /// (i) <c>Gallery</c>'ye çözülen bir <c>ValidateProfile(</c> çağrısı var: <c>Gallery.</c>, tam nitelikli
+    /// <c>….Domain.Gallery.</c>, dosyanın <c>using X = …Gallery;</c> takma adıyla <c>X.</c>, ya da dosyada
+    /// <c>using static …Gallery;</c> varken niteliksiz çağrı (QA 2 BULGU-2, yanlış kırmızıydı). Aynı adlı yerel bildirim
+    /// <see cref="AyniAdliBildirimVar"/> ile ayrıca kırmızıdır; niteliksiz çağrı o zaman yereli çağırır.
+    /// </summary>
+    internal static bool NitelikliCagriVar(string metin)
+    {
+        SyntaxNode kok = Kok(metin);
+        UsingDirectiveSyntax[] usinglar = [.. kok.DescendantNodes().OfType<UsingDirectiveSyntax>()];
+        HashSet<string> galeriAdlari = new(StringComparer.Ordinal) { "Gallery" };
+
+        foreach (UsingDirectiveSyntax kullanim in usinglar.Where(kullanim => kullanim.Alias is not null && GaleriTipi(kullanim.Name)))
+        {
+            galeriAdlari.Add(kullanim.Alias!.Name.Identifier.Text);
+        }
+
+        bool statikGaleri = usinglar.Any(kullanim => kullanim.StaticKeyword.IsKind(SyntaxKind.StaticKeyword) && GaleriTipi(kullanim.Name));
+
+        return kok.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(cagri => cagri.Expression switch
+        {
+            MemberAccessExpressionSyntax erisim => erisim.Name.Identifier.Text == Yontem && SonAd(erisim.Expression) is { } ad && galeriAdlari.Contains(ad),
+            IdentifierNameSyntax isim => statikGaleri && isim.Identifier.Text == Yontem,
+            _ => false,
+        });
+    }
+
+    /// <summary>Using'deki ad <c>Gallery</c> tipine mi işaret ediyor (son parçası <c>Gallery</c>).</summary>
+    private static bool GaleriTipi(NameSyntax? ad) => ad switch
+    {
+        IdentifierNameSyntax isim => isim.Identifier.Text == "Gallery",
+        QualifiedNameSyntax nitelikli => nitelikli.Right.Identifier.Text == "Gallery",
+        AliasQualifiedNameSyntax takma => takma.Name.Identifier.Text == "Gallery",
+        _ => false,
+    };
 
     /// <summary>(i) dosyada <c>ValidateProfile</c> adlı yöntem ya da yerel işlev bildirilmiş mi.</summary>
     internal static bool AyniAdliBildirimVar(string metin) =>

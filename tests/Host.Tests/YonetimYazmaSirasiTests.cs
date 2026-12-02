@@ -134,6 +134,10 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         new("AC-11.S.kapali", "U4", Hedef.Kapali, false, b => Sube(b), 409, "branch.closed_read_only", null, false),
         new("AC-11.S.slug", "U4", Hedef.Var, false, b => Sube(b, kisaltma: b.SubeDigerKisaltma), 422, Vf, Alan(("slug", "branch.slug_taken")), false),
 
+        // QA 2 BULGU-1 (PM kararı 2026-12-02) — sürüm hedefe bağlı kuralların ÖNÜNDE: eski sürüm + yalnız hedefe bağlı hata → 409.
+        new("AC-11.S.kapaliEski", "U4", Hedef.Kapali, true, b => Sube(b), 409, Kayip, null, false),
+        new("AC-11.S.eskiSlug", "U4", Hedef.Var, true, b => Sube(b, kisaltma: b.SubeDigerKisaltma), 409, Kayip, null, false),
+
         // ---- U5 galeri (AC-5, AC-11, AC-17); hedef tekil satır
         new("G01", "U5", Hedef.Var, true, _ => Profil(unvan: string.Empty), 422, Vf, Alan(("commercialName", "gallery.commercial_name_required")), true),
         new("G02", "U5", Hedef.Var, false, _ => Profil(unvan: string.Empty, vergi: new string('1', 300)), 422, Vf, Alan(("taxNumber", "gallery.tax_number_too_long"), ("commercialName", "gallery.commercial_name_required")), false),
@@ -152,6 +156,7 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         new("P09", "U6", Hedef.Var, false, b => Sayfa(b, baslik: string.Empty), 422, Cf, Alan(("tr.title", "content.field_required")), false),
         new("P10", "U6", Hedef.Var, true, b => Sayfa(b, baslik: string.Empty), 409, Kayip, null, false),
         new("AC-18.P.slug", "U6", Hedef.Var, false, b => Sayfa(b, baslik: string.Empty, kisaltma: b.SayfaDigerKisaltma), 422, Cf, Alan(("tr.title", "content.field_required")), false),
+        new("AC-11.P.eskiSlug", "U6", Hedef.Var, true, b => Sayfa(b, kisaltma: b.SayfaDigerKisaltma), 409, Kayip, null, false),
 
         // ---- U7 SSS, tr yayında (AC-7, AC-11, AC-18)
         new("F01", "U7", Hedef.Yok, false, _ => Sss(), 404, "content.faq_entry_not_found", null, false),
@@ -159,6 +164,7 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         new("F03", "U7", Hedef.Var, true, _ => Sss(soru: "s\u0000"), 422, Cf, Alan(("tr.question", Gecersiz)), true),
         new("AC-7.yayinda", "U7", Hedef.Var, false, _ => Sss(soru: string.Empty, cevap: "c\u0000"), 422, Cf, Alan(("tr.answer", Gecersiz)), true),
         new("AC-18.F.duzeltilmis", "U7", Hedef.Var, false, _ => Sss(soru: string.Empty), 422, Cf, Alan(("tr.question", "content.field_required")), false),
+        new("AC-11.F.eskiZorunlu", "U7", Hedef.Var, true, _ => Sss(soru: string.Empty), 409, Kayip, null, false),
 
         // ---- U8–U11 yayınla/geri çek (AC-8, AC-11)
         .. new[] { "U8", "U9", "U10", "U11" }.SelectMany(uc => new Satir[]
@@ -168,6 +174,8 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
             new($"AC-8.{uc}.eskiEtkin", uc, Hedef.Var, true, _ => Dil("tr"), 409, Kayip, null, false),
         }),
         new("AC-11.U8.zorunlu", "U8", Hedef.Var, false, _ => Dil("en"), 422, Cf, Alan(("en.title", "content.field_required"), ("en.body", "content.field_required"), ("en.slug", "content.field_required")), false),
+        new("AC-11.U8.eskiZorunlu", "U8", Hedef.Var, true, _ => Dil("en"), 409, Kayip, null, false),
+        new("AC-11.U10.eskiZorunlu", "U10", Hedef.Var, true, _ => Dil("en"), 409, Kayip, null, false),
 
         // ---- U12 ana sayfa (AC-9); hedef tekil satır
         new("H1", "U12", Hedef.Var, true, _ => AnaSayfa(Kapali), 422, Cf, null, true),
