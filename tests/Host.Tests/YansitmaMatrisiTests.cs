@@ -14,6 +14,10 @@ namespace CarGallery.Host.Tests;
 /// (işaret, 300 <c>k</c>, <c>\u0001</c>; AC-6) ve dil kümesi olan sitelerde etkin olmayan <c>de</c>, var eşleri (AC-7),
 /// günlük (AC-8), R3 tekilliği (AC-9) ve renk ↔ başlık sırası (AC-10, AC-11).
 ///
+/// <para><b>Renk (K10):</b> tanınmayan dilin değeri metin kuralını bozar (<c>"B\u0000"</c>): `19ce47c`'de ham anahtar
+/// yalnız o yoldan <c>locale</c>'e sızıyordu (§ Context ölçümü); temiz değerle renk satırı eski kodda da yeşildi (DEV eski kod
+/// denetimi). D4'ten sonra dil önce denetlenir: <c>vehicle.locale_not_enabled</c>, <c>locale</c> yok.</para>
+///
 /// <para><b>Gövde önce:</b> `0035`/`0036`'dan sonra bellek içi doğrulama hedef okunmadan koşar; satırların çoğu rastgele
 /// kimlik ve sürüm 1 ile gider ve <c>422</c> gövdeden gelir (404/409 değil). Medya gerçek bir hazır varlıkla gider.</para>
 /// </summary>
@@ -58,8 +62,8 @@ public sealed partial class YansitmaMatrisiTests(BaglamaOrtami ortam) : IClassFi
         ["K7 SSS oluştur"] = new("content.validation_failed:content.locale_not_enabled", true, "locales", false, true, (_, k) => Hazir(HttpMethod.Post, $"{Icerik}/faq", Sss(k))),
         ["K8 ana sayfa"] = new("content.validation_failed:content.locale_not_enabled", true, "locales", false, true, (_, k) => Hazir(HttpMethod.Put, $"{Icerik}/home", Surumlu(new JsonObject { ["locales"] = new JsonArray(new JsonObject { ["locale"] = k, ["introTitle"] = "Başlık" }) }))),
         ["K9 araç opsiyonel"] = new("vehicle.field_not_declared", false, "optionalValues", false, false, (t, k) => Hazir(HttpMethod.Put, $"{Araclar}/{Guid.CreateVersion7()}", Ata(t.Duzenleme(), "optionalValues", new JsonArray(new JsonObject { ["fieldKey"] = k, ["value"] = "1" })))),
-        ["K10 araç düzenleme rengi"] = new("vehicle.locale_not_enabled", false, "color", true, true, (t, k) => Hazir(HttpMethod.Put, $"{Araclar}/{Guid.CreateVersion7()}", Ata(t.Duzenleme(), "color", new JsonObject { ["tr"] = "Beyaz", [k] = "x" }))),
-        ["K10 araç kayıt rengi"] = new("vehicle.locale_not_enabled", false, "color", true, true, (t, k) => Hazir(HttpMethod.Post, Araclar, Ata(t.Kayit(), "color", new JsonObject { ["tr"] = "Beyaz", [k] = "x" }))),
+        ["K10 araç düzenleme rengi"] = new("vehicle.locale_not_enabled", false, "color", true, true, (t, k) => Hazir(HttpMethod.Put, $"{Araclar}/{Guid.CreateVersion7()}", Ata(t.Duzenleme(), "color", new JsonObject { ["tr"] = "Beyaz", [k] = "B\u0000" }))),
+        ["K10 araç kayıt rengi"] = new("vehicle.locale_not_enabled", false, "color", true, true, (t, k) => Hazir(HttpMethod.Post, Araclar, Ata(t.Kayit(), "color", new JsonObject { ["tr"] = "Beyaz", [k] = "B\u0000" }))),
         ["K11 medya alt metni"] = new("media.locale_not_enabled", false, "", true, true, async (t, k) => (HttpMethod.Put, $"{Medya}/{await t.HazirVarlikAsync()}/alt-text", new JsonObject { ["altText"] = new JsonObject { [k] = "metin" } })),
     };
 
