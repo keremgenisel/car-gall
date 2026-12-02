@@ -147,20 +147,8 @@ internal sealed class BrandCommands(VehicleReferenceDbContext context, Reference
         ReferenceNameInput input,
         CancellationToken cancellationToken)
     {
-        VehicleBrand? brand = await context.VehicleBrands
-            .Include(item => item.Translations)
-            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
-
-        if (brand is null)
-        {
-            return Result.Failure<int>(new Error(ReferenceErrors.BrandNotFound));
-        }
-
-        if (brand.Version != version)
-        {
-            return Result.Failure<int>(new Error(ConcurrencyErrors.Lost));
-        }
-
+        // `0036` D1/D2 — gövdenin kendi hataları (kanonik ad, görünen adlar; R3 iç sırası) hedef okunmadan, veritabanına
+        // gidilmeden; ardından varlık (`404`), sürüm, hedefe bağlı kurallar.
         Result<string> canonical = ReferenceNames.Canonical(input.CanonicalName, "brand", ReferenceNames.BrandCanonicalMaxLength);
 
         if (canonical.IsFailure)
@@ -173,6 +161,20 @@ internal sealed class BrandCommands(VehicleReferenceDbContext context, Reference
         if (names.IsFailure)
         {
             return Result.Failure<int>(names.Error);
+        }
+
+        VehicleBrand? brand = await context.VehicleBrands
+            .Include(item => item.Translations)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+        if (brand is null)
+        {
+            return Result.Failure<int>(new Error(ReferenceErrors.BrandNotFound));
+        }
+
+        if (brand.Version != version)
+        {
+            return Result.Failure<int>(new Error(ConcurrencyErrors.Lost));
         }
 
         string key = ReferenceNames.Key(canonical.Value);
@@ -285,11 +287,8 @@ internal sealed class ModelCommands(VehicleReferenceDbContext context, Reference
         ReferenceNameInput input,
         CancellationToken cancellationToken)
     {
-        if (!await context.VehicleBrands.AnyAsync(brand => brand.Id == brandId, cancellationToken))
-        {
-            return Result.Failure<(Guid, int)>(new Error(ReferenceErrors.BrandNotFound));
-        }
-
+        // `0036` D1/D2 — gövdenin kendi hataları (kanonik ad, görünen adlar; R3 iç sırası) hedef okunmadan, veritabanına
+        // gidilmeden; ardından üst markanın varlığı (`404`), ad tekilliği.
         Result<string> canonical = ReferenceNames.Canonical(input.CanonicalName, "vehicle_model", ReferenceNames.ModelCanonicalMaxLength);
 
         if (canonical.IsFailure)
@@ -302,6 +301,11 @@ internal sealed class ModelCommands(VehicleReferenceDbContext context, Reference
         if (names.IsFailure)
         {
             return Result.Failure<(Guid, int)>(names.Error);
+        }
+
+        if (!await context.VehicleBrands.AnyAsync(brand => brand.Id == brandId, cancellationToken))
+        {
+            return Result.Failure<(Guid, int)>(new Error(ReferenceErrors.BrandNotFound));
         }
 
         string key = ReferenceNames.Key(canonical.Value);
@@ -340,25 +344,8 @@ internal sealed class ModelCommands(VehicleReferenceDbContext context, Reference
         ReferenceNameInput input,
         CancellationToken cancellationToken)
     {
-        VehicleModel? model = await context.VehicleModels
-            .Include(item => item.Translations)
-            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
-
-        if (model is null)
-        {
-            return Result.Failure<int>(new Error(ReferenceErrors.ModelNotFound));
-        }
-
-        if (brandId is { } istenen && istenen != model.BrandId)
-        {
-            return Result.Failure<int>(ReferenceErrors.Field(ReferenceErrors.ModelBrandImmutable, ReferenceErrors.BrandField));
-        }
-
-        if (model.Version != version)
-        {
-            return Result.Failure<int>(new Error(ConcurrencyErrors.Lost));
-        }
-
+        // `0036` D1/D2 — gövdenin kendi hataları (kanonik ad, görünen adlar; R3 iç sırası) hedef okunmadan, veritabanına
+        // gidilmeden; ardından varlık (`404`), sürüm, hedefe bağlı kurallar.
         Result<string> canonical = ReferenceNames.Canonical(input.CanonicalName, "vehicle_model", ReferenceNames.ModelCanonicalMaxLength);
 
         if (canonical.IsFailure)
@@ -371,6 +358,27 @@ internal sealed class ModelCommands(VehicleReferenceDbContext context, Reference
         if (names.IsFailure)
         {
             return Result.Failure<int>(names.Error);
+        }
+
+        VehicleModel? model = await context.VehicleModels
+            .Include(item => item.Translations)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+        if (model is null)
+        {
+            return Result.Failure<int>(new Error(ReferenceErrors.ModelNotFound));
+        }
+
+        if (model.Version != version)
+        {
+            return Result.Failure<int>(new Error(ConcurrencyErrors.Lost));
+        }
+
+        // `0036` D2 (PM şartı) — marka değişmezliği HEDEFE BAĞLIDIR (gövdedeki kimlik saklanan markayla karşılaştırılır;
+        // Guid.Empty de bu yoldan geçer): sürümden sonra.
+        if (brandId is { } istenen && istenen != model.BrandId)
+        {
+            return Result.Failure<int>(ReferenceErrors.Field(ReferenceErrors.ModelBrandImmutable, ReferenceErrors.BrandField));
         }
 
         string key = ReferenceNames.Key(canonical.Value);
