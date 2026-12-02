@@ -626,8 +626,8 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 
 | # | Sabotaj | Kırmızıya döndürmesi gereken |
 |---|---|---|
-| S1 | *AP-08 (PM onayı, 2026-12-02):* `ProblemBody.Create` ayrılmış üyeleri önce, parametreleri sonra yazar **ve** `Reserved` süzgeci yalnız olayı ekler, yazmayı engellemez (yalnız sırayı çeviren biçim eşdeğerdir, D1 Bedel'i) | AC-1, AC-3 |
-| S2 | `Reserved` kümesinden `traceId` çıkar | AC-1, AC-3 (`traceId` satırı) |
+| S1 | *AP-08 (PM onayı, 2026-12-02):* `ProblemBody.Create` ayrılmış üyeleri önce, parametreleri sonra yazar **ve** `Reserved` süzgeci yalnız olayı ekler, yazmayı engellemez (yalnız sırayı çeviren biçim eşdeğerdir, D1 Bedel'i) | AC-1, AC-3. *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-1, AC-2, AC-17; AC-3 değil (süzgeç düşürdüğü için sonuç aynı; Q1, D1 Bedel'i) |
+| S2 | `Reserved` kümesinden `traceId` çıkar | AC-1, AC-3 (`traceId` satırı). *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-1'in `traceId` satırı |
 | S3 | `Reserved` büyük/küçük harf duyarsız yapılır ve `Status` parametresi düşer | AC-1 (ayrılmış olmayan `Status` yazılmalı) |
 | S4 | *(şart (d))* `IdentityProblems.From` `ProblemBody`'yi atlar, eski satır içi `foreach` | **yalnız** Identity.Tests'in AC-2 testi ve AC-4; öbür yedi yazıcı testi yeşil |
 | S5 | `LeadProblems.From` aynı | yalnız Leads.Tests AC-2 + AC-4 |
@@ -638,14 +638,14 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S10 | `NewsletterProblems.From` aynı | yalnız Notifications.Tests AC-2 + AC-4 |
 | S11 | `MediaProblems.From` aynı | yalnız Media.Tests AC-2 + AC-4. *(B9)* AC-19 bu sabotajda **yeşil kalır**: D9'dan sonra Media çakışan ad üretmiyor, eski `foreach` de `status`'u ezemez. AC-19'u kırmızıya çeviren S11e'dir |
 | S11b | *(şart (a))* `ProblemBody` parametreyi düşürür ama olay eklemez | AC-1 (olay), AC-17 (Warning satırı yok) |
-| S11c | *(şart (a))* Ara katman iletiye parametrenin değerini de yazar | AC-17 (`ISARET0037DEGER` günlükte) |
+| S11c | *(şart (a))* Ara katman iletiye parametrenin değerini de yazar | AC-17 (`ISARET0037DEGER` günlükte). *AP-08 (PM onayı, 2026-12-02):* AC-1 de yakalar |
 | S11e | *(B1)* Beş Media yerinden biri `status` adıyla kalır (`RetryMediaAssetCommand.cs:38`) | AC-19 (Warning satırı çıkar), T10 testi |
 | S11f | *(B3 ii)* Bir yazıcı `error.Parameters!.Count` okur (döngüsüz erişim) | AC-4 |
 | S11g | *(B3 iii)* Bir yazıcı gövdeyi başlatıcıda değişken dizinle kurar (`{ [anahtar] = deger }`) | AC-4. *Temiz eş:* sabit gövdelerin `{ ["status"] = 429 }` ve `body["field"] = field` biçimleri yeşil |
 | S11h | *(B3 iv)* Bir modül ucu `TypedResults.Problem(…)` döner | AC-4. *Temiz eş:* `Program.cs:221` `AddProblemDetails()` yeşil |
 | S11i | *(B3 i)* `ProblemBody`'ye `public const string AboutBlank` eklenir | AC-4 |
 | S11j | *(B5 i)* Ara katmanın okuması `finally` dışına alınır ve uç istisna fırlatır | AC-17'nin istisna satırı: test ucu ayrıca bir istisna yolu taşır, Warning satırı yine beklenir |
-| S11d | *(şart (a))* Olay ayrılmış ad taşımayan hatada da eklenir | AC-1 var eşi, AC-17 var eşi |
+| S11d | *(şart (a))* Olay ayrılmış ad taşımayan hatada da eklenir | AC-1 var eşi, AC-17 var eşi. *AP-08 (PM onayı, 2026-12-02):* AC-19 da yakalar (düşme satırı yok maddesi) |
 | S12 | Yeni bir modül yazıcısı listeye eklenmeden `"errorCode"` dize sabitini yazar (geçici dosya; *delta N2:* seçici bu dizeyle seçer, `"about:blank"` yetmez) | AC-4 (seçici) |
 | S12b | *AP-08 (PM onayı, 2026-12-02; Q4):* Listede olmayan yeni bir dosya gövdeyi anonim nesneyle kurar (`new { type = "about:blank", status = 422, errorCode = kod }`; `"errorCode"` dize sabiti yok) | AC-4 (seçici). *Temiz eşler:* `VehicleAdminEndpoints.cs:495` kayıt özelliği `ErrorCode` ve `errorCode` üyesiz anonim nesne yeşil |
 | S13 | Sabit gövdeli bir kapıya `body[key] = value` (değişken dizin) eklenir | AC-4 |
@@ -663,7 +663,7 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S25 | Var eşini kıran aşırı düzeltme: tanınan dil de temel ada düşer | AC-7 (S25 var eşlerini kırmızıya çevirmeli; bu satır yanlış düzeltmeyi yakalar) |
 | S26 | İşaret araması gövde yerine yalnız `field` üyesine bakar | AC-5'in kontrol satırı: işaret `fields` listesinde ya da alan anahtarında da aranır, testin kendi pozitif kontrolü (işaretli sabit metin) |
 | S27 | *AP-08 (PM onayı, 2026-12-02):* `FieldErrors.ToError` özeti ham istemci anahtarlarından kurar: alan başına üyeler temel ada düşer, özet düşmez (ayrı bir ham anahtar listesi tutulur) | AC-5'in küme eşitliği ve eleman başına işaret araması; gövde geneli işaret araması. *Temiz eş:* AC-7'nin özet maddesi yeşil |
-| S28 | *AP-08 (PM onayı, 2026-12-02):* Özet tekilleştirmez: iki tanınmayan dil → `fields=name,name` | AC-5 küme eşitliği (aynı ad iki kez), AC-9. *Temiz eş:* AC-7'nin özet maddesi yeşil |
+| S28 | *AP-08 (PM onayı, 2026-12-02):* Özet tekilleştirmez: iki tanınmayan dil → `fields=name,name` | AC-5 küme eşitliği (aynı ad iki kez), AC-9. *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-9 (tekilleştirmenin kendi kriteri; AC-5 matrisi tek anahtar gönderir). *Temiz eş:* AC-7'nin özet maddesi yeşil |
 
 ### Ölçülemeyen (bilerek)
 
