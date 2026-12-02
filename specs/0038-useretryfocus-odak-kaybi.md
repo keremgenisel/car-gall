@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-02 — PM kararı, iki ek şartla) |
+| **Durum** | Onaylandı (2026-12-02 — PM kararı, iki ek şartla; CLARIFY B1–B8 işlendi) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `frontend/src/features/catalog/detailReads.tsx` (`useRetryFocus`) · `ComparePage.tsx`, `FavoritesPage.tsx` (çağıranlar) · vitest · Playwright (`frontend/e2e/favoriler.spec.ts`) · `docs/testing.md` kırılganlar tablosu |
@@ -24,6 +24,15 @@
 >   → AC-11.
 > - (b) Playwright mekanizma 2'yi (yeniden bağlanma) gösterirse iş durur ve tasarım değişikliğinden önce PM'e
 >   döner → X3 durma kuralı, AC-12.
+>
+> **CLARIFY (QA 1 @`0a85488`, 0/3/5; Proje Yöneticisi kararı 2026-12-02, hepsi uygulanır):**
+> - B1: D1'e hedefli tetikleyiciler (MutationObserver tıklaması; başka sütunun yanıtı basışa denk); oran
+>   tetikleyici ve ekran başına ayrı; AC-11'in 0/200 cümlesi yalnız düz koşular için.
+> - B2: X3'ün ayırt edicisi olaydan bağımsız (`focusin`'de referans, başarısızlıkta `isConnected` +
+>   `activeElement`); AC-12'ye var eşi.
+> - B3: AC-11 kanıtı AC-2/AC-3 iddia hatası, aynı koşuda AC-1 yeşil; ayrı worktree, kopyalanan test.
+> - B4–B6: S3 → AC-6, AC-1 iki kapsamlı satır, S19 → AC-13 (iptal edilen okuma).
+> - B7: S12 katalogdan çıktı, D4 Bedel'i. B8: çağıranlar değişmez; D4 kancanın içinde.
 >
 > **Ön ölçüm (bu taslak, `003b703`, geçici vitest sondası, commit edilmedi):** birinci aday **kodda gerçek
 > bir yol**. Ayrıntı § Context'te. Tarayıcıda hangisinin oluştuğu ölçülmedi: Host'u ve yığını analist
@@ -74,8 +83,10 @@ kırmızıya dönmez.
 - **X2.** `useRetryFocus` dışındaki odak yönetimi (diyaloglar, liste filtreleri) — *neden:* bu kartın kusuru
   değil.
 - **X3. Durma kuralı (PM şartı (b)).** D1'in tarayıcı ölçümü mekanizma 2'yi gösterirse **iş durur**. Belirti:
-  odak bağlantıya gider, sonra bağlantı DOM'dan sökülür ve odak `<body>`'e düşer (`focusin` → `focusout`,
-  hedef `isConnected=false`). DEV hiçbir tasarım değişikliği yapmaz (D2 dahil, mekanizma 2 için yeni kod dahil).
+  odak bağlantıya gider, sonra bağlantı DOM'dan sökülür ve odak `<body>`'e düşer. *(CLARIFY B2)* Ayırt edici
+  **olaydan bağımsızdır**: odaklanan öğeyi silmek bazı tarayıcılarda hiçbir olay ateşlemez. Sayfa `focusin`'de
+  odaklanan öğenin referansını tutar. Başarısızlık anında `ref.isConnected === false && document.activeElement
+  === document.body` ise mekanizma 2'dir. Referans bağlantıya hiç ulaşmadıysa (hedef `null`) mekanizma 1'dir. DEV hiçbir tasarım değişikliği yapmaz (D2 dahil, mekanizma 2 için yeni kod dahil).
   Ölçümü (izler, N, oran) PR'a ya da karta yazar ve PM'e döner. PM karar verene kadar uygulama commit'i
   yoktur. Mekanizma 1 de aynı koşuda görülüyorsa yine durulur: ikisinin birlikte düzeltilmesi PM kararıdır.
 
@@ -147,9 +158,21 @@ sütun anahtarları slug'a bağlı, sonuç durumuna değil (okundu). Bu yüzden 
 - CPU yavaşlatma (CDP `Emulation.setCPUThrottlingRate`, 4–6×);
 - "tekrar dene" klavyeyle (`Enter`); başarı geldiğinde `document.activeElement`'in `href`'i beklenir.
 
-Senaryo karşılaştırmada ve favorilerde N=200 koşar. Sonuç PR'a yazılır: kırmızı sayısı ve **hangi
-mekanizma**. Mekanizma 1 için `pending`'in boşaldığı an bir `console.debug` iziyle, yalnız ölçüm commit'inde.
-Mekanizma 2 için odak olayları (`focusout`/`focusin`) izlenir.
+*(CLARIFY B1)* Düz koşu tek başına pencereyi pek yakalamaz. Pencere "bir okuma commit'inin pasif etkileri henüz
+boşaltılmamışken basış", yaklaşık bir makro görev; `Enter` ise `toBeVisible`'dan sonra geliyor. Bu yüzden üç
+tetikleyici koşar:
+- **T-düz:** yukarıdaki klavye koşusu;
+- **T-gözlemci:** sayfaya eklenen bir `MutationObserver` "tekrar dene" düğmesi DOM'a girdiği anda `click()` çağırır
+  (mikro görev; o commit'in pasif etkileri boşaltılmadan önce);
+- **T-eşzamanlı:** başka bir sütunun/kartın yanıtı (`page.route` gecikmesiyle) basışla aynı ana denk getirilir.
+  Bir okuma commit'i tıklamadan hemen önce düşer.
+
+Her tetikleyici ve ekran için N=200. Oran tetikleyici × ekran başına ayrı yazılır. Hedefli tetikleyicilerin
+`main`'de yeniden üretmesi beklenir; üretmezse bu yazılır ve D2'yi engellemez. CPU yavaşlatma yalnız
+Chromium'da var (CDP); Firefox/WebKit koşuları yavaşlatmasızdır ve öyle yazılır.
+
+Sonuç PR'a yazılır: kırmızı sayısı ve **hangi mekanizma**. Mekanizma 1 için `pending`'in boşaldığı an bir
+`console.debug` iziyle, yalnız ölçüm commit'inde. Mekanizma 2 için ayırt edici olaydan bağımsızdır (X3).
 - *Gerekçe:* PM şartı. Mekanizma 1'in kodda gerçek olduğu jsdom'da gösterildi. Tarayıcıdaki sıklık ve
   ikinci mekanizmanın varlığı ancak orada ölçülür.
 - *Bedel:* tarayıcıda yeniden üretim olasılıksal. 200 koşuda 0 kırmızı çıkarsa bu "tarayıcıda yok" demek
@@ -160,7 +183,7 @@ Mekanizma 2 için odak olayları (`focusout`/`focusin`) izlenir.
 "silahlı" yapar. Yalnız silahlı `pending`, hiçbiri `retrying` değilken tüketilir. Silahlanmamış `pending`'i
 eski bir commit'in etkisi görürse hiçbir şey yapmaz.
 - *Gerekçe:* mekanizma 1'in kökü, ref'in `retry`'nin commit'inden önce görünür olması. "`retrying`'i gördüm"
-  aşaması ref'i o commit'e bağlar. Değişiklik kancanın içinde kalır, çağıranlar değişmez (C1).
+  aşaması ref'i o commit'e bağlar. Değişiklik kancanın içinde kalır, çağıranlar (`ComparePage`, `FavoritesPage`) **değişmez** (C1, B8).
 - *Alternatif (önerilmedi):* `pending`'i `useDetailReads`'in state'ine taşıyıp `retry` ile aynı toplu
   güncellemede yazmak. Daha "React'e uygun", ama iki kancayı birleştirir ve imzaları değiştirir. D2 aynı
   garantiyi daha küçük değişiklikle verir.
@@ -174,11 +197,14 @@ eski bir commit'in etkisi görürse hiçbir şey yapmaz.
 - *Bedel:* test kancanın iç sırasını (`act` sınırları) kurar. React'in etki boşaltma zamanlaması
   değişirse testin modeli eskiyebilir. Gerçek tarayıcı ölçüsü (D1) bu yüzden PR'da kalır.
 
-**D4 — `scope` ve `fallback` kararlı olur.** İki çağıran `useCallback` ile verir. Ya da kanca onları ref'te
-tutar ve etkinin bağımlılıklarından çıkarır. DEV seçer, PR'a yazar.
+**D4 — `scope` ve `fallback` kancanın içinde kararlı olur.** *(CLARIFY B8)* Kanca onları "son değer" ref'lerinde tutar
+(her render'da güncellenir) ve etkinin bağımlılıklarından çıkarır. Çağıranlar değişmez; `useCallback` ile
+çağıranda çözme seçeneği kaldırıldı.
 - *Gerekçe:* etkinin her commit'te koşması mekanizma 1'in penceresini büyütüyor ve R3'ün "bir kez"ini
   kırılgan yapıyor. Tek başına düzeltme değildir; D2 ile birlikte.
-- *Bedel:* yok.
+- *Bedel (B7):* D4 bir **hijyen** adımıdır ve ayrıca ölçülmez. D2 tek başına AC-1–AC-6'yı yeşile çevirir; D4'ü geri
+  almak (satır içi işlevler yine bağımlılıkta) hiçbir AC'yi kırmızıya çevirmez. Eski S12 bu yüzden katalogdan
+  çıktı. QA 2 kodda ref'leri ve bağımlılık dizisini okur.
 
 **D5 — Kırılganlar tablosu.** `docs/testing.md`'nin `ComparePage.test.tsx` satırı düzeltmeden sonra kaldırılmaz:
 "düzeltildi, `0038`; izleniyor" notuyla kalır. `0034`'ün ölçüm yöntemiyle (N koşu) yeniden ölçülür ve sayı
@@ -207,7 +233,8 @@ Yok (C3).
 **Kanca (D2, D3)**
 
 - **AC-1.** *Kontrol.* `focusAfterRetry(['b'])` ve `retrying` aynı commit'te, sonra `b` çözülür → odak
-  `/cars/b` bağlantısında.
+  `/cars/b` bağlantısında. *(B5) İki kapsamlı satır:* sayfada `/cars/b` bağlantısı iki kapta var, `scope` ikinciyi
+  döner → odak ikinci kaptaki bağlantıda.
 - **AC-2.** *Mekanizma 1.* `focusAfterRetry(['b'])` ile `retrying` arasında, `results.b` hâlâ `'error'` olan
   bir commit (ilgisiz state) → `retrying` → çözülür → odak `/cars/b` bağlantısında. **Bugün kırmızı**
   (sonda).
@@ -233,13 +260,24 @@ Yok (C3).
 
 - **AC-11.** *(Şart (a).)* D3'ün testi (AC-2 ve AC-3 satırları) **bugünkü kancada kırmızıdır**: PR, değişiklikten
   önceki commit'te bu testin kırmızı koşusunu (komut + çıktı) ve değişiklikten sonraki yeşil koşusunu taşır.
-  Ölçü: `git stash`'siz, eski kancanın commit'inde test dosyası eklenerek koşturulur (`negatif-kanit` dersi:
-  izlenmeyen dosya ve `--no-build` tuzakları). D1'in Playwright oranı iki ekran için ayrı yazılır
-  (`karşılaştırma k/200`, `favoriler k/200`) ve kullanılan koşullar (CPU yavaşlatma oranı, gecikme, tarayıcı,
-  yığın) eklenir. `0/200` sonucu "tarayıcıda yeniden üretilemedi" diye yazılır ve D2'yi engellemez.
-- **AC-12.** *(Şart (b).)* PR, D1'in ölçümünde mekanizma 2'nin belirtisinin (X3) **görülmediğini** iz kaydıyla
-  söyler: `focusin`/`focusout` olayları ve odaklanan öğenin `isConnected` değeri, her kırmızı koşu için. Görüldüyse
-  PR açılmaz. Kart X3'e göre PM'e döner.
+  *(CLARIFY B3)* Kırmızı, AC-2 ve AC-3'te **iddia hatasıdır** (`activeElement` bağlantı değil); derleme ya da içe
+  aktarma hatası sayılmaz. Aynı koşuda AC-1 yeşildir. Test dosyası yalnız `main`'in genel API'sini kullanır
+  (`useRetryFocus`'un bugünkü imzası). Ölçü: değişiklik öncesi commit'te **ayrı bir worktree**, test dosyası
+  oraya kopyalanır, `git stash` yok (`negatif-kanit-izlenmeyen-dosya` dersi).
+
+  D1'in Playwright oranı tetikleyici × ekran başına ayrı yazılır (T-düz, T-gözlemci, T-eşzamanlı ×
+  karşılaştırma, favoriler; `k/200`), kullanılan koşullarla (CPU yavaşlatma oranı, gecikme, tarayıcı, yığın).
+  **T-düz**'de `0/200` "tarayıcıda yeniden üretilemedi" diye yazılır ve D2'yi engellemez. Hedefli tetikleyicide
+  `0/200` da yazılır ve engellemez (D1).
+- **AC-12.** *(Şart (b).)* PR, D1'in ölçümünde mekanizma 2'nin belirtisinin (X3) **görülmediğini** her kırmızı koşu
+  için iz kaydıyla söyler: `focusin`'de tutulan referansın `isConnected`'ı ve `activeElement`. Görüldüyse PR
+  açılmaz, kart X3'e göre PM'e döner. *(B2) Var eşi:* ayırt edici bir sentetik yeniden bağlanmayı yakalar. Ölçüm
+  sayfasında bağlantı odaklanır, sonra `replaceWith(klon)` ile değiştirilir → ayırt edici "mekanizma 2" der.
+  Bu kontrol ölçüm koşusunun başında bir kez koşar ve PR'a yazılır.
+
+- **AC-13.** *(B6)* İptal edilen okuma sonuç yazmaz (C2): `DetailRead` bağlanır, okuma bitmeden anahtarı değişir
+  (yeniden deneme) ya da kaldırılır; sahte `fetchListingDetail` iptalde `AbortError` ile reddeder → eski okuma
+  için `onResult` hiç çağrılmaz, yeni okumanınki bir kez çağrılır. Yeni test (`DetailRead.test.tsx`).
 
 **Belge**
 
@@ -254,7 +292,7 @@ sabotajda yeşil kalmalı; kalmıyorsa sabotaj yanlış yeri bozmuştur. İstisn
 |---|---|---|
 | S1 | D2 geri alınır (bugünkü kanca) | AC-2, AC-3 |
 | S2 | Silahlanma "`retrying` gördüm" yerine "`pending` dolu" ile yapılır | AC-2 |
-| S3 | Silahlanma yalnız ilk slug'a bakar (`bekleyen[0]`) | AC-3'ün iki slug'lı biçimi |
+| S3 | Silahlanma yalnız ilk slug'a bakar (`bekleyen[0]`) | AC-6'nın iki slug'lı satırı (`b`'nin `retrying`'i görülmeden tüketilir) |
 | S4 | Tüketildikten sonra `pending` boşaltılmaz | AC-4 (`focus` iki kez) |
 | S5 | Etki `pending`'i hiçbiri `retrying` değilken değil, ilk sonuçta tüketir | AC-6 (yine hata dalı) |
 | S6 | `gone` dalı `fallback` yerine `scope`'u kullanır | AC-6 (`gone`) |
@@ -263,15 +301,16 @@ sabotajda yeşil kalmalı; kalmıyorsa sabotaj yanlış yeri bozmuştur. İstisn
 | S9 | `focusAfterRetry` `retry`'den **sonra** çağrılır (çağıran tarafı, aynı işleyici) | *temiz eş:* yeşil kalmalı. İkisi aynı toplu güncellemede, sıra önemsiz; D2'nin garantisi çağıranın sırasına bağlı değil |
 | S10 | Silahlı `pending` bir sonraki `focusAfterRetry` ile birleşir (eskisini silmez) | AC-5 |
 | S11 | `retrying` hiç görülmezse zaman aşımıyla tüketilir (`setTimeout`) | AC-5 (sahte `retry` dalında odak taşınır) |
-| S12 | `scope`/`fallback` yeniden satır içi, D4 geri alınır, D2 kalır | AC-4 (`focus` sayısı) — D2 tek başına yeterliyse yeşil kalır; o zaman D4'ün etkisini AC-4 ölçemez, PR'a yazılır |
 | S13 | Kanca `results`'ı bağımlılıktan çıkarır | AC-1 |
 | S14 | Favoriler ekranında `focusAfterRetry` çağrısı silinir | `FavoritesPage.test.tsx:334` (C3 testi) ve AC-8 favoriler |
 | S15 | Karşılaştırmada aynısı | `ComparePage.test.tsx:290` ve AC-8 karşılaştırma |
 | S16 | AC-8'in sahte yanıtı ikinci denemede de `500` | AC-8 (odak düğmede kalır; test bağlantı bekler) |
 | S17 | AC-8 "tekrar dene"yi fareyle tıklar (klavye değil) | *temiz eş:* yeşil kalmalı; odak taşıma kuralı giriş aygıtından bağımsız |
 | S18 | Silahlı `pending`, bir slug hâlâ `retrying` iken tüketilir (ilk çözülende) | AC-6'nın iki slug'lı satırı |
-| S19 | `DetailRead` iptal edilen okumada `'error'` yazar | C2 testleri (`detailReads` okuma testleri) ve AC-2 |
+| S19 | `DetailRead` iptal edilen okumada `'error'` yazar | AC-13 |
 | S20 | Kanca bağlantıyı `scope` dışından arar (`document.querySelector`) | AC-1'in iki kapsamlı biçimi (aynı slug iki kapsamda) |
+| S21 | *(B6)* `DetailRead` yeni okumanın sonucunu iki kez bildirir (ör. `finally`'de ikinci `onResult`) | AC-13 (`onResult` bir kez) |
+| S22 | *(B2)* Ayırt edici `focusin` referansı yerine yalnız `focusout` olayına bakar | AC-12 var eşi: `replaceWith` sonrası olay gelmeyen tarayıcıda "mekanizma 2" denmez. Ölçüm sayfasının kendi kontrolü; kırmızı PR'a yazılır |
 
 ### Ölçülemeyen (bilerek)
 
