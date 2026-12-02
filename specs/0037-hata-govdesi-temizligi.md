@@ -573,6 +573,8 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
 - **AC-11.** AC-10'un ilk dört gövdesi ilan başlığında: `vehicle.locale_not_enabled` `listingTitle`;
   `vehicle.text_too_long` `listingTitle` `locale=en`; `text.invalid_characters` `listingTitle` `locale=tr`;
   `vehicle.locale_not_enabled` `listingTitle` (bugünkü gibi). AC-10 ile AC-11'in kodları satır satır aynıdır.
+  *AP-08 (PM onayı, 2026-12-02):* eşitlik gözlenir: her satırın gövdesi renkte de gönderilir ve gözlenen kod
+  başlığınkiyle karşılaştırılır (tablo sabiti bir tarafın yerine geçmez).
 - **AC-12.** `0035`'in `AracYazmaSirasiTests`'i T1 dışında değişmeden yeşil kalır (renk satırı 10 ve 20.10:
   `{tr: "\u0000"}` bugünkü gibi `text.invalid_characters` `color`).
 
@@ -655,7 +657,7 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S17 | `Gallery` tanınmayan platformu yeniden `socialLinks.<kod>` yazar | AC-5, AC-9 |
 | S18 | Opsiyonel alan tanınmayan anahtarı yeniden `field`'a yazar | AC-5, T1 satırı |
 | S19 | Renkte dil denetimi yeniden metin kuralından sonra | AC-10 (ilk satır), AC-5 (renk `locale`), AC-6 (`\u0001` ham) |
-| S20 | Renk bütün değerlere önce uzunluk bakar | AC-10 (ikinci/üçüncü satır), AC-11 karşılaştırması |
+| S20 | Renk bütün değerlere önce uzunluk bakar | AC-10 (ikinci/üçüncü satır), AC-11 karşılaştırması. *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-10 (tr NUL + en uzun) ve AC-11. AC-11 "kodlar satır satır aynı" iddiasını artık iki yolda da gözler (aynı gövde renkte de gönderilir); tablo sabitiyle karşılaştırma yok. Eski kodda AC-11 3/4 kırmızı; satır 3 yeşil, çünkü o satırda sıra zaten doğruydu (gerileme bekçisi) |
 | S21 | Medya tanınmayan dilde `locale` parametresini yazmayı sürdürür | AC-5 (medya satırı) |
 | S22 | Tanınan küme "etkin diller" yerine "biçimi geçerli dil" (`Locale.Create`) olur | AC-5'in `de` satırları (marka, içerik, medya): biçimi geçerli ama etkin olmayan dil yansır |
 | S23 | Temel ad yerine boş dize | AC-5, AC-9 |
