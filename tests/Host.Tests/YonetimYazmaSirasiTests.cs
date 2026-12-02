@@ -67,7 +67,10 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
 
     private static Dictionary<string, string?> Tek(string field) => Alan(("field", field));
 
-    /// <summary>Yansıtmadan bağımsız satırda alan sayısı ve yansıtma taşımayan alanlar (PM şartı 1).</summary>
+    /// <summary>
+    /// Yansıtmadan bağımsız satırda alan sayısı ve yansıtma taşımayan alanlar (PM şartı 1). Yalnız AC-17'nin üç çiftinde
+    /// (S05, G03, P06 ve YOK/eski eşleri; S9/S9b'nin ölçtüğü): PM kararı 2026-12-02, `0037`'ye bağı en aza indirmek için.
+    /// </summary>
     private static YansimaKisiti Kisit(int sayi, (string Ad, string Kod)[]? icerir = null, params string[] icermez) =>
         new(sayi, (icerir ?? []).ToDictionary(cift => cift.Ad, cift => cift.Kod, StringComparer.Ordinal), icermez);
 
@@ -160,14 +163,14 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         // ---- U8–U11 yayınla/geri çek (AC-8, AC-11)
         .. new[] { "U8", "U9", "U10", "U11" }.SelectMany(uc => new Satir[]
         {
-            new($"AC-8.{uc}.yok", uc, Hedef.Yok, false, _ => Dil(Kapali), 422, Cf, null, true, Kisit(1)),
-            new($"AC-8.{uc}.eskiKapali", uc, Hedef.Var, true, _ => Dil(Kapali), 422, Cf, null, false, Kisit(1)),
+            new($"AC-8.{uc}.yok", uc, Hedef.Yok, false, _ => Dil(Kapali), 422, Cf, null, true),
+            new($"AC-8.{uc}.eskiKapali", uc, Hedef.Var, true, _ => Dil(Kapali), 422, Cf, null, false),
             new($"AC-8.{uc}.eskiEtkin", uc, Hedef.Var, true, _ => Dil("tr"), 409, Kayip, null, false),
         }),
         new("AC-11.U8.zorunlu", "U8", Hedef.Var, false, _ => Dil("en"), 422, Cf, Alan(("en.title", "content.field_required"), ("en.body", "content.field_required"), ("en.slug", "content.field_required")), false),
 
         // ---- U12 ana sayfa (AC-9); hedef tekil satır
-        new("H1", "U12", Hedef.Var, true, _ => AnaSayfa(Kapali), 422, Cf, null, true, Kisit(1)),
+        new("H1", "U12", Hedef.Var, true, _ => AnaSayfa(Kapali), 422, Cf, null, true),
         new("AC-9.nul", "U12", Hedef.Var, true, _ => AnaSayfa("tr", baslik: "b\u0000"), 422, Cf, Alan(("tr.introTitle", Gecersiz)), true),
 
         // ---- U13 sayfa silme (AC-28); gövde yok, sürüm sorgu parametresi
