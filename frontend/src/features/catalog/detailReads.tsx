@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import type { ShowcaseListingDetail } from '../../shared/api/types'
 import { DetailRead } from './DetailRead'
 
@@ -55,34 +55,57 @@ export function useDetailReads(slugs: readonly string[]): {
  * BULGU-5 — yeniden denenen öğe çözülünce odak kaybolmasın: çözülen ilk öğenin yeni denetimine
  * (görünür kartın model bağlantısı) taşınır. Hâlâ hatalıysa "tekrar dene" düğmesi aynı öğedir ve
  * odak zaten oradadır; düşmüşse `fallback`'e gider.
+ *
+ * `0038` **D2** — bekleyen iki aşamalıdır. `focusAfterRetry` slug'ları silahsız yazar; etki onları en az bir kez
+ * `retrying` görünce silahlar; yalnız silahlı bekleyen, hiçbiri `retrying` değilken tüketilir. "Tekrar dene" ile
+ * `retry`'nin commit'i arasına giren eski bir commit'in etkisi (bekleyen pasif etki, başka bir okumanın sonucu)
+ * silahsız bekleyeni görür ve dokunmaz; önceki hâli onu tüketip odağı hiç taşımıyordu (mekanizma 1).
+ *
+ * **D4** — `scope` ve `fallback` `useEffectEvent` ile okunur: çağıranların satır içi işlevleri etkiyi her commit'te
+ * koşturmaz, bağımlılık yalnız `results`. Render sırasında ref yazılmaz.
  */
 export function useRetryFocus(
   results: Readonly<Record<string, DetailResult>>,
   scope: () => HTMLElement | null,
   fallback: () => HTMLElement | null,
 ): (slugs: readonly string[]) => void {
-  const pending = useRef<readonly string[]>([])
+  const pending = useRef<{ readonly slugs: readonly string[]; readonly armed: boolean } | null>(
+    null,
+  )
 
-  useEffect(() => {
-    const bekleyen = pending.current
-
-    if (bekleyen.length === 0 || bekleyen.some((slug) => results[slug] === 'retrying')) {
-      return
-    }
-
-    pending.current = []
-    const resolved = bekleyen.find((slug) => typeof results[slug] === 'object')
+  const focusTarget = useEffectEvent((settled: readonly string[]) => {
+    const resolved = settled.find((slug) => typeof results[slug] === 'object')
     const target =
       resolved === undefined
-        ? bekleyen.some((slug) => results[slug] === 'gone')
+        ? settled.some((slug) => results[slug] === 'gone')
           ? fallback()
           : null
         : (scope()?.querySelector<HTMLElement>(`a[href$="/cars/${resolved}"]`) ?? null)
 
     target?.focus()
-  }, [results, scope, fallback])
+  })
+
+  useEffect(() => {
+    const bekleyen = pending.current
+
+    if (bekleyen === null) {
+      return
+    }
+
+    if (bekleyen.slugs.some((slug) => results[slug] === 'retrying')) {
+      pending.current = { slugs: bekleyen.slugs, armed: true }
+      return
+    }
+
+    if (!bekleyen.armed) {
+      return
+    }
+
+    pending.current = null
+    focusTarget(bekleyen.slugs)
+  }, [results])
 
   return useCallback((slugs: readonly string[]) => {
-    pending.current = slugs
+    pending.current = { slugs, armed: false }
   }, [])
 }
