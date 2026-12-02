@@ -129,11 +129,13 @@ public sealed partial class YansitmaMatrisiTests(BaglamaOrtami ortam) : IClassFi
         Assert.False(DenetimKarakteriVar("{\"x\":\"\\u0131\\u00E7 temiz\"}"));
     }
 
-    [Fact(DisplayName = "0037/AC-5 (S26) pozitif kontrol: işaret araması fields'ın elemanında ve alan anahtarında da bulur")]
+    [Fact(DisplayName = "0037/AC-5 (S26) pozitif kontrol: işaret araması gövdenin tamamına bakar — fields elemanında, alan anahtarında ve field üyesinde bulur")]
     public void IsaretAramasi_PozitifKontrol()
     {
-        Assert.True(AracYazmaSirasiTests.IsaretVar("{\"fields\":\"name.ISARET0037K2\"}", "ISARET0037K2"));
-        Assert.True(AracYazmaSirasiTests.IsaretVar("{\"name.ISARET0037K2\":\"x\"}", "ISARET0037K2"));
+        Assert.True(IsaretGovdede("{\"errorCode\":\"x\",\"fields\":\"name.ISARET0037K2\"}", "ISARET0037K2"));
+        Assert.True(IsaretGovdede("{\"errorCode\":\"x\",\"name.ISARET0037K2\":\"x\"}", "ISARET0037K2"));
+        Assert.True(IsaretGovdede("{\"errorCode\":\"x\",\"field\":\"ISARET0037K2\"}", "ISARET0037K2"));
+        Assert.False(IsaretGovdede("{\"errorCode\":\"x\",\"field\":\"color\"}", "ISARET0037K2"));
     }
 
     // ================================================================ AC-7 var eşleri
@@ -262,7 +264,7 @@ public sealed partial class YansitmaMatrisiTests(BaglamaOrtami ortam) : IClassFi
         }
         else
         {
-            Assert.False(AracYazmaSirasiTests.IsaretVar(metin, anahtar.Replace("\u0001", string.Empty, StringComparison.Ordinal)), satir);
+            Assert.False(IsaretGovdede(metin, anahtar.Replace("\u0001", string.Empty, StringComparison.Ordinal)), satir);
         }
 
         Assert.False(DenetimKarakteriVar(metin), satir);
@@ -279,7 +281,7 @@ public sealed partial class YansitmaMatrisiTests(BaglamaOrtami ortam) : IClassFi
             Assert.Equal(ozet.Length, ozet.Distinct(StringComparer.Ordinal).Count());
             Assert.Equal(uyeler.Order(StringComparer.Ordinal), ozet.Order(StringComparer.Ordinal));
             Assert.Equal([site.TemelAd], ozet);
-            Assert.All(ozet, eleman => Assert.False(AracYazmaSirasiTests.IsaretVar(eleman, anahtar), satir));
+            Assert.All(ozet, eleman => Assert.False(IsaretGovdede(eleman, anahtar), satir));
             Assert.Equal(site.Kod.Split(':')[1], kok.GetProperty(site.TemelAd).GetString());
         }
         else if (site.TemelAd.Length > 0)
@@ -287,6 +289,12 @@ public sealed partial class YansitmaMatrisiTests(BaglamaOrtami ortam) : IClassFi
             Assert.Equal(site.TemelAd, kok.GetProperty("field").GetString());
         }
     }
+
+    /// <summary>
+    /// İşaret yanıt metninin TAMAMINDA mı (`0035` <c>IsaretVar</c>: onaltılık koşular boşaltılır). AC-5'in ölçüsü bu tek
+    /// yerden geçer; S26 (yalnız <c>field</c>'a bakan arama) pozitif kontrolde kırmızı verir.
+    /// </summary>
+    private static bool IsaretGovdede(string metin, string isaret) => AracYazmaSirasiTests.IsaretVar(metin, isaret);
 
     /// <summary>U+0000–U+001F ve U+007F–U+009F: ham ya da JSON kaçışı olarak (AC-6).</summary>
     private static bool DenetimKarakteriVar(string metin) =>
