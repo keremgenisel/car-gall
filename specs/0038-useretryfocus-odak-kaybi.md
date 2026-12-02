@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Durum** | **Taslak** — PM isteğiyle (2026-12-02) yazılıyor; PR yok, PM söyleyene kadar yerel dalda |
+| **Durum** | Onaylandı (2026-12-02 — PM kararı, iki ek şartla) |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `frontend/src/features/catalog/detailReads.tsx` (`useRetryFocus`) · `ComparePage.tsx`, `FavoritesPage.tsx` (çağıranlar) · vitest · Playwright (`frontend/e2e/favoriler.spec.ts`) · `docs/testing.md` kırılganlar tablosu |
 | **Bağımlı spec'ler** | `frontend-003` (QA 2 BULGU-5: odak taşıma), `0034` (C1, D6; kırılganlar tablosu satırı), `0028` ve `0032` (StrictMode/etki sırası dersleri) |
-| **Karar bekliyor** | Proje Yöneticisi: D1–D6 (taslak). Sahibe soru yok. |
+| **Karar bekliyor** | yok — D1–D6 Proje Yöneticisi kararı (2026-12-02); şartlar (a) AC-11, (b) X3 durma kuralı ve AC-12. Sahibe soru yok. |
 
 > **Kaynak:** PM sırası (2026-12-02): `0036` → `0037` → **useRetryFocus odak kaybı** → hero font CLS → bakım.
 > `docs/testing.md` kırılganlar tablosu, `ComparePage.test.tsx` satırı (`0034` öncesi 4/600; sonra 1/600,
@@ -15,6 +15,15 @@
 > run 46605652511. Tablonun notu iki aday mekanizma veriyor: "`pending` odaklamadan boşalıyor" ya da
 > "odaklanan bağlantı yeniden bağlanıyor". PM: kapsamda `FavoritesPage` de var; ilk adım tarayıcıda yeniden
 > üretim.
+>
+> **Onay (Proje Yöneticisi kararı, 2026-12-02):** D1–D6 onaylandı. Kart yalnız ön yüzde, `0036`/`0037` ile
+> kesişmez: CLARIFY paralel koşar, DEV `0037`'den sonra uygular. İki şart:
+> - (a) Zorunlu "eski kodda kırmızı" kanıtı D3'ün belirlenimli birim testidir: bugünkü kancada kırmızı,
+>   değişiklikten sonra yeşil. D1'in Playwright'ı **tanı adımıdır**. `main`'deki oranı iki ekran için 0/200 olsa
+>   da raporlanır. 0/200 D2'yi engellemez; PR'a "tarayıcıda yeniden üretilemedi" ve kullanılan koşullarla yazılır
+>   → AC-11.
+> - (b) Playwright mekanizma 2'yi (yeniden bağlanma) gösterirse iş durur ve tasarım değişikliğinden önce PM'e
+>   döner → X3 durma kuralı, AC-12.
 >
 > **Ön ölçüm (bu taslak, `003b703`, geçici vitest sondası, commit edilmedi):** birinci aday **kodda gerçek
 > bir yol**. Ayrıntı § Context'te. Tarayıcıda hangisinin oluştuğu ölçülmedi: Host'u ve yığını analist
@@ -64,8 +73,11 @@ kırmızıya dönmez.
 - **X1.** Ana sayfa hero font CLS'i — *neden:* sıradaki ayrı kart.
 - **X2.** `useRetryFocus` dışındaki odak yönetimi (diyaloglar, liste filtreleri) — *neden:* bu kartın kusuru
   değil.
-- **X3.** Tarayıcı ölçümünde ikinci mekanizma (yeniden bağlanan bağlantı) çıkarsa onun düzeltmesi bu kartta
-  **kalır** (R1 aynı), ama D2'nin tasarımı değişebilir. Bu durumda spec yeniden PM'e gelir.
+- **X3. Durma kuralı (PM şartı (b)).** D1'in tarayıcı ölçümü mekanizma 2'yi gösterirse **iş durur**. Belirti:
+  odak bağlantıya gider, sonra bağlantı DOM'dan sökülür ve odak `<body>`'e düşer (`focusin` → `focusout`,
+  hedef `isConnected=false`). DEV hiçbir tasarım değişikliği yapmaz (D2 dahil, mekanizma 2 için yeni kod dahil).
+  Ölçümü (izler, N, oran) PR'a ya da karta yazar ve PM'e döner. PM karar verene kadar uygulama commit'i
+  yoktur. Mekanizma 1 de aynı koşuda görülüyorsa yine durulur: ikisinin birlikte düzeltilmesi PM kararıdır.
 
 ---
 
@@ -218,6 +230,16 @@ Yok (C3).
   CPU yavaşlatma yalnız ölçüm koşusunda (kalıcı testte yok).
 - **AC-9.** PR gövdesi düzeltmeden önceki ve sonraki tarayıcı ölçümünü taşır: N, kırmızı sayısı ve gözlenen
   mekanizma. Ayrıca var olan vitest BULGU-5 testinin `0034` yöntemiyle N=600 sayısını taşır (önce/sonra).
+
+- **AC-11.** *(Şart (a).)* D3'ün testi (AC-2 ve AC-3 satırları) **bugünkü kancada kırmızıdır**: PR, değişiklikten
+  önceki commit'te bu testin kırmızı koşusunu (komut + çıktı) ve değişiklikten sonraki yeşil koşusunu taşır.
+  Ölçü: `git stash`'siz, eski kancanın commit'inde test dosyası eklenerek koşturulur (`negatif-kanit` dersi:
+  izlenmeyen dosya ve `--no-build` tuzakları). D1'in Playwright oranı iki ekran için ayrı yazılır
+  (`karşılaştırma k/200`, `favoriler k/200`) ve kullanılan koşullar (CPU yavaşlatma oranı, gecikme, tarayıcı,
+  yığın) eklenir. `0/200` sonucu "tarayıcıda yeniden üretilemedi" diye yazılır ve D2'yi engellemez.
+- **AC-12.** *(Şart (b).)* PR, D1'in ölçümünde mekanizma 2'nin belirtisinin (X3) **görülmediğini** iz kaydıyla
+  söyler: `focusin`/`focusout` olayları ve odaklanan öğenin `isConnected` değeri, her kırmızı koşu için. Görüldüyse
+  PR açılmaz. Kart X3'e göre PM'e döner.
 
 **Belge**
 
