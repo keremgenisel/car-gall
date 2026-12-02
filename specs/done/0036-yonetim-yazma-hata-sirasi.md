@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Durum** | Onaylandı (2026-12-02 — PM kararı, dört ek şartla; CLARIFY B1–B11 ve delta N1–N3 işlendi) |
+| **Durum** | Tamamlandı (2026-12-02) — kararlar ve kriterler #170 → `004b9be`, uygulama #174 → `19ce47c` |
 | **Sahip** | Analist (ajan) |
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `VehicleReference` (marka ve model komutları) · `Dealership` (şube ve galeri komutları; `Gallery` agregatının profil doğrulayıcısı dışa açılır) · `Content` (sayfa, SSS, yayın, ana sayfa metinleri) · `Host.Tests` (yeni matris; `SemaSayaci` şema listesi) · `Architecture.Tests` (tek kaynak taraması, sabit dosya listesi) · `docs/conventions.md` § 5 |
@@ -792,23 +792,23 @@ karşı da uygular (`--yalniz-uygula`).
 
 ## Definition of Done
 
-- [ ] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
-      Sabotaj kataloğu komutuyla ve sonucuyla yazıldı.
-- [ ] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C4, AC-24).
-- [ ] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi ve AC-13 sayacı dahil.
-- [ ] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; AC-20 taraması dahil.
-- [ ] <!-- DoD:T5 --> Yeni migration **yok** (C5).
-- [ ] <!-- DoD:T6 --> Çeviri anahtarı **yok**: kod ve metin değişmiyor (C3).
-- [ ] <!-- DoD:T7 --> Yeni domain terimi **yok**.
-- [ ] <!-- DoD:T8 --> Mimari karar **yok**; `docs/conventions.md` § 5 D8 ile güncellendi.
-- [ ] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4).
-- [ ] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
+- [x] <!-- DoD:T1 --> Tüm kabul kriterleri karşılandı; kriter → test eşlemesi PR'da tabloyla gösterildi.
+      Sabotaj kataloğu komutuyla ve sonucuyla yazıldı. — 28/28; kriter → test tablosu #174 gövdesinde. Sabotaj kataloğu 45/45 (spec'in 39'u + QA 2 O1, O2b, O3, O4b + O5, O6), koşucunun öz denetimi ve `--yalniz-uygula` önce; eski kod kontrolü 59/59/0/0 (yeni altı satır 0/0/0/0).
+- [x] <!-- DoD:T2 --> Görsel kanıt **yok**: arayüz değişmiyor (C4, AC-24). — `docs/evidence/` değişmedi; `frontend/` farkı boş (AC-24/27).
+- [x] <!-- DoD:T3 --> Backend testleri yazıldı ve yeşil (`docs/testing.md`); D5 matrisi ve AC-13 sayacı dahil. — Host 1227 (YonetimYazmaSirasiTests 111), Dealership 301 (AC-25/26 gerçek komutla), Content 174, VehicleReference 71 ve öbür takımlar yeşil; sürücü günlüğü raporu `kurulu iz 0, saklanan kayıt 0`.
+- [x] <!-- DoD:T4 --> Mimari testler yeşil — modül sınırı ihlali yok; AC-20 taraması dahil. — Architecture 339 (AC-20 tek kaynak taraması, takma ad ve `using static` çözümüyle); kapanış commit'inde yeniden koşuldu.
+- [x] <!-- DoD:T5 --> Yeni migration **yok** (C5). — yok.
+- [x] <!-- DoD:T6 --> Çeviri anahtarı **yok**: kod ve metin değişmiyor (C3). — yok.
+- [x] <!-- DoD:T7 --> Yeni domain terimi **yok**. — yok.
+- [x] <!-- DoD:T8 --> Mimari karar **yok**; `docs/conventions.md` § 5 D8 ile güncellendi. — `docs/conventions.md` § 5: sıra kuralı istisnasız, "Bilinen istisnalar" silindi (AC-23 grep 0).
+- [x] <!-- DoD:T9 --> Pipeline tamamen yeşil (`docs/git.md` § 4). — son head `c8e8cd7`: CI 46827165314 + Performans 46827165315, deneme 1/2/3 altısı yeşil; tek yapıt backend-test-results. `456d3f1`'deki döngü QA 2 düzeltmesi için durduruldu.
+- [x] <!-- DoD:T10 --> **Dış gözden geçirme yapıldı:** **merge'den önce** bir QA oturumu diff + spec +
       testleri okudu ve bulgularını verdi (`docs/roles/qa.md`). Yazarın kendi triyajı
-      bunun yerine geçmez.
-- [ ] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı.
-- [ ] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi.
-- [ ] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
-      ve spec `specs/done/` klasörüne taşındı.
+      bunun yerine geçmez. — QA 2 iki tur: @456d3f1 3 gerçek (BULGU-1 sürüm ↔ hedefe bağlı sırası dört uçta ölçülmüyordu, BULGU-2 AC-20 yanlış kırmızısı, BULGU-3 AP-08 spec'te eksik) + 1 gürültü, 2 Bedel notu; @c8e8cd7 yeniden denetim temiz.
+- [x] <!-- DoD:T11 --> PR şablonu dolduruldu; karşılanmayan kriter varsa **açıkça** yazıldı. — karşılanmayan kriter yok. Ölçülemeyen: U5/U12 `404`'ü ve `branch.Update` savunma denetimleri (spec'te yazılı). Gözlem `0037`'ye: liste gövdesinin `fields` özet üyesi (#173 ile spec'e girdi).
+- [x] <!-- DoD:T12 --> Takım Yöneticisi onayladı ve squash-merge edildi. — 2026-12-02, `19ce47c`.
+- [x] <!-- DoD:T13 --> **SCORECARD dolduruldu** (`Kaçan hata` hariç — o `izleniyor` kalır, § SCORECARD)
+      ve spec `specs/done/` klasörüne taşındı. — bu kapanış.
 
 ---
 
@@ -816,13 +816,25 @@ karşı da uygular (`--yalniz-uygula`).
 
 | Ölçüt | Değer | Not |
 |---|---|---|
-| **Kriterler önce `main`'de miydi?** | | |
-| **Kriter sayısı: önce → bugün** | → | |
-| **Spec revizyon sayısı** | | |
-| **Düzeltme turu sayısı** | | |
-| **Dış bulgu (gerçek/gürültü)** | / | |
-| **Uygulama içi bulgu** | | |
-| **Regresyon sayısı** | | |
-| **Kaçan hata** | izleniyor | |
+| **Kriterler önce `main`'de miydi?** | evet | `git cat-file -e 19ce47c^:specs/0036-yonetim-yazma-hata-sirasi.md` → var; #170 → `004b9be`. |
+| **Kriter sayısı: önce → bugün** | 25 → 28 | Spec PR'ında 25 → PM şartları (a)–(d) ile 28 (AC-26–28, U13); CLARIFY (U14 dahil) ve QA 2 (AC-11'e altı satır) mevcut kriterleri genişletti. |
+| **Spec revizyon sayısı** | 4 | CLARIFY (QA 1, B1–B11) + delta (N1–N3) + uygulamada iki AP-08 turu: S15 → P10 istisnası · QA 2 sonrası (S3 biçimi, KeepDisabled kopyası, AC-17 yapısal kısıtı, AC-25/26 yeri, AC-11 satırları, O1–O6, D7 Bedel). |
+| **Düzeltme turu sayısı** | 1 | QA 2 tek tur (BULGU-1…3); yeniden denetim temiz. |
+| **Dış bulgu (gerçek/gürültü)** | 3 / 1 | BULGU-1 "sürüm hedefe bağlı kuralın önünde" dört uçta (U4 kapalı, U6 slug, U7, U8) ölçülmüyordu — kod doğruydu, matris körüydü; BULGU-2 AC-20 takma ad/`using static` yanlış kırmızısı; BULGU-3 AP-08 maddeleri spec'te eksikti. Gürültü: S10c'nin AC-26 (i) kırmızısı listede yok (PR'da yazılıydı). Ayrıca 2 Bedel notu. |
+| **Uygulama içi bulgu** | 5 | Yansıtmadan bağımsız satırlar yalnız durum+kod ölçüyordu, S9/S9b yeşil kalırdı (AC-17 yapısal kısıtı) · liste gövdesinin `fields` özet üyesi anahtarı yansıtıyor (`0037` AP-08 #173) · S15 zorunluluğu sürümün önüne de alıyor (P10 istisnası) · kısa blok taşımasında `git diff` yönü işaret denetimini düşürdü (S3, `--yalniz-uygula`) · kapalı şube satırları ana şubenin slug'ıyla gizli ikinci hata taşıyordu (O5 gösterdi). |
+| **Regresyon sayısı** | 0 | Değişen eski test yok; AC-21/22/24 farkları boş. |
+| **Kaçan hata** | **izleniyor** | Merge 2026-12-02 (`19ce47c`). |
 
 **Bu spec'ten çıkarılan ders:**
+
+1. **Komşu iki aşamanın sırası, yalnız o ikisinin çatıştığı satırla ölçülür.** Hedefe bağlı her satır doğru
+   sürümle, tek eski sürüm satırı da yalnız bir uçla kurulmuştu; dört uçta "sürüm → hedefe bağlı" sırası
+   tersine çevrilse de matris yeşil kalıyordu (BULGU-1). Her aşama çifti için her uçta, yalnız o iki
+   aşamanın hatasını taşıyan bir satır olmalı.
+2. **Bağımsızlık ölçüyü kör etmemeli.** Yansıtmadan bağımsız satırlar yalnız durum + kod ölçünce, alan
+   kurallarını dil süzgecine karıştıran sabotaj yeşil kalırdı. Ad sabitlemeden yapı (alan sayısı, olmaması
+   gereken alan) yine ölçülür.
+3. **Test satırı, iddia ettiğinden fazla hata taşımamalı.** Kapalı şube satırları ana şubenin slug'ını
+   göndererek gizli ikinci bir hedefe bağlı hata taşıyordu; yalnız ilgili sabotaj (O5) bunu gösterdi.
+4. **Sabotajın uygulandığı, farkın kendisiyle kanıtlanır.** Kısa mesafeli blok taşıması `git diff`'te ters
+   yönde göründü, işaret denetimi biçimi UYGULANMADI diye durdurdu — sabotajsız yeşil olmadı.
