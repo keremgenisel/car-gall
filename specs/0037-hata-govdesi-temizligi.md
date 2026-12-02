@@ -7,7 +7,7 @@
 | **Onaylayan** | Takım Yöneticisi |
 | **Modül(ler)** | `BuildingBlocks` (yeni `ProblemBody`; `TextRule.FieldKey`/`KeyOr` kalkar) · sekiz problem yazıcısı (`Identity`, `Leads`, `Content`, `VehicleReference`, `VehicleCatalog`, `Dealership`, `Notifications`, `Media`) · anahtar yansıtan sekiz site (`VehicleReference`, `Dealership` ×3, `Content` ×2, `VehicleCatalog` ×2, `Media`) · `Host.Tests`, `Architecture.Tests`, modül test projeleri · `docs/conventions.md` § 5 |
 | **Bağımlı spec'ler** | `0036` (#170; AC-10 gövde eşi), `0035` (matris 04/20.04 satırı, AC-24/25 işaret yöntemi, BULGU-5), `0029` (QA 2 BULGU-4: `IsCleanKey`; D5, D10, AC-41), `0024` (AC-16), `0025` (AC-18, AC-70), `0012a` (AC-14), `0022` (dil süzgeci) |
-| **Karar bekliyor** | yok — D1–D8 Proje Yöneticisi kararı (2026-12-02); şartlar (a)–(d) AC-1, AC-17, AC-18, § Context envanteri ve S4–S11'de. Sahibe soru yok. |
+| **Karar bekliyor** | yok — D1–D8 Proje Yöneticisi kararı (2026-12-02); şartlar (a)–(d) AC-1, AC-17, AC-18, § Context envanteri ve S4–S11'de; AP-08 (2026-12-02) `fields` özeti: K12, AC-5, AC-7, D5 Bedel'i, S27–S28. Sahibe soru yok. |
 
 > **Kaynak:** Proje Yöneticisi kararı (2026-12-01): `0036`'nın madde 3'ü ayrı kart. Kaynağı `0035` QA 2 BULGU-5
 > (önceden var). Ölçüm `0036`'nın sondasında yapıldı (`3d2e993`, geçici Host.Tests, commit edilmedi). Panel
@@ -204,6 +204,12 @@ ikincide 33 (`5519656`); hepsi aşağıdaki üç sınıftan birinde.
 | K9 | `UpdateVehicleCommand.cs:316` | opsiyonel alan anahtarı (defterde yok) | `field=<k>` | `optionalValues` | araç düzenleme opsiyonel |
 | K10 | `VehicleWriteRules.cs:49` (`LocalizedError(…, code)`) | renk dil kodu, **temizlenmeden** | `locale=<k>` | `locale` yok (D4: dil önce) | araç düzenleme ve kayıt rengi |
 | K11 | `SetAltTextCommand.cs:51` | alt metin dil kodu | `locale=<k>` (temiz değilse `""`) | `locale` yok | medya alt metni |
+| K12 | *AP-08 (PM onayı, 2026-12-02):* `FieldErrors.ToError`: `Dealership/Domain/FieldErrors.cs:29`, `Content/Application/FieldErrors.cs:28` (`["fields"] = string.Join(',', errors.Keys)`) | K2–K8'in **ikinci çıkışı**: alan başına üyelerin adları virgüllü özet olarak | `fields` = `name.<k>,…` / `<k>,…` | özet temel adları taşır (`name`, `locales`, …). Ayrı düzeltme yok, anahtar kaynağında (K2–K8) değişince özet de değişir | AC-5'in liste biçimli her satırı (K2–K8) |
+
+*AP-08 (PM onayı, 2026-12-02):* K12 iki `grep` deseninin hiçbiriyle bulunmadı: özet bir `Error.With`/`errors.Add`
+değil. `"fields"` dize sabitiyle bulundu (`grep -rn '\["fields"\]' src`); pozitif kontrol: iki `FieldErrors` dosyası.
+Aynı biçimli `["reasons"]` (`ListingErrors.cs:64`) sunucunun kodlarını taşır, aşağıdaki "istemci anahtarı değil"
+sınıfındadır.
 
 **Anahtar ulaşıyor ama yalnız tanındıktan sonra** (değişmez; AC-7 var eşleri bunları ölçer):
 - `ContentCommands.cs:98-108`, `:243-248` (`Precheck`'ten sonra);
@@ -224,6 +230,7 @@ ikincide 33 (`5519656`); hepsi aşağıdaki üç sınıftan birinde.
   (çağıranlar sabit);
 - `ReferenceCommands.cs:33` ve `LeadErrors.cs:43` (yardımcı; çağıranlar sabit ad ya da K1);
 - `MediaOptions.cs:248` (yapılandırma doğrulaması, istek değil);
+- *AP-08 (PM onayı, 2026-12-02):* `ListingErrors.cs:64` `reasons` (yayın reddinin sunucu kodları);
 - `BindingErrorHandler.cs:54` (gövde tipinden yürünen yol; sözlük anahtarı yazılmaz, `0029` D9);
 - sorgu dizesi `locale`'ü (`ReferenceEndpoints.cs:56-82`, `VehicleAdminEndpoints.cs:167`, `:201`,
   `ShowcaseEndpoints.cs:127`, `BranchEndpoints.cs:38`, `PublicGalleryEndpoints.cs:31`): okuma uçları,
@@ -387,7 +394,10 @@ kullanır (bugün de ortak).
   `Filter`'a geçişi gibi) yazılan bir site desenle görülmez; `DealershipLocales.cs:33` bu yüzden `FieldKey`
   deseniyle bulundu. *(B1)* Envanter `"field"`/`"locale"` adlarına bakıyordu; ayrılmış adlı parametreyi
   (Media `status`) QA 1 buldu. Ayrılmış ad taraması (`"(type|title|status|detail|instance|errorCode|traceId)",`)
-  bugün yalnız D9'un beş yerini ve D2'nin sabit gövdelerini veriyor.
+  bugün yalnız D9'un beş yerini ve D2'nin sabit gövdelerini veriyor. *AP-08 (PM onayı, 2026-12-02):* `fields` adı `FieldErrors`'ın kendi
+  sözleşme üyesidir, `ProblemBody.Reserved`'da değildir (RFC üyesi değil). Bugün istemci dili `fields` gönderince
+  alan başına üye özetle eziliyordu (§ Context ölçüm tablosu, `"fields":"fields"`). D3'ten sonra tanınan hiçbir
+  anahtar `fields` olamaz (etkin dil kodu, gün, platform, defter anahtarı); bu yüzden ek koruma yok.
 
 **D6 — Yazıcı başına test (sabotaj eşi).** Her modülün test projesinde bir birim testi: `XProblems.From(Error)`
 ayrılmış adlı yedi parametreyle çağrılır.
@@ -497,6 +507,10 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
   - medya alt metni → `media.locale_not_enabled`, `locale` yok.
   - dil kümesi olan her sitede (marka/model, şube, galeri görünen ad, içerik, renk, medya) işarete ek
     olarak biçimi geçerli ama etkin olmayan `de` da gönderilir; sonuç aynı (temel ad, `de` gövdede yok).
+  - *AP-08 (PM onayı, 2026-12-02):* liste biçimli satırlarda (K2–K8; K12) `fields` özetinin virgülle bölünmüş elemanları, gövdedeki alan
+    başına üyelerin adlarıyla **küme olarak aynıdır**: fazla ya da eksik ad yok, aynı ad iki kez yok. Elemanlar
+    yalnız temel adlardan ya da tanınan anahtarlardan oluşur. İşaret araması gövdenin tamamına ek olarak
+    `fields` değerinin **her elemanında** ayrıca yapılır.
 - **AC-6.** AC-5'in her sitesi aynı sonucu iki biçimle daha verir: 300 karakterlik anahtar (`k`) ve `\u0001`
   içeren anahtar. Yanıt gövdesinde U+0000–U+001F ve U+007F–U+009F aralığından karakter yoktur: ne ham ne de
   JSON kaçışı olarak (`\u0000`–`\u001f`, `\u007f`–`\u009f`). *(B6) Var eşi:* aynı denetim, testin içindeki iki
@@ -510,6 +524,8 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
   - Araç opsiyonel `damage_record_amount` `abc` → `field=damage_record_amount`.
   - Araç rengi `tr` NUL → `field=color` `locale=tr`.
   - Medya `tr` sınırı aşan metin → `media.alt_text_too_long` `locale=tr`.
+  - *AP-08 (PM onayı, 2026-12-02):* tanınan anahtar özette de korunur: şube `names.tr` boş → `fields` özeti `name.tr`'yi içerir; içerik
+    `tr` başlık NUL → `fields` = `tr.title`.
 - **AC-8.** AC-5 satırlarının her birinde isteğin `TraceId`'li günlük kayıtları ≥ 1'dir ve hiçbirinde işaret
   yoktur (`GizlilikYakalayicisi`, `0035` AC-25 yöntemi).
 - **AC-9.** R3: şube `names`'te iki tanınmayan dil → `fields=name` (tek girdi). Çalışma saatlerinde iki
@@ -613,6 +629,8 @@ AC-4'ün kontrol satırı) her sabotajda yeşil kalmalı.
 | S24 | Günlüğe `LogWarning("Bilinmeyen anahtar {Anahtar}", kod)` eklenir | AC-8 |
 | S25 | Var eşini kıran aşırı düzeltme: tanınan dil de temel ada düşer | AC-7 (S25 var eşlerini kırmızıya çevirmeli; bu satır yanlış düzeltmeyi yakalar) |
 | S26 | İşaret araması gövde yerine yalnız `field` üyesine bakar | AC-5'in kontrol satırı: işaret `fields` listesinde ya da alan anahtarında da aranır, testin kendi pozitif kontrolü (işaretli sabit metin) |
+| S27 | *AP-08 (PM onayı, 2026-12-02):* `FieldErrors.ToError` özeti ham istemci anahtarlarından kurar: alan başına üyeler temel ada düşer, özet düşmez (ayrı bir ham anahtar listesi tutulur) | AC-5'in küme eşitliği ve eleman başına işaret araması; gövde geneli işaret araması. *Temiz eş:* AC-7'nin özet maddesi yeşil |
+| S28 | *AP-08 (PM onayı, 2026-12-02):* Özet tekilleştirmez: iki tanınmayan dil → `fields=name,name` | AC-5 küme eşitliği (aynı ad iki kez), AC-9. *Temiz eş:* AC-7'nin özet maddesi yeşil |
 
 ### Ölçülemeyen (bilerek)
 
