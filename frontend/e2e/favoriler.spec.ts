@@ -1042,3 +1042,78 @@ test('frontend-003/AC-36, AC-37, AC-38: Satılan favori "artık vitrinde değil"
   await expect(page.getByTestId('favorites-empty')).toBeVisible()
   await kanitSayfa(page, 'frontend-003-ac40.png')
 })
+
+/**
+ * `0038` **AC-8** (D1, D6) — "tekrar dene"den sonra odak, gerçek tarayıcıda, çözülen öğenin model bağlantısına
+ * gider. İki ekran, klavye (`Enter`); detay okuması `page.route` ile: b'nin ilk yanıtı `500`, yeniden denemesi
+ * gecikmeli başarı. CPU yavaşlatma yok (yalnız ölçüm koşusunda; PR'daki D1 tablosu).
+ */
+test('0038/AC-8: Karşılaştırma ve favorilerde klavyeyle "tekrar dene" → ilk yanıt 500, ikincisi gecikmeli başarı → odak model bağlantısında', async ({
+  page,
+}) => {
+  const A = 'a-0038-aaaaaa'
+  const B = 'b-0038-bbbbbb'
+  const ad: Record<string, string> = { [A]: 'Alfa 0038', [B]: 'Beta 0038' }
+  const fikstur = (slug: string) => ({
+    slug,
+    isReserved: false,
+    images: [],
+    modelName: ad[slug] ?? slug,
+    modelYear: 2024,
+    mileageKilometers: 1000,
+    price: { onRequest: false, amount: 100000000, currencyCode: 'TRY', minorUnitExponent: 2 },
+    branchName: 'Merkez',
+    attributes: [{ key: 'body_type', label: 'Gövde', value: 'Sedan' }],
+  })
+
+  for (const ekran of ['karsilastirma', 'favoriler'] as const) {
+    let bSayisi = 0
+    await page.unrouteAll({ behavior: 'wait' })
+    await page.route('**/api/catalog/showcase-listings/*', async (route) => {
+      const slug = new URL(route.request().url()).pathname.split('/').pop()!
+
+      if (slug === B && ++bSayisi === 1) {
+        await route.fulfill({ status: 500, json: { type: 'about:blank', status: 500 } })
+        return
+      }
+
+      if (slug === B) {
+        await new Promise((resolve) => setTimeout(resolve, 400))
+      }
+
+      await route.fulfill({ json: fikstur(slug) })
+    })
+
+    if (ekran === 'karsilastirma') {
+      await page.goto(`/tr/compare?listing=${A}&listing=${B}`)
+    } else {
+      await page.goto('/tr')
+      await page.evaluate(
+        ([key, items]) => localStorage.setItem(key, JSON.stringify({ v: 1, items })),
+        [
+          KEY,
+          [A, B].map((slug, index) => ({
+            slug,
+            addedAt: `2026-12-02T10:0${index}:00.000Z`,
+            modelName: ad[slug]!,
+            modelYear: 2024,
+          })),
+        ] as const,
+      )
+      await page.goto('/tr/favorites')
+    }
+
+    const dugme = page.getByRole('button', { name: 'Tekrar dene' })
+    await expect(dugme).toBeVisible()
+    await dugme.focus()
+    await page.keyboard.press('Enter')
+
+    await expect(page.locator(`a[href$="/cars/${B}"]`).first()).toBeAttached()
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.getAttribute('href') ?? null), {
+        message: `${ekran}: odak b'nin model bağlantısında`,
+      })
+      .toBe(`/tr/cars/${B}`)
+    expect(bSayisi, `${ekran}: b iki kez okundu (500 + yeniden deneme)`).toBe(2)
+  }
+})

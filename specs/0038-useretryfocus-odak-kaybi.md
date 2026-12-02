@@ -295,9 +295,10 @@ sabotajda yeşil kalmalı; kalmıyorsa sabotaj yanlış yeri bozmuştur. İstisn
 | # | Sabotaj | Kırmızıya döndürmesi gereken |
 |---|---|---|
 | S1 | D2 geri alınır (bugünkü kanca) | AC-2, AC-3 |
-| S2 | Silahlanma "`retrying` gördüm" yerine "`pending` dolu" ile yapılır | AC-2 |
+| S1b | *AP-08 (PM onayı, 2026-12-02):* *(bilgi)* yalnız D2 geri alınır, D4 kalır | AC-3, AC-5. AC-2 yeşil: D4 ile etki yalnız `results` değişince koşar, AC-2'nin ilgisiz commit'i etkiyi koşturmaz |
+| S2 | Silahlanma "`retrying` gördüm" yerine "`pending` dolu" ile yapılır | AC-2. *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-3, AC-5 (AC-2 değil; D4 ilgisiz commit'te etkiyi koşturmaz) |
 | S4 | Tüketildikten sonra `pending` boşaltılmaz | AC-4 (`focus` iki kez) |
-| S5 | Etki `pending`'i hiçbiri `retrying` değilken değil, ilk sonuçta tüketir | AC-6 (yine hata dalı) |
+| S5 | Etki `pending`'i hiçbiri `retrying` değilken değil, ilk sonuçta tüketir | AC-6 (yine hata dalı). *AP-08 (PM onayı, 2026-12-02):* ölçülen yakalayan AC-6 (iki slug satırı); tek slug'da "ilk sonuç" ile "hiçbiri `retrying` değil" aynı andır |
 | S6 | `gone` dalı `fallback` yerine `scope`'u kullanır | AC-6 (`gone`) |
 | S7 | Hedef seçici `href$="/cars/${slug}"` yerine ilk bağlantıyı alır | AC-1 (*istisna:* kontrol de kırmızı, hedef seçiciyi bozar), AC-3 |
 | S8 | `focus()` `requestAnimationFrame` içine alınır (gecikmeli) | AC-1, AC-2 (`act` sonrası `activeElement`) — *istisna:* kontrol kırmızı |
