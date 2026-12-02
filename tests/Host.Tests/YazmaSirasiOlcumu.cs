@@ -75,7 +75,8 @@ internal static class YazmaSirasiOlcumu
         HttpResponseMessage yanit,
         int durum,
         string? kod,
-        IReadOnlyDictionary<string, string?>? alanlar)
+        IReadOnlyDictionary<string, string?>? alanlar,
+        YansimaKisiti? kisit = null)
     {
         string metin = await yanit.Content.ReadAsStringAsync();
         string ozet = $"{ozetOneki}: {(int)yanit.StatusCode} {metin}";
@@ -106,8 +107,33 @@ internal static class YazmaSirasiOlcumu
             }
         }
 
+        if (kisit is not null)
+        {
+            Dictionary<string, string?> gelen = kok
+                .Where(uye => !Ust.Contains(uye.Key, StringComparer.Ordinal))
+                .ToDictionary(uye => uye.Key, uye => uye.Value?.ToString(), StringComparer.Ordinal);
+
+            Assert.True(gelen.Count == kisit.Sayi, $"{ozet} — alan sayısı {kisit.Sayi} bekleniyordu");
+
+            foreach ((string alan, string beklenen) in kisit.Icerir)
+            {
+                Assert.True(gelen.TryGetValue(alan, out string? deger) && deger == beklenen, $"{ozet} — {alan}={beklenen} bekleniyordu");
+            }
+
+            foreach (string alan in kisit.Icermez)
+            {
+                Assert.False(gelen.ContainsKey(alan), $"{ozet} — {alan} beklenmiyordu");
+            }
+        }
+
         return metin;
     }
+
+    /// <summary>
+    /// Yansıtmadan bağımsız satırın alan kısıtı (AC-17 "yalnız dil alanı", "iki alan birlikte"): alan sayısı, yansıtma
+    /// taşımayan alanların içerilip içerilmediği. Yansıtılan anahtarın kendisi sınanmaz (PM şartı 1).
+    /// </summary>
+    internal sealed record YansimaKisiti(int Sayi, IReadOnlyDictionary<string, string> Icerir, IReadOnlyList<string> Icermez);
 
     /// <summary>AC-10 — gövdenin <c>traceId</c> dışındaki bayt dizisi.</summary>
     internal static string IzsizGovde(string metin)

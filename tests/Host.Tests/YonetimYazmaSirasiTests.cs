@@ -59,12 +59,17 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         int Durum,
         string? Kod,
         IReadOnlyDictionary<string, string?>? Alanlar,
-        bool Degisir);
+        bool Degisir,
+        YansimaKisiti? Kisit = null);
 
     private static Dictionary<string, string?> Alan(params (string Ad, string? Kod)[] alanlar) =>
         alanlar.ToDictionary(cift => cift.Ad, cift => cift.Kod, StringComparer.Ordinal);
 
     private static Dictionary<string, string?> Tek(string field) => Alan(("field", field));
+
+    /// <summary>Yansıtmadan bağımsız satırda alan sayısı ve yansıtma taşımayan alanlar (PM şartı 1).</summary>
+    private static YansimaKisiti Kisit(int sayi, (string Ad, string Kod)[]? icerir = null, params string[] icermez) =>
+        new(sayi, (icerir ?? []).ToDictionary(cift => cift.Ad, cift => cift.Kod, StringComparer.Ordinal), icermez);
 
     private const string MarkaCn = "brand.canonical_name_required";
     private const string ModelCn = "vehicle_model.canonical_name_required";
@@ -118,8 +123,8 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         new("S02", "U4", Hedef.Yok, false, b => Sube(b, telefon: "abc"), 422, Vf, Alan(("phone", null)), true),
         new("S03", "U4", Hedef.Var, true, b => Sube(b, telefon: "abc"), 422, Vf, Alan(("phone", null)), true),
         new("S04", "U4", Hedef.Var, false, b => Sube(b, telefon: "abc", kisaltma: "A B"), 422, Vf, Alan(("phone", null), ("slug", null)), false),
-        new("S05", "U4", Hedef.Var, false, b => Sube(b, telefon: "abc", kapaliDil: true), 422, Vf, null, false),
-        new("AC-17.S05.yok", "U4", Hedef.Yok, false, b => Sube(b, telefon: "abc", kapaliDil: true), 422, Vf, null, true),
+        new("S05", "U4", Hedef.Var, false, b => Sube(b, telefon: "abc", kapaliDil: true), 422, Vf, null, false, Kisit(1, null, "phone")),
+        new("AC-17.S05.yok", "U4", Hedef.Yok, false, b => Sube(b, telefon: "abc", kapaliDil: true), 422, Vf, null, true, Kisit(1, null, "phone")),
         new("AC-4.kapali", "U4", Hedef.Kapali, false, b => Sube(b, telefon: "abc"), 422, Vf, Alan(("phone", null)), true),
         new("AC-4.kapaliEski", "U4", Hedef.Kapali, true, b => Sube(b, telefon: "abc"), 422, Vf, Alan(("phone", null)), true),
         new("AC-11.S.eski", "U4", Hedef.Var, true, b => Sube(b), 409, Kayip, null, false),
@@ -129,8 +134,8 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         // ---- U5 galeri (AC-5, AC-11, AC-17); hedef tekil satır
         new("G01", "U5", Hedef.Var, true, _ => Profil(unvan: string.Empty), 422, Vf, Alan(("commercialName", "gallery.commercial_name_required")), true),
         new("G02", "U5", Hedef.Var, false, _ => Profil(unvan: string.Empty, vergi: new string('1', 300)), 422, Vf, Alan(("taxNumber", "gallery.tax_number_too_long"), ("commercialName", "gallery.commercial_name_required")), false),
-        new("G03", "U5", Hedef.Var, false, _ => Profil(unvan: string.Empty, kapaliDil: true), 422, Vf, null, false),
-        new("AC-17.G03.eski", "U5", Hedef.Var, true, _ => Profil(unvan: string.Empty, kapaliDil: true), 422, Vf, null, true),
+        new("G03", "U5", Hedef.Var, false, _ => Profil(unvan: string.Empty, kapaliDil: true), 422, Vf, null, false, Kisit(1, null, "commercialName")),
+        new("AC-17.G03.eski", "U5", Hedef.Var, true, _ => Profil(unvan: string.Empty, kapaliDil: true), 422, Vf, null, true, Kisit(1, null, "commercialName")),
         new("G05", "U5", Hedef.Var, true, _ => Profil(), 409, Kayip, null, false),
 
         // ---- U6 sayfa, tr yayında (AC-6, AC-11, AC-17, AC-18)
@@ -138,8 +143,8 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         new("P02", "U6", Hedef.Yok, false, b => Sayfa(b, baslik: "a\u0000"), 422, Cf, Alan(("tr.title", Gecersiz)), true),
         new("P03", "U6", Hedef.Var, true, b => Sayfa(b, baslik: "a\u0000"), 422, Cf, Alan(("tr.title", Gecersiz)), true),
         new("P04", "U6", Hedef.Var, false, b => Sayfa(b, baslik: "a\u0000", kisaltma: "A B"), 422, Cf, Alan(("tr.title", Gecersiz), ("tr.slug", null)), false),
-        new("P06", "U6", Hedef.Var, false, b => Sayfa(b, baslik: "a\u0000", kapaliDil: true), 422, Cf, null, false),
-        new("AC-17.P06.yok", "U6", Hedef.Yok, false, b => Sayfa(b, baslik: "a\u0000", kapaliDil: true), 422, Cf, null, true),
+        new("P06", "U6", Hedef.Var, false, b => Sayfa(b, baslik: "a\u0000", kapaliDil: true), 422, Cf, null, false, Kisit(2, [("tr.title", Gecersiz)])),
+        new("AC-17.P06.yok", "U6", Hedef.Yok, false, b => Sayfa(b, baslik: "a\u0000", kapaliDil: true), 422, Cf, null, true, Kisit(2, [("tr.title", Gecersiz)])),
         new("P08", "U6", Hedef.Var, false, b => Sayfa(b, baslik: string.Empty, govde: "g\u0000"), 422, Cf, Alan(("tr.body", Gecersiz)), true),
         new("P09", "U6", Hedef.Var, false, b => Sayfa(b, baslik: string.Empty), 422, Cf, Alan(("tr.title", "content.field_required")), false),
         new("P10", "U6", Hedef.Var, true, b => Sayfa(b, baslik: string.Empty), 409, Kayip, null, false),
@@ -155,14 +160,14 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         // ---- U8–U11 yayınla/geri çek (AC-8, AC-11)
         .. new[] { "U8", "U9", "U10", "U11" }.SelectMany(uc => new Satir[]
         {
-            new($"AC-8.{uc}.yok", uc, Hedef.Yok, false, _ => Dil(Kapali), 422, Cf, null, true),
-            new($"AC-8.{uc}.eskiKapali", uc, Hedef.Var, true, _ => Dil(Kapali), 422, Cf, null, false),
+            new($"AC-8.{uc}.yok", uc, Hedef.Yok, false, _ => Dil(Kapali), 422, Cf, null, true, Kisit(1)),
+            new($"AC-8.{uc}.eskiKapali", uc, Hedef.Var, true, _ => Dil(Kapali), 422, Cf, null, false, Kisit(1)),
             new($"AC-8.{uc}.eskiEtkin", uc, Hedef.Var, true, _ => Dil("tr"), 409, Kayip, null, false),
         }),
         new("AC-11.U8.zorunlu", "U8", Hedef.Var, false, _ => Dil("en"), 422, Cf, Alan(("en.title", "content.field_required"), ("en.body", "content.field_required"), ("en.slug", "content.field_required")), false),
 
         // ---- U12 ana sayfa (AC-9); hedef tekil satır
-        new("H1", "U12", Hedef.Var, true, _ => AnaSayfa(Kapali), 422, Cf, null, true),
+        new("H1", "U12", Hedef.Var, true, _ => AnaSayfa(Kapali), 422, Cf, null, true, Kisit(1)),
         new("AC-9.nul", "U12", Hedef.Var, true, _ => AnaSayfa("tr", baslik: "b\u0000"), 422, Cf, Alan(("tr.introTitle", Gecersiz)), true),
 
         // ---- U13 sayfa silme (AC-28); gövde yok, sürüm sorgu parametresi
@@ -183,7 +188,7 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
 
         string? onceki = satir.Hedef is Hedef.Yok ? null : await AyrintiAsync(satir.Uc, baglam, satir.Hedef);
         HttpResponseMessage yanit = await Yonetici.SendAsync(await IstekAsync(satir, baglam, govde.DeepClone().AsObject(), satir.Hedef, satir.EskiSurum));
-        string metin = await DogrulaAsync($"{satir.No} ({satir.Uc})", yanit, satir.Durum, satir.Kod, satir.Alanlar);
+        string metin = await DogrulaAsync($"{satir.No} ({satir.Uc})", yanit, satir.Durum, satir.Kod, satir.Alanlar, satir.Kisit);
 
         // AC-12 — reddedilen istek hedefe dokunmaz: ayrıntı ve sürüm aynı.
         if (onceki is not null)
@@ -200,7 +205,7 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
             Hedef esHedef = satir.Hedef is Hedef.Yok ? Hedef.Var : satir.Hedef;
             HttpResponseMessage es = await Yonetici.SendAsync(await IstekAsync(satir, baglam, govde.DeepClone().AsObject(), esHedef, eskiSurum: false));
             esGonderilen++;
-            string esMetin = await DogrulaAsync($"{satir.No} VAR eşi", es, satir.Durum, satir.Kod, satir.Alanlar);
+            string esMetin = await DogrulaAsync($"{satir.No} VAR eşi", es, satir.Durum, satir.Kod, satir.Alanlar, satir.Kisit);
             Assert.True(IzsizGovde(metin) == IzsizGovde(esMetin), $"{satir.No}: gövde VAR eşininkinden farklı (AC-10).\n  satır: {metin}\n  eş:    {esMetin}");
         }
 
@@ -223,7 +228,7 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         Baglam baglam = await BaglamAsync();
         (HttpResponseMessage yanit, SemaSayaci.Sayim sayi) = await SayarakAsync(satir, baglam, satir.Govde(baglam), satir.Hedef, satir.EskiSurum);
 
-        await DogrulaAsync(satir.No, yanit, satir.Durum, satir.Kod, satir.Alanlar);
+        await DogrulaAsync(satir.No, yanit, satir.Durum, satir.Kod, satir.Alanlar, satir.Kisit);
         Assert.True(sayi.Sifir(SifirSemalari), $"{satir.No}: {sayi}");
     }
 
@@ -253,7 +258,7 @@ public sealed class YonetimYazmaSirasiTests(BaglamaOrtami ortam) : IClassFixture
         Baglam baglam = await BaglamAsync();
         (HttpResponseMessage yanit, SemaSayaci.Sayim sayi) = await SayarakAsync(satir, baglam, satir.Govde(baglam), satir.Hedef, satir.EskiSurum);
 
-        await DogrulaAsync(satir.No, yanit, satir.Durum, satir.Kod, satir.Alanlar);
+        await DogrulaAsync(satir.No, yanit, satir.Durum, satir.Kod, satir.Alanlar, satir.Kisit);
         Assert.True(sayi.Pozitif(sema), $"{satir.No}: {sema} bir katmanda 0 — sayaç bu şemayı görmüyor ({sayi}).");
     }
 
