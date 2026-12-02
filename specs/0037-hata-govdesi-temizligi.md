@@ -95,6 +95,9 @@ denetlenir. Panelin bugün gösterdiği hiçbir şey değişmez; ölçüldü.
 ### Uyulması zorunlu
 
 - **C1.** Hata kodları ve HTTP durumları değişmez. Değişen yalnız R2'nin alan anahtarı ve R4'ün sırası.
+  *AP-08 (PM onayı, 2026-12-02):* bilinen istisna R4'ün kendisidir: AC-5/AC-6 matrisinin K10 (renk) satırları
+  `text.invalid_characters` yerine `vehicle.locale_not_enabled` döner (dil artık metin kuralından önce); AC-10'un
+  1. ve 4. satırlarıyla aynı değişiklik.
 - **C2.** Panel değişmez (`frontend/` diff boş). Ölçüldü: panel tanınmayan anahtarı hiçbir yerde
   kullanmıyor (§ Context).
 - **C3.** Tanınan anahtarın yanıtı değişmez. `displayNames.en`, `name.tr`, `socialLinks.instagram`,
@@ -527,6 +530,9 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
     `ContentCommands.cs:351`, `:373`);
   - araç düzenleme opsiyonel anahtar → `field=optionalValues`;
   - araç düzenleme ve kayıt rengi → `vehicle.locale_not_enabled` `field=color`, `locale` yok;
+    *AP-08 (PM onayı, 2026-12-02):* K10 satırları değer olarak `"B\u0000"` gönderir: temiz bir değer eski kodda
+    metin kuralını geçip ham dil anahtarını yansıtan yola ulaşmıyordu (eski kod denetiminde K10 satırları yeşil
+    kaldı); denetim karakterli değer sızan yolu (`LocalizedError(…, code)`) çalıştırır.
   - medya alt metni → `media.locale_not_enabled`, `locale` yok.
   - dil kümesi olan her sitede (marka/model, şube, galeri görünen ad, içerik, renk, medya) işarete ek
     olarak biçimi geçerli ama etkin olmayan `de` da gönderilir; sonuç aynı (temel ad, `de` gövdede yok).
@@ -576,6 +582,9 @@ eksikliğidir: DEV durur, PR'a yazar, PM karar verir (AP-08).
 - **AC-14.** Uygulama PR'ında `tests/` altında değişen eski testler yalnız T1–T11 dosyalarıdır (*AP-08, PM onayı, 2026-12-02:* T11 eklendi); yeni dosyalar
   serbest. Ölçü: `git diff --name-status origin/main...HEAD -- tests/`, `M` satırları T listesinin
   dosyalarıyla karşılaştırılır.
+  *AP-08 (PM onayı, 2026-12-02; Q5):* sayım yalnız test kaynaklarıdır (`.cs`). Değişen `.csproj`'lar PR'da ayrı
+  listelenir, her biri tam farkıyla: yedisi `tests/Shared/ProblemYazicisiDenetimi.cs` bağı, biri
+  `Architecture.Tests` → `BuildingBlocks` proje başvurusu. Başka bir `.csproj` değişikliği incelemede kırmızıdır.
 - **AC-15.** `frontend/` değişmez (`git diff --quiet origin/main...HEAD -- frontend/`). Panelin vitest
   takımı yeşil.
 - **AC-16.** `0036`'nın Host testleri (AC-10'un gövde eşi dahil) yeşil kalır (sıralama şartı AC-18'de).
